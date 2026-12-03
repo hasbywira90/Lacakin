@@ -1,0 +1,141 @@
+/* Skala tipografi tunggal. Dimuat paling akhir agar menimpa semua ukuran ad-hoc sebelumnya.
+   Skala:  11 (mikro) · 12 (sekunder) · 13 (dasar) · 14 (judul kartu) · 16 (judul panel) · 18 (judul halaman) · 28 (angka KPI)
+   Bobot:  400 isi · 500 label · 600 judul dan angka. Tidak ada 700.
+   Font:   IBM Plex Sans untuk semua teks dan angka (tabular). IBM Plex Mono hanya untuk kode/ID. */
+:root{--muted:#5B6B7F;--faint:#74849A}
+html{-webkit-text-size-adjust:100%}
+body{font-size:13px;line-height:1.45;font-weight:400;font-feature-settings:'tnum' 1;text-rendering:optimizeLegibility}
+b,strong{font-weight:600}
+h1,h2,h3,h4{font-weight:600;line-height:1.25;letter-spacing:0}
+
+/* angka = Plex Sans tabular; kode/ID = Plex Mono */
+.mono,.mono-sm,.num,.late{font-family:'IBM Plex Sans',system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.code,.gr .id,.logrow .code{font-family:'IBM Plex Mono',ui-monospace,monospace;font-size:12px;font-weight:500;letter-spacing:0}
+.mono-sm{font-size:12px;color:var(--muted)}
+
+/* label: kalimat biasa, tanpa huruf kapital berspasi */
+.eyebrow,.fp-sec,.sect,.kv span,.livepill,.th,.gr.h,.crow.h,.drow.h,.sk th,.fp-det th,.why2 th,.why th{text-transform:none;letter-spacing:0}
+.eyebrow{font-size:12px;font-weight:500;color:var(--muted)}
+.gr.h,.th,.fp-det th,.why2 th,.why th{font-size:12px;font-weight:500;color:var(--muted);padding-top:9px;padding-bottom:9px}
+.fp-sec{font-size:12px;font-weight:500;color:var(--muted)}
+.fine{font-size:12px;line-height:1.5;color:var(--muted)}
+.sm{font-size:12px;line-height:1.4;color:var(--muted)}
+
+/* judul */
+.ttl{font-size:14px;font-weight:600;line-height:1.3;color:var(--ink)}
+.page-title2 .ttl,.fuel b{font-size:14px}
+.top h1{font-size:18px;font-weight:600}
+.top .sub{font-size:13px;color:var(--shell-muted);line-height:1.4}
+.fp-head b{font-size:16px;font-weight:600;line-height:1.25}
+.fp-head span{font-size:12px;color:var(--muted)}
+
+/* sidebar */
+.side .brand{font-size:16px;font-weight:600;letter-spacing:0}
+.side .sect{font-size:12px;font-weight:500;color:var(--shell-muted);padding:18px 24px 8px}
+.nav b{font-size:14px;font-weight:600;line-height:1.3}
+.nav small{font-size:12px;line-height:1.35;color:var(--shell-muted)}
+.live-box{font-size:12px}.live-box .r{font-weight:500}
+.fallback{font-weight:500;font-size:12px}
+.demo{font-size:12px;line-height:1.35}
+
+/* header */
+.livepill{font-size:11px;font-weight:500;letter-spacing:.02em;padding:2px 8px}
+.sys{font-size:12px;font-weight:500}
+.clock{font-family:'IBM Plex Sans',sans-serif;font-variant-numeric:tabular-nums;font-size:13px;color:var(--shell-muted)}
+.lang button{font-size:12px;font-weight:600}
+.auto{font-size:13px;font-weight:500}.auto em{font:normal 500 12px 'IBM Plex Sans',sans-serif;letter-spacing:0}
+
+/* ringkasan dan KPI */
+.sumcard h4{font-size:13px;font-weight:500}
+.sumcard .num{font-family:'IBM Plex Sans',sans-serif;font-size:28px;font-weight:600;letter-spacing:-.01em;line-height:1.1;font-variant-numeric:tabular-nums}
+.sumcard .num small{font-size:13px;font-weight:400;margin-left:4px;letter-spacing:0}
+.sumcard .note{font-size:12px;line-height:1.35}
+.kpi small{font-size:12px;font-weight:500;color:var(--muted)}
+.kpi b{font-family:'IBM Plex Sans',sans-serif;font-size:22px;font-weight:600;line-height:1.2;font-variant-numeric:tabular-nums}
+.kpi b i{font-size:13px;font-weight:400}
+.kpi .sub{font-size:12px;color:var(--muted)}
+.fuel .big{font-family:'IBM Plex Sans',sans-serif;font-size:30px;font-weight:600;line-height:1.15;font-variant-numeric:tabular-nums}
+.fuel .big small{font-size:13px;font-weight:400}
+.statstrip b{font-family:'IBM Plex Sans',sans-serif;font-size:18px;font-weight:600;line-height:1.1}
+.statstrip span{font-size:11px;color:var(--muted)}
+
+/* tabel dan baris */
+.gr{font-size:13px;line-height:1.4}
+.gr .sm{font-size:12px}
+.sk td,.sk th{font-size:12px}
+.why2 table,.fp-det table,.why table{font-size:12px}
+.why2 td,.fp-det td{font-family:'IBM Plex Sans',sans-serif;font-variant-numeric:tabular-nums}
+.why2 tr.me td,.fp-det tr.me td{font-weight:600}
+
+/* pill, tag, tombol */
+.pill{font-size:11.5px;font-weight:500;line-height:1.5;padding:1px 8px}
+.tag{font-size:11px;font-weight:600;line-height:1.5;padding:1px 7px;letter-spacing:0}
+.btn{font-size:13px;font-weight:500}.btn.wide{font-size:13px;font-weight:600}
+.seg button,.chip,.layers button{font-size:12px;font-weight:500}
+.seg button.on{font-weight:600}
+.search input,.fp-search input,.sel,.fp-sel,.search{font-size:13px}
+.fp-all{font-size:12px;font-weight:600}
+
+/* kotak masuk */
+.icard .tt{font-size:14px;font-weight:600;line-height:1.3}
+.icard .ss{font-size:12px;line-height:1.4}
+.icard .ss b{font-family:'IBM Plex Mono',monospace;font-size:11.5px;font-weight:500}
+.kv span{font-size:11.5px;font-weight:500;color:var(--muted)}
+.kv b{font-family:'IBM Plex Sans',sans-serif;font-size:15px;font-weight:600;font-variant-numeric:tabular-nums}
+.auto-box{font-size:12px;font-weight:500}
+.logrow{font-size:12px;line-height:1.45}.logrow .mono{color:var(--muted)}
+
+/* panel pelacakan */
+.fp-cat b{font-size:13px;font-weight:600}
+.fp-cat small{font-size:12px;color:var(--muted)}
+.fp-cat em{font:normal 600 12px 'IBM Plex Sans',sans-serif}
+.fp-v .r1{font-size:13px}.fp-v .r1 b{font-weight:600}
+.fp-v .r2{font-size:12px;line-height:1.4}
+.stdot{font-size:12px;font-weight:600}
+.fp-det .sg small{font-size:11px}
+.fp-det .sg b{font-family:'IBM Plex Sans',sans-serif;font-size:14px;font-weight:600}
+.fp-det .sg b small{font:400 11px 'IBM Plex Sans',sans-serif}
+.fp-jump button{font-size:12px;font-weight:500}
+.fp-scen .r1{font-size:13px}.fp-scen .r1 b{font-weight:600}
+.fp-scen .r2{font-family:'IBM Plex Sans',sans-serif;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.wrow{font-size:12px}.wrow b{font-family:'IBM Plex Sans',sans-serif;font-weight:600}
+.locks{font-size:12px;line-height:1.6}
+.why2 p{font-size:12.5px;line-height:1.55}
+.legend2{font-size:12px}
+
+/* timeline */
+.tl-title{font-size:12px}.tl-title label{font-size:11px}
+.tl-ticks{font-size:11px;font-family:'IBM Plex Sans',sans-serif;color:var(--muted)}
+.tl-clock b{font-family:'IBM Plex Sans',sans-serif;font-size:22px;font-weight:600;letter-spacing:0;font-variant-numeric:tabular-nums}
+.tl-clock button{font:500 12px 'IBM Plex Sans',sans-serif}
+.tl-sp{font:600 13px 'IBM Plex Sans',sans-serif}
+
+/* laporan dan data */
+.banner{font-size:13px;line-height:1.5}
+.cmprow{font-size:12px}.cmprow b{font-family:'IBM Plex Sans',sans-serif;font-size:12px;font-weight:600}
+.cmpdiff{font:600 13px 'IBM Plex Sans',sans-serif}
+.cmpcard .eyebrow{font-size:12px}
+.rules>div{font-size:13px;line-height:1.45}.rules b{font-size:13px;font-weight:600}.rules span{font-size:12px}
+.drop b{font-size:14px;font-weight:600}.drop span{font-size:12px}
+.agerow{font-size:13px}
+.vh2{font-size:14px}
+
+/* splash */
+.splash h1{font-weight:600;letter-spacing:-.01em}
+.splash .sub{font-size:12px;font-weight:500;letter-spacing:.04em;text-transform:none}
+.splash ul{font-size:12px}
+.splash .enter{font-size:14px;font-weight:600}
+.splash .foot{font-family:'IBM Plex Sans',sans-serif;font-size:12px}
+
+/* peta */
+.maplibregl-ctrl-attrib{font-size:11px!important}
+
+/* kolom "Dialokasikan ke": dua baris tetap, tanpa tag yang membungkus */
+.alloc{display:flex;align-items:flex-start;gap:9px;min-width:0}
+.adot{width:8px;height:8px;border-radius:50%;margin-top:6px;flex:none}
+.adot.own{background:#0e7a5a}.adot.vendor{background:#B45309;border-radius:2px}
+.alloc .code{font-size:12.5px;line-height:1.5;color:var(--ink)}
+.alloc .aname{font-size:13px;font-weight:600;line-height:1.5;color:var(--ink)}
+.alloc .sm{line-height:1.3}
+.alloc .stale{color:#B45309;font-weight:500}
+.gr>div:nth-child(4){font-variant-numeric:tabular-nums}

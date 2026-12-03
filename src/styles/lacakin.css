@@ -1,0 +1,64 @@
+/* Lacakin — komponen tambahan */
+.sm{font-size:12px;color:var(--muted)}
+.fine{font-size:11.5px;color:var(--faint);line-height:1.5;margin:10px 0 0}
+.pad{padding:0 16px 14px}
+.spin{animation:spin 1.2s linear infinite}
+
+/* baris tabel generik */
+.gr{display:grid;align-items:center;gap:10px;padding:11px 16px;border-top:1px solid var(--border);font-size:13px;transition:background .2s}
+.gr:not(.h):hover{background:#f1f7fc}
+.gr.h{font-size:10.5px;letter-spacing:.14em;font-weight:600;color:var(--muted);text-transform:uppercase;padding-top:10px;padding-bottom:10px;position:sticky;top:0;background:#fff;z-index:1}
+.gr.bad{background:#fef2f2}.gr.bad:hover{background:#fee2e2}
+.gr .id{font:600 13px 'IBM Plex Mono',monospace}
+.gr .bar{margin-bottom:4px}
+.tbl,.ctbl{overflow:auto;flex:1;min-height:0}
+.list .tbl{border-top:1px solid var(--border)}
+
+.tag.own{background:#0e7a5a}.tag.vendor{background:#B45309}
+.tag{margin-top:0}
+
+/* layout dua kolom */
+.grid2{display:grid;grid-template-columns:1.5fr 1fr;gap:16px}
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.page-title2{display:flex;align-items:center;gap:10px}
+.ttl{font-size:14px;font-weight:600}
+
+/* unggah */
+.drop{border:2px dashed #cbd5e1;border-radius:18px;padding:26px;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;color:var(--muted);cursor:pointer;transition:all .25s var(--ease)}
+.drop b{color:var(--ink);font-size:14px}.drop span{font-size:12px}
+.drop:hover,.drop.on{border-color:#4FA8DC;background:#f0f8fd;color:var(--primary)}
+.actions{display:flex;gap:8px;margin-top:12px}
+.agerow{display:grid;grid-template-columns:150px 1fr 70px 64px;gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--border);font-size:13px}
+
+/* banner */
+.banner{display:flex;gap:10px;align-items:flex-start;background:#fffbeb;border:1px solid #fde68a;color:#92400e;border-radius:16px;padding:12px 16px;font-size:13px;line-height:1.5}
+.banner svg{flex:none;margin-top:2px}
+
+/* skenario */
+.wbox{border:1px solid var(--border);border-radius:16px;padding:12px;background:#fbfdff}
+.wrow{display:grid;grid-template-columns:118px 1fr 34px;gap:8px;align-items:center;font-size:12px;padding:3px 0}
+.wrow b{font-family:'IBM Plex Mono',monospace;color:var(--primary)}
+.wrow input[type=range]{width:100%;accent-color:#0072BC}
+.locks{margin:0;padding-left:18px;font-size:12px;color:#334155;line-height:1.7}
+.detail .btn:disabled{opacity:.7;cursor:default}
+
+/* kartu perbandingan */
+.cmpcard{padding:16px;display:flex;flex-direction:column;gap:10px}
+.cmprow{display:grid;grid-template-columns:50px 1fr auto;gap:8px;align-items:center;font-size:12px;color:var(--muted)}
+.cmprow b{font-size:12px;color:var(--ink);min-width:80px;text-align:right}
+.cmpdiff{font:600 13px 'IBM Plex Mono',monospace}
+
+/* aturan keputusan */
+.rules{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;padding:0 16px 16px}
+.rules>div{border:1px solid var(--border);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:4px;font-size:12.5px}
+.rules b{font-size:13px}.rules span{color:var(--muted)}
+
+/* kotak masuk */
+.icard.ok{border-left-color:#15803D;background:#f7fdf9}
+.icard .ico.ok{background:#dcfce7}
+.logbox{border-top:1px dashed var(--border);margin-top:4px;padding-top:12px}
+.logrow{font-size:12px;color:#334155;display:flex;gap:8px;padding:3px 0}
+.logrow .mono{color:var(--faint);flex:none}
+.inbox .scroll .btn.wide{padding:10px 8px}
+.leaf{flex:none}
+.why td,.why th{white-space:nowrap}

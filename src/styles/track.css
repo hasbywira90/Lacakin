@@ -1,0 +1,138 @@
+/* Peta penuh layar dengan panel kaca melayang (referensi: atlas pergerakan kota). */
+.page.bleed{padding:0;gap:0;overflow:hidden}
+.page.bleed>*{animation:none}
+.trackroot{position:relative;flex:1;min-height:0;background:#e8ecf1}
+.gl{position:absolute;inset:0}
+.gl-busy{position:absolute;inset:0;display:grid;place-items:center;background:#ffffffaa;z-index:5;font-size:14px;color:var(--muted)}
+.maplibregl-ctrl-attrib{font-size:10.5px!important}
+
+.gv{--c:#0072BC;width:26px;height:26px;border-radius:50%;background:var(--c);border:2px solid #fff;box-shadow:0 1px 4px #0005;display:grid;place-items:center;cursor:pointer}
+.gv.vendor{border-radius:7px}
+.gv.sel{width:32px;height:32px;box-shadow:0 0 0 5px color-mix(in srgb,var(--c) 30%,transparent),0 1px 4px #0005;z-index:3}
+.gv.hub{background:#0B2942;border-radius:7px;width:24px;height:24px;cursor:default}
+.gv svg{pointer-events:none}
+
+.fp{position:absolute;top:14px;left:14px;bottom:14px;width:348px;background:#fff;border:1px solid #dfe5ec;border-radius:14px;box-shadow:0 2px 6px #0f172a1a,0 14px 32px -10px #0f172a40;display:flex;flex-direction:column;padding:14px;gap:10px;z-index:10;overflow:hidden}
+.fp-head{display:flex;align-items:center;gap:10px}
+.fp-head b{display:block;font-size:17px;font-weight:700;line-height:1.15}
+.fp-head span{font-size:12px;color:var(--muted)}
+.fp-head .iconbtn{margin-left:auto}
+.iconbtn{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;color:var(--muted)}
+.iconbtn:hover{background:#f1f5f9;color:var(--ink)}
+.fp-meta{font-size:11.5px;color:var(--muted)}
+.fp-search{display:flex;align-items:center;gap:8px;border:1px solid var(--border);border-radius:10px;padding:9px 12px;color:var(--faint)}
+.fp-search:focus-within{border-color:#7dc4ef;box-shadow:0 0 0 3px #0072bc1f}
+.fp-search input{border:0;outline:0;background:none;font:inherit;font-size:13px;width:100%;color:var(--ink)}
+.fp-sec{display:flex;align-items:center;justify-content:space-between;font-size:12px;color:var(--muted);font-weight:500;margin-top:2px}
+.fp-all{background:#15803d;color:#fff;font-size:12px;font-weight:600;border-radius:8px;padding:6px 14px}
+.fp-sel{border:1px solid var(--border);border-radius:8px;padding:4px 8px;font-size:12px;background:#fff;color:var(--ink)}
+.fp-cats{display:flex;flex-direction:column;gap:2px}
+.fp-cat{display:grid;grid-template-columns:34px 1fr auto;gap:10px;align-items:center;padding:6px 8px;border-radius:10px;text-align:left;opacity:.5}
+.fp-cat.on{opacity:1}.fp-cat.on:hover{background:#f3f6f9}
+.fp-cat b{display:block;font-size:13.5px;font-weight:600}.fp-cat small{font-size:11.5px;color:var(--muted)}
+.fp-cat .ci{width:32px;height:32px;border-radius:9px;background:#0072BC;color:#fff;display:grid;place-items:center}
+.fp-cat .ci.v{background:#B45309}
+.fp-cat em{font:normal 600 11.5px 'IBM Plex Mono',monospace;background:#eef2f6;border-radius:6px;padding:3px 8px;color:var(--muted)}
+.fp-cat.on em{background:#dcfce7;color:#15803d}
+.fp-list{flex:1;min-height:80px;overflow:auto;display:flex;flex-direction:column;gap:6px;margin:0 -4px;padding:0 4px}
+.fp-v{border:1px solid var(--border);border-radius:10px;background:#fff}
+.fp-v.on{border-color:#7dc4ef;background:#f4faff}
+.fp-v>button{display:block;width:100%;text-align:left;padding:9px 10px}
+.fp-v .r1{display:flex;justify-content:space-between;align-items:center;font-size:12.5px}
+.fp-v .r2{font-size:11.5px;color:var(--muted);margin-top:3px}
+.fp-det{padding:0 10px 10px;border-top:1px dashed var(--border)}
+.fp-det .sg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:10px 0 8px}
+.fp-det .sg>div{background:#f1f5f9;border-radius:8px;padding:6px 8px}
+.fp-det .sg small{display:block;font-size:10.5px;color:var(--muted)}
+.fp-det .sg b{font:600 14px 'IBM Plex Mono',monospace}
+.fp-det .sg b small{display:inline;font:400 10px 'IBM Plex Sans',sans-serif}
+.fp-det table{width:100%;border-collapse:collapse;font-size:11.5px}
+.fp-det th{font-weight:500;color:var(--muted);text-align:left;padding:3px 2px;font-size:10.5px}
+.fp-det td{padding:4px 2px;border-top:1px solid var(--border);font-variant-numeric:tabular-nums}
+.fp-det tr.me td{font-weight:700}
+.fp-jump{display:flex;flex-wrap:wrap;gap:6px}
+.fp-jump button{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--border);border-radius:8px;padding:6px 10px;font-size:12px;font-weight:500}
+.fp-jump button:hover{background:#f3f6f9}
+.fp-open{position:absolute;top:14px;left:14px;z-index:10;background:#fff;border:1px solid #dfe5ec;border-radius:10px;padding:9px 14px;font-size:13px;font-weight:600;display:flex;align-items:center;gap:6px;box-shadow:0 2px 8px #0f172a22}
+
+.mapctl{position:absolute;top:14px;right:14px;z-index:10;display:flex;flex-direction:column;gap:8px}
+.mapctl .grp{background:#fff;border:1px solid #dfe5ec;border-radius:12px;box-shadow:0 2px 8px #0f172a22;display:flex;flex-direction:column;overflow:hidden}
+.mapctl button{width:40px;height:38px;display:grid;place-items:center;color:#334155}
+.mapctl button+button{border-top:1px solid var(--border)}
+.mapctl button:hover{background:#f3f6f9}
+.mapctl button.on{background:#15803d;color:#fff}
+
+.tl{position:absolute;left:50%;transform:translateX(-50%);bottom:26px;width:min(660px,calc(100% - 420px));z-index:10;background:#fff;border:1px solid #dfe5ec;border-radius:14px;box-shadow:0 2px 6px #0f172a1a,0 14px 32px -10px #0f172a40;display:grid;grid-template-columns:auto auto 1fr auto;gap:12px;align-items:center;padding:10px 14px}
+.tl-play{width:48px;height:48px;border-radius:12px;background:#0f172a;color:#fff;display:grid;place-items:center}
+.tl-sp{width:44px;height:48px;border:1px solid var(--border);border-radius:10px;font:600 13px 'IBM Plex Mono',monospace}
+.tl-mid{min-width:0}
+.tl-title{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-bottom:2px}
+.tl-title label{display:flex;align-items:center;gap:5px;font-size:11px}
+.tl-title i{width:9px;height:9px;border:1.5px solid #15803d;border-radius:2px;background:#15803d33}
+.tl-mid svg{width:100%;height:46px;display:block;cursor:ew-resize;touch-action:none}
+.tl-ticks{display:flex;justify-content:space-between;font-size:10px;color:var(--faint);padding:0 2px}
+.tl-clock{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+.tl-clock b{font-size:21px;font-weight:600;white-space:nowrap}
+.tl-clock button{background:#eef2f6;color:var(--muted);font:600 11px 'IBM Plex Mono',monospace;border-radius:7px;padding:6px 12px}
+.tl-clock button.on{background:#15803d;color:#fff}
+
+/* rencana: kartu skenario, penjelasan, legenda */
+.gv.dot{width:16px;height:16px;border-width:2px}
+.gv.dot.warn{box-shadow:0 0 0 4px color-mix(in srgb,var(--c) 28%,transparent),0 1px 3px #0005}
+.fp-scen{display:flex;flex-direction:column;gap:6px}
+.fp-scen button{border:1px solid var(--border);border-radius:10px;padding:9px 10px;text-align:left;background:#fff}
+.fp-scen button:hover{background:#f6f9fc}
+.fp-scen button.on{border-color:#7dc4ef;background:#f4faff}
+.fp-scen .r1{display:flex;justify-content:space-between;align-items:center;font-size:13px}
+.fp-scen .r2{font-size:11px;color:var(--muted);margin-top:3px}
+.fp .wbox{background:#fbfdff}
+.fp .locks{margin:0 0 4px}
+.why2{top:14px;left:auto;right:70px;bottom:auto;width:372px;max-height:calc(100% - 100px);overflow:auto;padding:14px;gap:6px;font-size:12px}
+.why2 table{width:100%;border-collapse:collapse;font-size:11.5px}
+.why2 th{font-weight:500;color:var(--muted);text-align:right;padding:2px 3px;white-space:nowrap}
+.why2 td{padding:4px 3px;text-align:right;font-family:'IBM Plex Mono',monospace;white-space:nowrap}
+.why2 td:first-child{text-align:left;font-family:'IBM Plex Sans',sans-serif;color:var(--muted)}
+.why2 tr.me td{font-weight:700;color:var(--ink)}
+.why2 p{margin:8px 0 0;line-height:1.55;color:#1e293b}
+.legend2{position:absolute;left:380px;bottom:18px;z-index:10;background:#fff;border:1px solid #dfe5ec;border-radius:12px;box-shadow:0 2px 8px #0f172a22;padding:8px 14px;font-size:11.5px;color:#334155;display:flex;gap:14px;align-items:center;max-width:calc(100% - 470px);flex-wrap:wrap}
+.legend2 span{display:inline-flex;align-items:center;gap:6px}
+
+/* ---- pemantauan CCTV di dekat hub ---- */
+.gv.hub{cursor:pointer;position:relative}
+.gv.hub:after{content:'';position:absolute;right:-5px;top:-5px;width:11px;height:11px;border-radius:50%;background:#DC2626;border:2px solid #fff}
+.gv.hub:hover{transform:scale(1.08)}
+.fp.cctv{left:auto;right:70px;bottom:auto;top:14px;width:410px;max-height:calc(100% - 150px);overflow:auto;z-index:12;gap:8px}
+.cctv-ic{width:34px;height:34px;border-radius:10px;background:#0B2942;color:#fff;display:grid;place-items:center;flex:none}
+.cctv-view{position:relative;aspect-ratio:16/9;background:#0b1220;border-radius:10px;overflow:hidden}
+.cctv-view video,.cctv-view iframe{width:100%;height:100%;border:0;object-fit:contain;background:#000;display:block}
+.cctv-ov{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:#cbd5e1;font-size:12px;text-align:center;padding:16px;background:#0b1220cc}
+.cctv-ov.off b{color:#fff;font-size:13px}
+.cctv-ov.off span{max-width:260px;line-height:1.45;color:#94a3b8}
+.cctv-live{position:absolute;left:10px;top:10px;background:#dc2626;color:#fff;font-size:11px;font-weight:600;border-radius:5px;padding:2px 8px}
+.cctv-cap{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.cctv-cap b{display:block;font-size:13px;font-weight:600}
+.cctv-cap span{font-size:12px;color:var(--muted);line-height:1.4}
+.cctv-list{display:flex;flex-direction:column;gap:4px}
+.cctv-item{display:flex;align-items:center;gap:10px;border:1px solid var(--border);border-radius:9px;padding:7px 10px;text-align:left;background:#fff}
+.cctv-item:hover{background:#f6f9fc}
+.cctv-item.on{border-color:#7dc4ef;background:#f4faff}
+.cctv-item b{display:block;font-size:13px;font-weight:600;line-height:1.3}
+.cctv-item small{font-size:12px;color:var(--muted)}
+.pdot{width:9px;height:9px;border-radius:50%;flex:none;background:#cbd5e1}
+.pdot.ok{background:#16a34a}.pdot.off{background:#dc2626}.pdot.emb{background:#0072BC}.pdot.chk{background:#cbd5e1}
+.cctv-note{display:flex;gap:7px;font-size:11.5px;line-height:1.5;color:var(--muted);border-top:1px dashed var(--border);padding-top:8px}
+.cctv-note svg{flex:none;margin-top:3px}
+.cctv-note a{color:var(--primary);text-decoration:underline;text-underline-offset:2px}
+.fp.cctv>*{flex-shrink:0}
+
+/* driver */
+.gv.drv{box-shadow:0 0 0 3px var(--c),0 1px 4px #0006}
+.ddot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#cbd5e1;margin-right:6px;vertical-align:1px}
+.ddot.on{background:#16a34a}
+.drvline{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 8px;font-size:13px}
+.drvline b{font-weight:600}
+a.demo{text-decoration:none}
+.cam-btn{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;background:#B45309;margin:10px 0 6px;padding:8px 12px}
+.cam-btn:disabled{background:#cbd5e1;color:#64748b;cursor:default}
+.gv.cam{--c:#fff;width:22px;height:22px;border:2px solid #B45309;box-shadow:0 1px 4px #0004;padding:0}
+.gv.cam:hover{background:#fff7ed}

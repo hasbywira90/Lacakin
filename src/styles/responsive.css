@@ -1,0 +1,77 @@
+/* ---------- gradient halaman login ---------- */
+.auth{background-color:var(--shell);background-image:radial-gradient(20rem 20rem at 0 0,#9fc85242,#9fc85200 74%),radial-gradient(52rem 52rem at 0 0,#284c2e,#284c2e99 44%,#284c2e00 82%);background-repeat:no-repeat;background-attachment:scroll}
+.auth .auth-brand,.auth .auth-form{background:none}
+@media (max-width:860px){.auth-brand{border-bottom:0}}
+
+/* ---------- tombol menu + latar penutup (hanya mobile) ---------- */
+.menu-btn{display:none;width:40px;height:40px;flex:none;border-radius:10px;border:1px solid var(--shell-border);background:var(--shell-raised);color:#fff;place-items:center}
+.nav-scrim{display:none}
+
+/* ---------- tablet ---------- */
+@media (max-width:1100px){
+  .sum,.kpis,.grid4,.net .row{grid-template-columns:repeat(2,1fr)}
+  .cmd,.fleet,.hubgrid,.grid2{grid-template-columns:1fr}
+  .fleet,.cmd,.hubgrid{flex:none}
+  .docks{grid-template-columns:repeat(3,1fr)}
+  .tl{width:min(660px,calc(100% - 28px))}
+}
+
+/* ---------- ponsel & tablet kecil ---------- */
+@media (max-width:860px){
+  .app{height:100dvh}
+  .col{height:100dvh}
+  aside.side{position:fixed;z-index:60;top:0;bottom:0;left:0;width:272px;max-width:86vw;transform:translateX(-102%);transition:transform .22s ease;overflow-y:auto;box-shadow:0 0 40px #0008}
+  .app.nav-open aside.side{transform:none}
+  .app.nav-open .nav-scrim{display:block;position:fixed;inset:0;z-index:55;background:#0b1220a0}
+  .menu-btn{display:grid}
+  header.top{height:auto;min-height:56px;padding:8px 12px;gap:8px;flex-wrap:wrap}
+  .top h1{font-size:16px}
+  .top .sub,.clock,.lang,.auto{display:none}
+  .sys{padding:5px 10px}
+  .page{padding:12px;gap:12px}
+  .card{border-radius:16px}
+
+  /* grid -> satu kolom */
+  .sum,.kpis,.grid4,.net .row,.statstrip,.rules,.kv,.why .sg,.mt-issues,.dp-kv{grid-template-columns:1fr 1fr}
+  .docks{grid-template-columns:repeat(2,1fr)}
+  .tk-grid,.mt-grid,.dr-grid.with{grid-template-columns:1fr}
+  .tk-list{max-height:none}
+  .dr-side{position:static}
+
+  /* tabel lebar: gulir horizontal di dalam kartu */
+  .card:has(>.th),.card:has(>.crow),.card:has(>.drow),.card:has(.tr),.card:has(.crow),.card:has(.drow),.card:has(.dr-row),.card:has(table){overflow-x:auto;-webkit-overflow-scrolling:touch}
+  .th,.tr{min-width:640px}
+  .crow{min-width:860px}
+  .drow{min-width:1100px}
+  .agerow{grid-template-columns:110px 1fr 60px 56px}
+
+  /* halaman peta: panel jadi lembar bawah */
+  .fp{top:auto;left:8px;right:8px;bottom:8px;width:auto;max-height:58%;border-radius:14px 14px 12px 12px}
+  .fp-open{top:10px;left:10px}
+  .why2{top:10px;right:10px;left:10px;bottom:auto;width:auto;max-height:46%}
+  .fp.cctv{top:10px;right:10px;left:10px;bottom:auto;width:auto;max-height:70%}
+  .mapctl{top:10px;right:10px}
+  .tl{left:8px;right:8px;bottom:8px;transform:none;width:auto;grid-template-columns:auto auto 1fr;padding:10px}
+  .tl-clock{grid-column:1/-1;flex-direction:row;align-items:center;justify-content:space-between}
+  .trackroot .fp~.tl{display:none}
+
+  /* kartu & panel lain */
+  .dp-phone{max-width:340px;margin:0 auto}
+  .mt-grid .card,.tk-grid .card{min-width:0}
+  table{max-width:100%}
+  .modal,.dialog,[class*="modal"]{max-width:calc(100vw - 24px)}
+}
+
+/* ---------- ponsel sempit ---------- */
+@media (max-width:520px){
+  .sum,.kpis,.kpis3,.grid4,.net .row,.statstrip,.rules,.kv,.why .sg,.mt-issues,.dp-kv,.docks{grid-template-columns:1fr}
+  .page{padding:10px}
+  .ch{padding:14px 12px 10px}
+  .auth-brand{padding:18px 16px 20px}
+  .auth-form{padding:18px 12px}
+  .auth-card{padding:20px 16px}
+  .tl{grid-template-columns:auto 1fr}
+  .tl-sp{display:none}
+  .fp{max-height:62%}
+  .fp-det .sg{grid-template-columns:1fr 1fr}
+}

@@ -1,0 +1,98 @@
+/* Lapisan "tenang": membuang gaya generik (gradien dekoratif, ikon melayang, denyut, label berspasi lebar,
+   sudut terlalu bulat). Dimuat paling akhir agar menimpa polish.css. */
+:root{--sh-1:0 1px 2px #0f172a0d;--sh-2:0 1px 3px #0f172a14,0 4px 12px -4px #0f172a1a;--sh-3:0 2px 6px #0f172a14,0 12px 28px -8px #0f172a2e;--r:14px}
+body{background:#f3f5f8;font-size:14px}
+::selection{background:#0072bc2b}
+
+/* tanpa animasi dekoratif; hanya fade halaman yang singkat */
+.sum>*,.icard,.tr,.vcard,.crow.b,.drow,.why,.legend{animation:none}
+.page-in>*{animation:fade .18s ease-out both}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+.page-in>*:nth-child(n){animation-delay:0s}
+.sumcard .ic,.pill.crit,.dock.block,.sys svg,.splash .tile,.splash .enter:after,.livepill:before{animation:none}
+.avail i,.bar i,.sk .bar i,.auto-box .pg i{animation:none}
+.spin,.demo.on svg{animation:spin 1.2s linear infinite}
+
+/* tipografi: label sentence-case, bukan huruf kapital berspasi lebar */
+.eyebrow{text-transform:none;letter-spacing:0;font-size:12px;font-weight:500;color:var(--muted)}
+.side .sect{letter-spacing:.06em;font-size:11px;padding:18px 24px 8px}
+.gr.h,.th,.crow.h,.drow.h,.sk th{letter-spacing:.03em;font-size:11px;font-weight:600;color:var(--muted)}
+.splash .sub{letter-spacing:.08em;font-size:12px}
+.mono,.gr .id,.late,.num{font-variant-numeric:tabular-nums}
+
+/* kartu: lebih rata, sudut 14px, tanpa gradien */
+.card,.fuel,.kpi,.flow,.ovr,.inbox,.rec,.sumcard,.banner{border-radius:var(--r)}
+.card,.fuel,.kpi,.inbox{box-shadow:none;border:1px solid #e3e8ef}
+.card:hover,.kpi:hover,.fuel:hover{box-shadow:none;transform:none}
+.inbox{background:#fff;border:1px solid #cfe3f1}
+.icard{border-radius:10px}
+.mapwrap{border-radius:var(--r);box-shadow:none}
+
+/* ringkasan: kartu putih, angka berwarna, tanpa blob dan ikon besar */
+.sumcard{background:#fff!important;border:1px solid #e3e8ef;height:112px;padding:14px 16px;box-shadow:none}
+.sumcard:before{display:none}
+.sumcard:hover{transform:none;box-shadow:none}
+.sumcard h4{font-size:13px;font-weight:500;color:var(--muted)}
+.sumcard .num{font-size:28px;letter-spacing:-.01em}
+.sumcard .ic{width:18px!important;height:18px!important;top:14px;right:14px;opacity:.45;color:var(--muted)!important;stroke:var(--muted)}
+.sumcard.amber{border-top:3px solid #f59e0b}.sumcard.red{border-top:3px solid #dc2626}.sumcard.green{border-top:3px solid #16a34a}
+
+/* tombol: solid datar, sudut 8px */
+.btn,.pv,.chip,.search{border-radius:8px}
+.btn{font-weight:500}
+.btn:hover{transform:none;box-shadow:none;background:#f1f5f9}
+.btn.primary{background:var(--primary);box-shadow:none}.btn.primary:hover{background:var(--primary-dark)}
+.btn.red{background:var(--critical);box-shadow:none}
+.btn svg{transition:none}.btn:hover svg:last-child{transform:none}
+.btn.wide{border-radius:8px}
+.seg{border-radius:8px;background:#eef2f6}.seg button{border-radius:6px;font-weight:500}.seg button.on{box-shadow:none}
+.seg.flat{margin-left:0}
+.pill{border-radius:6px;font-weight:500}
+.tag{border-radius:5px;font-weight:600}
+.search:focus-within,.sel:focus{box-shadow:0 0 0 3px #0072bc1f}
+
+/* navigasi: aktif = blok solid, tanpa glow dan gerak */
+.nav{border-radius:8px}
+.nav:hover{transform:none}.nav:hover svg{transform:none}
+.nav.active{background:var(--primary);box-shadow:none}
+.nav.active:before{left:-12px;border-radius:0 3px 3px 0}
+.live-box,.demo{border-radius:10px}
+.demo:hover{transform:none}
+.side .brand{font-size:15px}
+
+/* header */
+.top h1{font-size:18px}
+.livepill{letter-spacing:.06em;font-size:10px;border-radius:5px}
+.sys,.auto,.lang{border-radius:8px}
+.lang button{border-radius:6px}
+
+/* baris dan interaksi */
+.hubtab:hover,.dock:hover,.vcard:hover{transform:none;box-shadow:none}
+.vcard{border-radius:10px}
+.vcard.on{box-shadow:none;border-color:#7dc4ef}
+.mk:hover{transform:none}
+.layers button{box-shadow:0 1px 3px #0003;border-radius:8px;font-weight:600}
+.layers button.off{box-shadow:0 1px 3px #0002}
+.why,.legend{border:1px solid #e3e8ef;box-shadow:var(--sh-2);backdrop-filter:none;background:#fff;border-radius:12px}
+
+/* splash */
+.splash h1{background:none;color:#fff;-webkit-text-fill-color:#fff}
+.splash .tile{box-shadow:0 0 0 14px #0a3a6022}
+.splash .enter{border-radius:10px;box-shadow:none}
+.splash .enter:hover{transform:none;box-shadow:none;background:#0a86d6}
+
+/* ---- pelacakan ---- */
+.statstrip{display:grid;grid-template-columns:repeat(4,1fr);margin:0 12px 10px;border:1px solid var(--border);border-radius:10px}
+.statstrip>div{padding:8px 10px;border-right:1px solid var(--border);display:flex;flex-direction:column;gap:1px}
+.statstrip>div:last-child{border-right:0}
+.statstrip b{font:600 18px 'IBM Plex Mono',monospace;line-height:1.1}
+.statstrip span{font-size:10.5px;color:var(--muted)}
+.statstrip .bad b{color:var(--critical)}
+.stdot{display:inline-flex;align-items:center;gap:6px;font:600 11.5px 'IBM Plex Sans',sans-serif}
+.stdot i{width:7px;height:7px;border-radius:50%;display:inline-block}
+.vh2{display:flex;justify-content:space-between;align-items:center;font-size:14px;margin-bottom:2px}
+.clockbar{position:absolute;left:62px;right:14px;bottom:14px;z-index:1000;background:#fff;border:1px solid #e3e8ef;border-radius:12px;box-shadow:var(--sh-2);display:flex;align-items:center;gap:12px;padding:8px 12px}
+.clockbar .clk{font-size:17px;font-weight:600;min-width:52px}
+.clockbar input[type=range]{flex:1;accent-color:#0072BC}
+.clockbar .btn{padding:7px 10px}
+.fleet .why{bottom:auto;max-height:calc(100% - 100px)}
