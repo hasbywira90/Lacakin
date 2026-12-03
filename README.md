@@ -197,6 +197,8 @@ E estimasi emisi, R nilai harapan penalti SLA; semuanya dikonversi ke rupiah-eku
 Kode dikelompokkan per fitur. Aturan impor: `features/*` boleh memakai `core/` dan `shared/`; `core/` dan `shared/` tidak mengimpor dari `features/`.
 
 ```
+logo/                            berkas logo asli (ikon dan logo lengkap, SVG)
+public/                          favicon dan salinan logo untuk web (metadata C2PA dibuang)
 src/
   main.jsx                       titik masuk, memuat semua gaya
   app/
