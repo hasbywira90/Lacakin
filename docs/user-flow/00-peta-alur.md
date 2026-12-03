@@ -1,0 +1,94 @@
+# 0. Peta alur
+
+## Peran dan layarnya
+
+```mermaid
+flowchart LR
+  start(["Buka Lacakin"]) --> login["Layar login"]
+  login --> valid{"Akun dan PIN benar?"}
+  valid -- "Tidak" --> login
+  valid -- "Ya" --> role{"Peran akun"}
+
+  role -- "Dispatcher" --> D["Konsol dispatcher"]
+  role -- "Customer Service" --> C["Tiket Laporan"]
+  role -- "Driver" --> V["Tugas Saya"]
+
+  D --> D1["Pusat Keputusan"]
+  D --> D2["Rencana & Skenario"]
+  D --> D3["Pelacakan Armada"]
+  D --> D4["Pengemudi"]
+  D --> D5["Data & Validasi"]
+  D --> D6["Armada & Vendor"]
+  D --> D7["Layanan Pelanggan"]
+  D --> D8["Laporan & Validasi"]
+
+  V --> V1["Daftar stop dan peta rute"]
+  V --> V2["Kontrol tugas dan pindai status"]
+  V --> V3["Pesan dari dispatcher"]
+  V --> V4["Laporkan masalah dan riwayat tiket"]
+
+  C --> C1["Daftar tiket dan filter"]
+  C --> C2["Detail tiket dan percakapan"]
+```
+
+| Peran | Tujuan utama | Dokumen |
+|---|---|---|
+| **Dispatcher** | Memutuskan armada sendiri atau vendor, menyetujui rencana, memantau pelaksanaan | [02-dispatcher.md](02-dispatcher.md) |
+| **Driver** | Menjalankan tugas, berbagi lokasi, memindai status, melapor masalah | [03-driver.md](03-driver.md) |
+| **Customer Service** | Menangani semua laporan driver | [04-customer-service.md](04-customer-service.md) |
+
+## Alur lintas peran dari awal hari
+
+Garis antar-peran berjalan lewat penyimpanan browser. Karena itu setiap peran harus berada di tab berbeda pada browser yang sama.
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor Dsp as Dispatcher
+  participant Sys as Lacakin (solver)
+  actor Drv as Driver
+  actor CS as Customer Service
+
+  Dsp->>Sys: Unggah CSV order atau pakai data contoh
+  Sys-->>Dsp: Hasil validasi per baris
+  Sys->>Sys: Hitung alokasi armada sendiri vs vendor
+  Dsp->>Sys: Pilih skenario, tinjau peta dan penjelasan
+  Dsp->>Sys: Setujui rencana
+  Sys-->>Drv: Rencana dipublikasikan, tugas muncul di Tugas Saya
+
+  Drv->>Sys: Pindai ambil muatan
+  Drv->>Sys: Mulai tugas, izinkan berbagi lokasi (GPS atau simulasi)
+  Sys-->>Dsp: Driver tampil Aktif, posisi bergerak di peta
+
+  loop Setiap stop
+    Drv->>Sys: Tiba di stop
+    Drv->>Sys: Selesai bongkar
+    Sys-->>Dsp: Pindaian terakhir dan perkiraan tiba diperbarui
+  end
+
+  Dsp->>Drv: Kirim pesan atau balasan cepat
+  Drv-->>Dsp: Balas pesan
+
+  Drv->>Sys: Laporkan masalah (kategori, stop, keterangan)
+  Sys-->>CS: Tiket baru masuk, prioritas otomatis
+  Sys-->>Dsp: Pengingat bila prioritas tinggi
+  CS->>Drv: Balas di tiket (status menjadi Diproses)
+  CS->>Sys: Tandai selesai
+  Sys-->>Drv: Status tiket Selesai
+
+  Drv->>Sys: Tiba di hub, akhiri tugas
+  Sys-->>Dsp: Driver Tidak aktif, rute selesai
+```
+
+## Peta layar dispatcher
+
+| Tab | Fungsi singkat |
+|---|---|
+| Pusat Keputusan | Ringkasan, daftar alokasi, kotak masuk keputusan, log, ekspor rencana |
+| Rencana & Skenario | Bandingkan skenario, atur bobot, setujui rencana |
+| Pelacakan Armada | Peta penuh layar, timeline, detail kendaraan, CCTV di sekitar hub |
+| Pengemudi | Status tiap driver, pratinjau aplikasi driver, jalur pesan |
+| Data & Validasi | Impor CSV, validasi, umur tarif |
+| Armada & Vendor | Utilisasi armada, tandai rusak, kartu tarif vendor |
+| Layanan Pelanggan | Tiket laporan driver |
+| Laporan & Validasi | Selisih terhadap rencana manual, hipotesis, aturan keputusan |
