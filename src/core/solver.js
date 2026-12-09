@@ -40,7 +40,9 @@ const zonePos = (o) => ZONES[o.dest]
 const penalty = (o) => CLIENTS[o.client] ?? 300000
 
 // ---- Rute armada sendiri ----
-function ownRoute(v, orders, optimizeSeq) {
+// fac(pos) = pengali kecepatan di satu titik (<=1 saat hujan, banjir, atau kejadian jalan); bawaan 1 = kondisi normal
+const NORMAL = () => 1
+function ownRoute(v, orders, optimizeSeq, fac = NORMAL) {
   const start = hubPos(v.hub)
   let seq = orders
   if (optimizeSeq) { // nearest neighbour
@@ -56,7 +58,7 @@ function ownRoute(v, orders, optimizeSeq) {
   let cur = start, t = K.departH, dist = 0, pen = 0
   const stops = []
   for (const o of seq) {
-    const d = km(cur, zonePos(o)); dist += d; t += d / K.speedKmh
+    const d = km(cur, zonePos(o)); dist += d; t += d / (K.speedKmh * Math.min(fac(cur), fac(zonePos(o))))
     const slack = o.deadline - t
     const p = 0.04 + 0.03 * Math.max(0, t - K.departH - 3) + (slack < 0.5 ? 0.25 : 0)
     pen += Math.min(0.9, p) * penalty(o)
@@ -64,7 +66,7 @@ function ownRoute(v, orders, optimizeSeq) {
     t += K.serviceH; cur = zonePos(o)
   }
   const back = seq.length ? km(cur, start) : 0
-  dist += back; t += back / K.speedKmh
+  dist += back; t += back / (K.speedKmh * Math.min(fac(cur), fac(start)))
   const hours = seq.length ? t - K.departH : 0
   const load = seq.reduce((s, o) => s + o.kg, 0)
   const reasons = []
@@ -81,9 +83,10 @@ function ownRoute(v, orders, optimizeSeq) {
 }
 
 // ---- Satu order ke vendor ----
-function vendorTrip(vd, o) {
+function vendorTrip(vd, o, fac = NORMAL) {
   const d = km(hubPos(o.hub), zonePos(o))
-  const arrive = K.vendorDepartH + d / K.speedKmh
+  const f = Math.min(fac(hubPos(o.hub)), fac(zonePos(o)))
+  const arrive = K.vendorDepartH + d / (K.speedKmh * f)
   const slack = o.deadline - arrive
   const reasons = []
   if (o.kg > vd.maxKg) reasons.push('kapasitas')
@@ -91,7 +94,7 @@ function vendorTrip(vd, o) {
   const p = Math.min(0.9, 1 - vd.reliability + (slack < 0.5 ? 0.25 : 0))
   const cost = Math.max(vd.min, vd.base + vd.perKm * d + vd.perKg * o.kg)
   return {
-    kind: 'vendor', id: vd.id, orderId: o.id, km: d, emptyKm: d, hours: d / K.speedKmh * 2, load: o.kg,
+    kind: 'vendor', id: vd.id, orderId: o.id, km: d, emptyKm: d, hours: d / (K.speedKmh * f) * 2, load: o.kg,
     cost, co2: d * 2 * K.vendorLPerKm * K.co2PerLiter, pen: p * penalty(o), feasible: reasons.length === 0, reasons,
     stops: [{ id: o.id, arrive, slack }], path: [hubPos(o.hub), zonePos(o)],
   }
@@ -100,12 +103,13 @@ function vendorTrip(vd, o) {
 // ---- Evaluasi satu rencana: assign = { orderId: resourceId } ----
 export function evalPlan(ctx, assign, optimizeSeq = true) {
   const { vehicles, vendors, orders } = ctx
+  const fac = ctx.speedAt ?? NORMAL // opsional: pengali kecepatan per titik dari prediksi cuaca dan CCTV
   const byRes = {}
   for (const o of orders) { const r = assign[o.id]; if (r) (byRes[r] ||= []).push(o) }
   const routes = [], vendorTrips = []
-  for (const v of vehicles) if (byRes[v.id]) routes.push(ownRoute(v, byRes[v.id], optimizeSeq))
+  for (const v of vehicles) if (byRes[v.id]) routes.push(ownRoute(v, byRes[v.id], optimizeSeq, fac))
   const slotsUsed = {}
-  for (const vd of vendors) for (const o of byRes[vd.id] || []) { vendorTrips.push(vendorTrip(vd, o)); slotsUsed[vd.id] = (slotsUsed[vd.id] || 0) + 1 }
+  for (const vd of vendors) for (const o of byRes[vd.id] || []) { vendorTrips.push(vendorTrip(vd, o, fac)); slotsUsed[vd.id] = (slotsUsed[vd.id] || 0) + 1 }
   const all = [...routes, ...vendorTrips]
   const t = {
     cost: 0, pen: 0, co2: 0, hours: 0, km: 0, emptyKm: 0, ownEmptyKm: 0, ownKm: 0, violations: 0, nOwn: 0, nVendor: 0,
@@ -195,6 +199,10 @@ export function manualPlan(ctx) {
   }
   return finish(ctx, assign, true)
 }
+
+// hitung ulang satu alokasi yang sudah ada (mis. rencana yang berlaku) di bawah kondisi di ctx.speedAt
+export const replay = (ctx, assign) => finish(ctx, assign, true)
+export const weightedZ = Z
 
 function finish(ctx, assign, optimizeSeq) {
   const e = evalPlan(ctx, assign, optimizeSeq)

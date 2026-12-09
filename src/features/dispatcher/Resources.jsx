@@ -1,12 +1,12 @@
 import { Truck, Building2 } from 'lucide-react'
 import { useApp } from '../../shared/components/ui.jsx'
-import { HUBS, VENDORS, VEHICLES, RATE_STALE_DAYS, fmtRp, fmtN } from '../../core/data.js'
+import { HUBS, VEHICLES, RATE_STALE_DAYS, fmtRp, fmtN } from '../../core/data.js'
 import { K } from '../../core/solver.js'
 
 const hubName = (id) => HUBS.find((h) => h.id === id).short
 
 export default function Resources() {
-  const { plan, broken, toggleBroken } = useApp()
+  const { plan, broken, toggleBroken, vendors } = useApp()
   if (!plan) return <div className="card" style={{ padding: 24 }}>Solver sedang menghitung…</div>
   const route = (id) => plan.routes.find((r) => r.id === id)
   const used = (id) => plan.rows.filter((r) => r.resId === id).length
@@ -36,7 +36,7 @@ export default function Resources() {
       <div className="card">
         <div className="ch"><Building2 size={16} color="#64748B" /><div><div className="eyebrow">Vendor</div><div className="ttl">Kartu tarif (nama dan tarif fiktif)</div></div></div>
         <div className="gr h" style={{ gridTemplateColumns: '180px 110px 100px 90px 110px 100px 100px 90px 1fr' }}><span>Vendor</span><span>Tarif dasar</span><span>per km</span><span>per kg</span><span>Min. order</span><span>Keandalan</span><span>Maks muatan</span><span>Slot</span><span>Umur tarif</span></div>
-        {VENDORS.map((x) => (
+        {vendors.map((x) => (
           <div className="gr" key={x.id} style={{ gridTemplateColumns: '180px 110px 100px 90px 110px 100px 100px 90px 1fr' }}>
             <span style={{ fontWeight: 600 }}>{x.name}</span><span className="mono">{fmtRp(x.base)}</span><span className="mono">{fmtRp(x.perKm)}</span><span className="mono">{fmtRp(x.perKg)}</span><span className="mono">{fmtRp(x.min)}</span>
             <span className="mono">{Math.round(x.reliability * 100)}%</span><span className="mono">{fmtN(x.maxKg)} kg</span><span className="mono" style={{ color: used(x.id) > x.slots ? '#DC2626' : undefined }}>{used(x.id)}/{x.slots}</span>

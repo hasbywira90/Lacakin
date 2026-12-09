@@ -1,18 +1,32 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { Play, Pause, Truck, Warehouse, Search, ChevronLeft, ChevronRight, Plus, Minus, Navigation, Layers, Eye, EyeOff, Box, LocateFixed, Video } from 'lucide-react'
-import { useApp, Logo } from '../../shared/components/ui.jsx'
-import { HUBS, VEHICLES, VENDORS, fmtN, driverOf } from '../../core/data.js'
+import { Play, Pause, Truck, Warehouse, Search, ChevronLeft, ChevronRight, Plus, Minus, Navigation, Layers, Eye, EyeOff, Box, LocateFixed, Video, CloudRain, CloudLightning, Waves, Route, LayoutGrid, TriangleAlert, Siren, Users, Construction, Car, PersonStanding, ScanEye, Check, X, Loader } from 'lucide-react'
+import { useApp } from '../../shared/components/ui.jsx'
+import { COMPANY, HUBS, VEHICLES, VENDORS, fmtN, driverOf } from '../../core/data.js'
 import { isFresh } from '../../core/store.js'
 import { buildTrack, trackAt, fmtClock } from '../../core/tracking.js'
 import { useBasemap, maplibregl } from '../../shared/map/useBasemap.js'
 import CctvPanel from '../cctv/CctvPanel.jsx'
 import { camsAlongRoute } from '../cctv/cctv.js'
+import { useWeather, setWxDemo, isWxDemo } from '../../core/weather.js'
+import { useVision, SEV_COLOR } from '../../core/vision.js'
 
 const STATE = { drive: ['Berjalan', '#0072BC'], service: ['Bongkar', '#0E7490'], return: ['Kembali', '#64748B'], wait: ['Belum jalan', '#94A3B8'], done: ['Selesai', '#15803D'] }
 const RISK = '#DC2626', WATCH = '#B45309'
 const TRUCK = renderToStaticMarkup(<Truck size={13} color="#fff" strokeWidth={2.2} />)
 const CAMSVG = renderToStaticMarkup(<Video size={12} color="#B45309" strokeWidth={2.4} />)
+const RAINSVG = renderToStaticMarkup(<CloudRain size={14} color="#fff" strokeWidth={2.2} />)
+const STORMSVG = renderToStaticMarkup(<CloudLightning size={14} color="#fff" strokeWidth={2.2} />)
+const FLOODSVG = renderToStaticMarkup(<Waves size={14} color="#fff" strokeWidth={2.2} />)
+const cvIcon = (c, size = 14) => ({ kecelakaan: Siren, demonstrasi: Users, banjir: Waves, pekerjaan_jalan: Construction, kendaraan_berhenti: Car, lampu_darurat: Siren, orang_di_jalan: PersonStanding }[c] ?? Video)
+const CV_SVG = Object.fromEntries(['kecelakaan', 'demonstrasi', 'banjir', 'pekerjaan_jalan', 'kendaraan_berhenti', 'lampu_darurat', 'orang_di_jalan', 'none'].map((k) => { const I = cvIcon(k); return [k, renderToStaticMarkup(<I size={14} color="#fff" strokeWidth={2.2} />)] }))
+const PTABS = [
+  ['trip', Route, 'Perjalanan', 'Status tiap kendaraan terhadap rencana. Klik untuk melihat rutenya.'],
+  ['types', LayoutGrid, 'Jenis di peta', 'Pilih jenis armada yang tampil di peta.'],
+  ['wx', CloudRain, 'Cuaca & banjir', 'Hujan per titik (model, bukan radar), banjir warga, dan peringatan BMKG.'],
+  ['cv', ScanEye, 'CCTV AI', 'Ikon dan zona merah = macet, kecelakaan, demonstrasi, atau pekerjaan jalan. Klik ikon untuk keterangan. Dugaan AI.'],
+  ['hub', Warehouse, 'Hub & CCTV', 'Lompat ke hub dan lihat CCTV publik di sekitarnya.'],
+]
 const HUBSVG = renderToStaticMarkup(<Warehouse size={14} color="#fff" />)
 const lnglat = (p) => [p[1], p[0]]
 const SPEEDS = [120, 360, 960]
@@ -26,6 +40,8 @@ export default function Track() {
   const markers = useRef(new Map())
   const camMarkers = useRef([])
   const hubMarkers = useRef([])
+  const wxMarkers = useRef([])
+  const cvMarkers = useRef([])
   const [t, setT] = useState(8.4)
   const [playing, setPlaying] = useState(true)
   const [sp, setSp] = useState(1)
@@ -37,8 +53,11 @@ export default function Track() {
   const [routesOn, setRoutesOn] = useState(true)
   const [cctvHub, setCctvHub] = useState(null)
   const [routeCctv, setRouteCctv] = useState(null)
+  const [wxOn, setWxOn] = useState(true)
+  const [cvOn, setCvOn] = useState(true)
+  const [ptab, setPtab] = useState('trip')
   const last = useRef(performance.now())
-  const { mapRef, ready, threeD, setThreeD } = useBasemap(wrap, { center: [106.86, -6.27], zoom: 10.4 })
+  const { mapRef, ready, threeD, setThreeD } = useBasemap(wrap, { center: COMPANY.center, zoom: COMPANY.zoom })
 
   // ---- jam simulasi ----
   useEffect(() => {
@@ -87,6 +106,82 @@ export default function Track() {
     return pts
   }, [tracks])
   const maxLoad = Math.max(1, ...curve.map((p) => p[1]))
+
+  // ---- cuaca & banjir: data bersama (core/weather.js), satu sumber gagal tidak mematikan yang lain ----
+  const wx = useWeather()
+  const [wxDemoOn, setWxDemoOn] = useState(isWxDemo())
+  const cv = useVision()
+
+  const wet = useMemo(() => wx.rain.filter((r) => r.level).sort((a, b) => b.rate - a.rate), [wx.rain])
+  useEffect(() => {
+    if (!ready) return
+    const map = mapRef.current
+    wxMarkers.current.forEach((m) => m.remove()); wxMarkers.current = []
+    if (!wxOn) return
+    const add = (el, lng, lat, lines) => {
+      const pop = new maplibregl.Popup({ offset: 16, closeButton: false, maxWidth: '260px' })
+      const box = document.createElement('div'); box.className = 'wx-pop'
+      lines.forEach(([txt, cls]) => { const d = document.createElement('div'); if (cls) d.className = cls; d.textContent = txt; box.appendChild(d) })
+      pop.setDOMContent(box)
+      wxMarkers.current.push(new maplibregl.Marker({ element: el }).setLngLat([lng, lat]).setPopup(pop).addTo(map))
+    }
+    wet.forEach((r) => {
+      const el = document.createElement('button'); el.className = `gv wx ${r.level.k}`; el.style.setProperty('--c', r.level.color)
+      el.innerHTML = r.thunder ? STORMSVG : RAINSVG; el.title = `${r.name} · ${r.level.label}`
+      add(el, r.pos[1], r.pos[0], [[r.name, 'b'], [`${r.thunder ? 'Petir · ' : ''}${r.level.label}`], [`≈ ${r.rate.toFixed(1)} mm/jam (${r.simulated ? 'SIMULASI' : 'model prakiraan'})`, 'm'], [r.simulated ? 'SIMULASI: bukan data cuaca nyata.' : 'Titik prakiraan, bukan radar.', 'm']])
+    })
+    wx.floods.forEach((f) => {
+      const el = document.createElement('button'); el.className = 'gv wx flood'; el.style.setProperty('--c', '#0E7490')
+      el.innerHTML = FLOODSVG; el.title = `Laporan banjir${f.depth != null ? ` · ${f.depth} cm` : ''}`
+      add(el, f.lng, f.lat, [[f.simulated ? 'SIMULASI: laporan banjir contoh' : 'Laporan banjir warga', 'b'], [`${f.area}${f.depth != null ? ` · kedalaman ±${f.depth} cm` : ''}`], [`Dilaporkan ${new Date(f.ts).toLocaleString('id-ID', { hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'short' })}`, 'm'], [`Status: ${f.status}. Laporan warga, belum tentu terverifikasi.`, 'm']])
+    })
+    return () => { wxMarkers.current.forEach((m) => m.remove()); wxMarkers.current = [] }
+  }, [ready, wxOn, wet, wx.floods, mapRef])
+
+  // ---- CCTV computer vision: penanda hanya untuk macet, kecelakaan, demonstrasi, dan pekerjaan jalan ----
+  useEffect(() => {
+    if (!ready) return
+    const map = mapRef.current
+    cvMarkers.current.forEach((m) => m.remove()); cvMarkers.current = []
+    if (!cvOn) return
+    const MAP_EVENTS = ['kecelakaan', 'demonstrasi', 'pekerjaan_jalan'] // urut prioritas
+    cvMarkers.current = cv.items.flatMap((r) => {
+      const kind = MAP_EVENTS.find((t) => r.info.events.some((e) => e.type === t)) ?? (r.traffic === 'macet' ? 'macet' : null)
+      if (!kind) return []
+      const color = kind === 'pekerjaan_jalan' ? '#EA580C' : '#DC2626'
+      const el = document.createElement('button'); el.className = 'gv cv'; el.style.setProperty('--c', color)
+      el.innerHTML = CV_SVG[kind === 'macet' ? 'kendaraan_berhenti' : kind]; el.title = `${r.name} · ${r.info.headline}`
+      const pop = new maplibregl.Popup({ offset: 18, closeButton: false, maxWidth: '300px' })
+      const box = document.createElement('div'); box.className = 'wx-pop'
+      const line = (t, cls) => { const d = document.createElement('div'); if (cls) d.className = cls; d.textContent = t; box.appendChild(d) }
+      line(r.name, 'b'); line(`${r.road ?? ''} · lalu lintas: ${r.info.traffic}`)
+      if (r.thumb) { const img = document.createElement('img'); img.src = r.thumb; img.alt = 'Frame CCTV'; img.className = 'cv-thumb'; box.appendChild(img) }
+      r.info.events.forEach((e) => line(`• ${e.type.replace(/_/g, ' ')}: ${e.evidence}`, 'm'))
+      line(r.simulated ? 'SIMULASI: bukan deteksi nyata.' : `Dugaan AI dari beberapa frame, dianalisis ${new Date(r.ts).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}. Perlu verifikasi dispatcher.`, 'm')
+      pop.setDOMContent(box)
+      return [new maplibregl.Marker({ element: el }).setLngLat([r.lng, r.lat]).setPopup(pop).addTo(map)]
+    })
+    return () => { cvMarkers.current.forEach((m) => m.remove()); cvMarkers.current = [] }
+  }, [ready, cvOn, cv.items, mapRef])
+
+  // zona merah (oranye untuk pekerjaan jalan) di sekitar titik kejadian; keterangan ada di popup ikon
+  useEffect(() => {
+    if (!ready) return
+    const map = mapRef.current
+    if (!map.getSource('cv-zone')) {
+      map.addSource('cv-zone', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } })
+      map.addLayer({ id: 'cv-zone-fill', type: 'fill', source: 'cv-zone', paint: { 'fill-color': ['get', 'c'], 'fill-opacity': 0.18 } })
+      map.addLayer({ id: 'cv-zone-edge', type: 'line', source: 'cv-zone', paint: { 'line-color': ['get', 'c'], 'line-width': 1.5, 'line-opacity': 0.7 } })
+    }
+    const ring = (lng, lat, m) => Array.from({ length: 49 }, (_, i) => { const a = (i / 48) * 2 * Math.PI; return [lng + (m * Math.cos(a)) / (111320 * Math.cos((lat * Math.PI) / 180)), lat + (m * Math.sin(a)) / 110540] })
+    const feats = !cvOn ? [] : cv.items.flatMap((r) => {
+      const ev = r.info.events.map((e) => e.type)
+      const kind = ['kecelakaan', 'demonstrasi', 'pekerjaan_jalan'].find((t) => ev.includes(t)) ?? (r.traffic === 'macet' ? 'macet' : null)
+      if (!kind) return []
+      return [{ type: 'Feature', properties: { c: kind === 'pekerjaan_jalan' ? '#EA580C' : '#DC2626' }, geometry: { type: 'Polygon', coordinates: [ring(r.lng, r.lat, kind === 'macet' ? 350 : 250)] } }]
+    })
+    map.getSource('cv-zone').setData({ type: 'FeatureCollection', features: feats })
+  }, [ready, cvOn, cv.items, mapRef])
 
   // ---- layer rute (sekali) ----
   useEffect(() => {
@@ -206,28 +301,25 @@ export default function Track() {
       {open ? (
         <aside className="fp">
           <div className="fp-head">
-            <Logo size={34} />
-            <div><b>Pelacakan armada</b><span>Posisi terhadap rencana · simulasi</span></div>
+            <p className="fp-meta" style={{ margin: 0 }}>{tracks.length} perjalanan · {live.filter(active).length} di jalan · {risky} berisiko · {live.filter((x) => x.s.driverLive).length} driver</p>
             <button className="iconbtn" onClick={() => setOpen(false)} aria-label="Tutup panel"><ChevronLeft size={16} /></button>
           </div>
-          <div className="fp-meta">{tracks.length} perjalanan · {live.filter(active).length} di jalan · {risky} berisiko telat · {live.filter((x) => x.s.driverLive).length} driver online</div>
+          <div className="fp-tabs" role="tablist">
+            {PTABS.map(([k, Ico, name]) => (
+              <button key={k} role="tab" aria-selected={ptab === k} className={ptab === k ? 'on' : ''} onClick={() => setPtab(k)} title={name}>
+                <Ico size={18} /><span>{name}</span>
+                {k === 'trip' && risky > 0 && <i className="tb red">{risky}</i>}
+                {k === 'wx' && wet.length > 0 && <i className="tb">{wet.length}</i>}
+                {k === 'cv' && cv.flagged.length > 0 && <i className="tb red">{cv.flagged.length}</i>}
+              </button>
+            ))}
+          </div>
+          <div className="fp-body">
+            <div className="fp-tabhead"><b>{PTABS.find((t) => t[0] === ptab)[2]}</b><span>{PTABS.find((t) => t[0] === ptab)[3]}</span></div>
+            {ptab === 'trip' && <>
           <label className="fp-search"><Search size={14} /><input placeholder="Cari kendaraan atau tujuan…" value={q} onChange={(e) => setQ(e.target.value)} /></label>
 
-          <div className="fp-sec"><span>Jenis di peta</span><button className="fp-all" onClick={() => setHidden(allShown ? CATS.map((c) => c[0]) : [])}>{allShown ? 'Semua' : 'Tampilkan semua'}</button></div>
-          <div className="fp-cats">
-            {CATS.map(([k, name, sub]) => {
-              const items = live.filter((x) => x.tr.cat === k), on = !hidden.includes(k)
-              return (
-                <button key={k} className={`fp-cat ${on ? 'on' : ''}`} onClick={() => toggleCat(k)}>
-                  <span className={`ci ${k === 'vendor' ? 'v' : ''}`}><Truck size={15} /></span>
-                  <span><b>{name}</b><small>{items.length} armada · {sub}</small></span>
-                  <em>{items.filter(active).length}</em>
-                </button>
-              )
-            })}
-          </div>
-
-          <div className="fp-sec"><span>Perjalanan</span>
+          <div className="fp-sec"><span>Status</span>
             <select className="fp-sel" value={status} onChange={(e) => setStatus(e.target.value)}>
               <option value="all">Semua status</option><option value="drive">Berjalan</option><option value="service">Bongkar</option><option value="return">Kembali</option><option value="done">Selesai</option><option value="risk">Perlu perhatian</option><option value="driver">Driver online</option>
             </select>
@@ -272,10 +364,72 @@ export default function Track() {
             })}
             {!list.length && <div className="fine" style={{ padding: 12 }}>Tidak ada kendaraan yang cocok.</div>}
           </div>
-
-          <div className="fp-sec"><span>Lompatan pilihan</span></div>
+            </>}
+            {ptab === 'types' && <>
+          <div className="fp-sec"><span>Tampilkan di peta</span><button className="fp-all" onClick={() => setHidden(allShown ? CATS.map((c) => c[0]) : [])}>{allShown ? 'Semua' : 'Tampilkan semua'}</button></div>
+          <div className="fp-cats">
+            {CATS.map(([k, name, sub]) => {
+              const items = live.filter((x) => x.tr.cat === k), on = !hidden.includes(k)
+              return (
+                <button key={k} className={`fp-cat ${on ? 'on' : ''}`} onClick={() => toggleCat(k)}>
+                  <span className={`ci ${k === 'vendor' ? 'v' : ''}`}><Truck size={15} /></span>
+                  <span><b>{name}</b><small>{items.length} armada · {sub}</small></span>
+                  <em>{items.filter(active).length}</em>
+                </button>
+              )
+            })}
+          </div>
+            </>}
+            {ptab === 'wx' && <>
+          <div className="fp-sec"><span>Lapisan di peta</span><button className={`fp-all ${wxOn ? '' : 'off'}`} onClick={() => setWxOn(!wxOn)}>{wxOn ? 'Tampil' : 'Tersembunyi'}</button></div>
+          <div className="wxbox">
+            <div className="cv-bar">
+              <button className={`btn ${wxDemoOn ? 'primary' : ''}`} aria-pressed={wxDemoOn} onClick={() => { setWxDemo(!wxDemoOn); setWxDemoOn(!wxDemoOn) }}><CloudRain size={13} /> {wxDemoOn ? 'Demo hujan & banjir: aktif' : 'Coba demo hujan & banjir'}</button>
+            </div>
+            {wx.demo && <div className="cv-sim"><TriangleAlert size={12} /> SIMULASI: titik hujan dan banjir di bawah dibuat untuk demo, bukan cuaca nyata di {COMPANY.region}.</div>}
+            {wx.loading ? <div className="fine">Memuat data cuaca…</div> : <>
+              <div className="wxsum">
+                <span><CloudRain size={13} /> <b>{wet.length}</b> titik hujan</span>
+                <span><Waves size={13} /> <b>{wx.floods.length}</b> laporan banjir 24 jam</span>
+              </div>
+              {wet.slice(0, 5).map((r) => <div className="wxrow" key={r.id}><i style={{ background: r.level.color }} /><b>{r.name}</b><span>{r.level.label}{r.thunder ? ' · petir' : ''}</span></div>)}
+              {!wet.length && !wx.errs.includes('Hujan (Open-Meteo)') && <div className="fine">Tidak ada hujan di titik yang dipantau.</div>}
+              {wx.alerts.map((a, i) => <div className="wxalert" key={i}><TriangleAlert size={13} /><div><b>{a.title}</b><small>{a.desc.slice(0, 160)}{a.desc.length > 160 ? '…' : ''}</small></div></div>)}
+              {wx.errs.length > 0 && <div className="wxerr">Gagal dimuat: {wx.errs.join(', ')}</div>}
+              <div className="fine">Hujan: model Open-Meteo per titik, bukan radar. Banjir: laporan warga PetaBencana.id (belum tentu terverifikasi). Peringatan: BMKG. Diperbarui {wx.ts ? new Date(wx.ts).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) : '—'}, tiap 5 menit.</div>
+            </>}
+          </div>
+            </>}
+            {ptab === 'cv' && <>
+          <div className="fp-sec"><span>Lapisan di peta</span><button className={`fp-all ${cvOn ? '' : 'off'}`} onClick={() => setCvOn(!cvOn)}>{cvOn ? 'Tampil' : 'Tersembunyi'}</button></div>
+          <div className="wxbox">
+            <div className="cv-bar">
+              <button className="btn primary" disabled={cv.scanning || cv.demo} onClick={cv.scanNow}>{cv.scanning ? <><Loader size={13} className="spin" /> Memindai…</> : <><ScanEye size={13} /> Pindai CCTV</>}</button>
+              <label><input type="checkbox" checked={cv.auto} disabled={cv.demo} onChange={(e) => cv.setAuto(e.target.checked)} /> Auto 10 mnt</label>
+              <label className="demo"><input type="checkbox" checked={cv.demo} onChange={(e) => cv.setDemo(e.target.checked)} /> Mode demo (simulasi)</label>
+            </div>
+            {cv.demo && <div className="cv-sim"><TriangleAlert size={12} /> SIMULASI: kejadian di bawah dibuat untuk demo, bukan hasil deteksi.</div>}
+            <div className="wxsum"><span><ScanEye size={13} /> <b>{cv.items.length}</b> kamera terbaca</span><span><TriangleAlert size={13} /> <b>{cv.flagged.length}</b> macet / ada kejadian</span>{!cv.demo && cv.offline.length > 0 && <span>{cv.offline.length} offline</span>}</div>
+            {cv.err && <div className="wxerr">Gagal: {cv.err}</div>}
+            {!cv.demo && !cv.ts && !cv.items.length && !cv.scanning && <div className="fine">Belum ada hasil. Klik "Pindai CCTV" untuk mengambil frame dari kamera dan menganalisisnya (±15 detik).</div>}
+            {[...cv.items].sort((a, b) => ['rendah', 'sedang', 'tinggi'].indexOf(b.info.sev) - ['rendah', 'sedang', 'tinggi'].indexOf(a.info.sev)).map((r) => (
+              <div className="cv-row" key={r.id}>
+                <button className="cv-main" onClick={() => mapRef.current?.flyTo({ center: [r.lng, r.lat], zoom: 14, duration: 800, padding: { left: open ? 380 : 0 } })}>
+                  <i style={{ background: SEV_COLOR[r.info.sev] }} /><div><b>{r.name}</b><span>{r.info.headline}{r.info.traffic !== 'Lancar' && r.info.topType ? ` · ${r.info.traffic}` : ''}{r.simulated ? ' · simulasi' : ''}</span></div>
+                </button>
+                {!r.simulated && r.info.sev !== 'rendah' && <div className="cv-v">{r.verdict === 'confirmed' ? <span className="pill good">Benar</span> : <button title="Benar" onClick={() => cv.setVerdict(r.id, 'confirmed')}><Check size={13} /></button>}<button title="Abaikan (hapus dari peta dan prediksi)" onClick={() => cv.setVerdict(r.id, 'dismissed')}><X size={13} /></button></div>}
+              </div>
+            ))}
+            {cv.all.length > cv.items.length && <div className="fine">{cv.all.length - cv.items.length} dugaan diabaikan.</div>}
+            <div className="fine">Model membaca 2–3 frame per kamera. Ini dugaan, bukan fakta: bisa meleset pada malam hari atau gambar buram. Jalan merah = macet (±900 m dari kamera, indikatif, arah lajur belum dibedakan). Ikon di peta = kecelakaan, demonstrasi, pekerjaan jalan. Dispatcher menentukan apa yang dipakai.</div>
+          </div>
+            </>}
+            {ptab === 'hub' && <>
+          <div className="fp-sec"><span>Pilih hub</span></div>
           <div className="fp-jump">
             {HUBS.map((h) => <button key={h.id} onClick={() => { mapRef.current?.flyTo({ center: lnglat(h.pos), zoom: 13, duration: 900, padding: { left: open ? 380 : 0, right: 420 } }); setCctvHub(h.id) }}><Video size={13} /> {h.name}</button>)}
+          </div>
+            </>}
           </div>
         </aside>
       ) : (
@@ -293,6 +447,8 @@ export default function Track() {
         </div>
         <div className="grp">
           <button className={threeD ? 'on' : ''} onClick={() => setThreeD(!threeD)} aria-label="3D"><Box size={15} /></button>
+          <button className={wxOn ? 'on' : ''} onClick={() => setWxOn(!wxOn)} aria-label="Cuaca dan banjir" title="Cuaca & banjir"><CloudRain size={15} /></button>
+          <button className={cvOn ? 'on' : ''} onClick={() => setCvOn(!cvOn)} aria-label="CCTV AI" title="Kondisi jalan (CCTV AI)"><ScanEye size={15} /></button>
           <button className={routesOn ? 'on' : ''} onClick={() => setRoutesOn(!routesOn)} aria-label="Rute rencana">{routesOn ? <Layers size={15} /> : <EyeOff size={15} />}</button>
         </div>
       </div>

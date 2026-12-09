@@ -54,11 +54,7 @@
 .rules b{font-size:13px}.rules span{color:var(--muted)}
 
 /* kotak masuk */
-.icard.ok{border-left-color:#15803D;background:#f7fdf9}
-.icard .ico.ok{background:#dcfce7}
 .logbox{border-top:1px dashed var(--border);margin-top:4px;padding-top:12px}
 .logrow{font-size:12px;color:#334155;display:flex;gap:8px;padding:3px 0}
 .logrow .mono{color:var(--faint);flex:none}
-.inbox .scroll .btn.wide{padding:10px 8px}
-.leaf{flex:none}
 .why td,.why th{white-space:nowrap}

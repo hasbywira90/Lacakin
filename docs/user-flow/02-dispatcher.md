@@ -1,8 +1,8 @@
 # 2. Alur Dispatcher
 
-**Akun:** `dispatcher` / `0000`. **Tujuan:** memutuskan armada sendiri atau vendor untuk setiap order, menyetujui rencana, lalu memantau pelaksanaannya.
+**Akun:** `dispatcher` / `0000` (perusahaan A) atau `dispatcher-b` / `1111` (perusahaan B). **Tujuan:** memutuskan armada sendiri atau vendor untuk setiap order, menyetujui rencana, lalu memantau pelaksanaannya.
 
-Ada tujuh alur. Alur A sampai C membentuk jalur utama harian.
+Ada sembilan alur. Alur A sampai C membentuk jalur utama harian; H dan I adalah bantuan agen di atasnya.
 
 | Alur | Nama | Layar |
 |---|---|---|
@@ -12,7 +12,9 @@ Ada tujuh alur. Alur A sampai C membentuk jalur utama harian.
 | D | Memantau CCTV di sekitar hub | Pelacakan Armada atau Rencana & Skenario |
 | E | Memantau driver dan berkirim pesan | Pengemudi |
 | F | Menangani kendaraan rusak | Armada & Vendor, Pusat Keputusan |
-| G | Melihat hasil dan laporan | Laporan & Validasi, Layanan Pelanggan |
+| G | Melihat hasil dan laporan akhir hari | Laporan & Validasi, Layanan Pelanggan |
+| H | Menyetujui rencana ulang dari prediksi | Pusat Keputusan atau LAKA |
+| I | Bertanya dan mengelola dokumen lewat LAKA | LAKA |
 
 ---
 
@@ -76,6 +78,10 @@ flowchart TD
 | 3 | Rencana & Skenario | Membaca panel **Mengapa rencana ini** | Tabel manual vs skenario, serta penjelasan dari templat. Hard constraint tidak bisa dilanggar bobot |
 | 4 | Rencana & Skenario atau Pusat Keputusan | Menekan **Setujui rencana** | Status berubah *Rencana disetujui*; kartu persetujuan diganti kartu hijau |
 | 5 | Pusat Keputusan | Menekan **Ekspor rencana (CSV)** | Mengunduh `rencana-lacakin.csv` (dispatch dilakukan manusia di sistem pelanggan) |
+| 6 | Rencana & Skenario | Memilih satu kendaraan di daftar **Rute kendaraan** | Peta hanya menampilkan titik kendaraan itu bernomor 1, 2, 3 menurut urutan pengantaran, plus garis dari hub; kendaraan lain disembunyikan. Klik lagi atau **Kembali ke semua order** untuk melepas. Tombol lapisan di kanan menampilkan semua rute sekaligus (bawaannya mati karena ramai) |
+| 7 | Rencana & Skenario | Membuka panel **Mengapa rencana ini** (ikon panah) | Bawaannya ringkas satu kalimat; terbuka menampilkan tabel perbandingan, penjelasan lengkap, dan prediksi rute |
+
+**Catatan data:** bobot skenario benar-benar memengaruhi hasil di data contoh; skenario Biaya terendah memakai lebih banyak vendor, skenario Emisi memakai lebih banyak armada sendiri. Bila suatu saat semua bobot menghasilkan rencana sama, panel di bawah slider menyebutkannya.
 
 **Penting:** bila rencana berubah setelah disetujui (data diubah, kendaraan ditandai rusak, skenario diganti), persetujuan dianggap hilang dan harus diulang.
 
@@ -89,6 +95,7 @@ Pusat Keputusan memuat kartu yang menunggu keputusan manusia.
 | Kendaraan X rusak | Kendaraan ditandai rusak | **Terima rencana baru** atau **Tinjau di peta** |
 | N order tidak layak | Ada order tanpa opsi yang memenuhi constraint | **Putuskan manual** (membuka Rencana) |
 | Tarif vendor usang | Vendor dipakai dan tarifnya lebih dari 14 hari | **Tandai: perbarui tarif** (konfirmasi ke vendor dilakukan manusia) |
+| Usulan rencana ulang | Cuaca, banjir, atau CCTV memperlambat jalan dan ada alokasi dengan lebih sedikit order telat | **Setujui & kirim ke driver** atau **Abaikan** (lihat alur H) |
 | N laporan driver mendesak | Ada tiket prioritas tinggi yang masih terbuka | **Buka Layanan Pelanggan** |
 
 Setiap keputusan tercatat di **Log keputusan**.
@@ -123,7 +130,21 @@ flowchart TD
 | Kuning | Mepet (margin jendela kurang dari 30 menit) |
 | Merah | Berisiko telat (perkiraan tiba melewati batas klien) |
 
-Kontrol peta di kanan: zoom, kembali ke utara, **3D** (peta miring dengan gedung), dan layer rute.
+Kontrol peta di kanan: zoom, kembali ke utara, **3D** (peta miring dengan gedung), layer rute, cuaca, dan CCTV AI.
+
+### Panel kiri bertab
+
+Panel kiri memuat lima tab berikon, masing-masing dengan keterangan singkat di atasnya, supaya peta tidak tertutup.
+
+| Tab | Isi |
+|---|---|
+| Perjalanan | Daftar perjalanan dengan status, cari dan filter |
+| Jenis di peta | Pilih jenis armada yang tampil |
+| Cuaca & banjir | Titik hujan (model Open-Meteo, bukan radar), laporan banjir warga, peringatan BMKG. Tombol **Coba demo hujan & banjir** menampilkan titik contoh berlabel SIMULASI (data demo per perusahaan) |
+| CCTV AI | **Pindai CCTV** memeriksa kamera publik dengan model berpenglihatan; hasilnya dugaan. Mode demo menampilkan kejadian contoh berlabel SIMULASI |
+| Hub & CCTV | Lompat ke hub dan buka CCTV publik di sekitarnya (alur D) |
+
+**Penanda di peta (CCTV AI):** macet, kecelakaan, demonstrasi, dan pekerjaan jalan ditandai dengan **ikon dan zona merah** (oranye untuk pekerjaan jalan) di sekitar titik kejadian. **Klik ikon** untuk keterangan: nama kamera, kondisi lalu lintas, frame, bukti, dan label dugaan AI atau SIMULASI. Dispatcher dapat menandai dugaan **Benar** atau **Abaikan** (yang diabaikan hilang dari peta dan prediksi).
 
 ---
 
@@ -143,6 +164,8 @@ flowchart TD
   g -- "Tidak" --> i["Siaran langsung berjalan"]
   h --> d
 ```
+
+Katalog kamera publik saat ini hanya mencakup **Jabodetabek**. Untuk perusahaan B (Bandung Raya) panel menampilkan "Belum ada kamera publik" dan kamera cadangan DKI tidak dipakai.
 
 Panel mencatat bahwa video ini **nyata dan langsung**, sedangkan posisi armada di peta adalah simulasi. Titik status per kamera: hijau (manifest terbaca), merah (tidak aktif atau diblokir browser), biru (portal resmi DKI).
 
@@ -210,8 +233,70 @@ Agent hanya mengusulkan; tidak ada tindakan otomatis ke luar sistem.
 
 | Tujuan | Layar | Isi |
 |---|---|---|
-| Menilai hasil solver | **Laporan & Validasi** | Banner peringatan data simulasi, perbandingan solver vs manual (biaya, jarak kosong, utilisasi, emisi), rincian per komponen, hipotesis H1 sampai H5, aturan keputusan |
+| Menutup hari | **Laporan & Validasi**, bagian *Kesimpulan perjalanan hari ini* | Untung/rugi terhadap rencana manual, biaya realisasi (rencana ditambah jam tambahan akibat keterlambatan), order terlambat, perbandingan tiga skenario, **usulan awal skenario besok** (bukan keputusan), dan tombol **Unduh CSV** |
+| Menilai hasil solver | **Laporan & Validasi** | Banner peringatan data simulasi, perbandingan solver vs manual (biaya, jarak kosong, utilisasi, emisi), rincian per komponen |
 | Menangani laporan driver | **Layanan Pelanggan** | Tiket laporan driver, bisa dibalas dan ditutup (lihat [04-customer-service.md](04-customer-service.md)); lencana merah menunjukkan jumlah tiket terbuka |
 | Memeriksa armada dan vendor | **Armada & Vendor** | Utilisasi muatan dan jam kerja tiap kendaraan, kartu tarif vendor, slot terpakai |
 
 Angka selisih biaya adalah hasil asumsi pada data simulasi, **bukan klaim penghematan**. Target 5 sampai 10% adalah hipotesis yang harus diukur pada data nyata.
+
+**Ekspor CSV akhir hari** (dua file, bernama menurut tanggal):
+
+| File | Isi |
+|---|---|
+| `order-YYYY-MM-DD.csv` | Satu baris per order: klien, hub asal, tujuan, berat, batas jam, pelaksana (kendaraan atau vendor), jenis, total jarak rute pelaksana, biaya alokasi, margin jam, status rencana, hasil simulasi (tepat waktu, terlambat, atau tidak layak) |
+| `ringkasan-YYYY-MM-DD.csv` | Skenario yang dipakai, jumlah order sendiri dan vendor, order terlambat, biaya rencana, jam tambahan, biaya realisasi, biaya manual, selisih, label untung atau rugi, emisi, perbandingan skenario, usulan besok |
+
+**"Untung/rugi" di sini berarti selisih biaya terhadap rencana manual**, bukan margin, karena pendapatan per order belum ada di data. Realisasi disimulasikan dari kecepatan kendaraan yang sama dengan peta Pelacakan Armada.
+
+---
+
+## H. Menyetujui rencana ulang dari prediksi
+
+**Tujuan:** menanggapi kondisi jalan yang berubah (hujan, banjir, kejadian CCTV) tanpa menunggu hari berikutnya, dan tetap memegang keputusan.
+
+```mermaid
+flowchart TD
+  a["Data cuaca, banjir, atau deteksi CCTV berubah"] --> b["Rencana yang berlaku dihitung ulang di bawah kondisi itu"]
+  b --> c{"Ada order terancam telat?"}
+  c -- "Tidak" --> z(["Tidak ada usulan"])
+  c -- "Ya" --> d["Cari perbaikan minimal: pindahkan order dari kendaraan yang bermasalah"]
+  d --> e{"Lebih sedikit order telat?"}
+  e -- "Tidak" --> z
+  e -- "Ya" --> f["Kartu Usulan rencana ulang: telat sebelum dan sesudah, selisih biaya, order dipindah, driver terdampak"]
+  f --> g{"Keputusan dispatcher"}
+  g -- "Abaikan" --> h["Tercatat di log, rencana lama tetap berlaku"]
+  g -- "Setujui & kirim ke driver" --> i["Rencana baru berlaku dan tercatat di log"]
+  i --> j["Pesan chat dan banner ke driver yang armadanya berubah"]
+  j -.-> k(["Driver menekan Terima rencana baru"])
+```
+
+| # | Aksi | Respons sistem |
+|---|---|---|
+| 1 | Menunggu, atau memicu lewat demo (Pelacakan Armada, tab Cuaca & banjir, atau CCTV AI mode demo) | Dalam sekitar satu detik kartu merah *Usulan rencana ulang: N order terancam telat* muncul di Pusat Keputusan dan LAKA |
+| 2 | Membaca kartu | Kondisi jalan penyebab, order terlambat (misalnya 3 → 0), biaya total sebelum dan sesudah, jumlah order dipindah, kendaraan terdampak |
+| 3 | **Setujui & kirim ke driver** | Rencana baru berlaku dan dianggap disetujui; Pelacakan Armada dan Rencana ikut berganti; tiap driver terdampak mendapat pesan dan banner (lihat [03-driver.md](03-driver.md) alur F) |
+| 4 | **Abaikan** | Usulan disembunyikan; rencana lama tetap berlaku |
+
+Penting:
+
+- Rencana lama **berlaku sampai Anda menyetujui**. Usulan hanya berasal dari prediksi dan bukan keputusan.
+- Order yang dipindah ke vendor hanya berubah di rencana; pemesanan ke vendor tetap dilakukan manusia.
+- Bila skenario diganti, kendaraan ditandai rusak, atau data order berubah, rencana hasil usulan dibatalkan dan kembali ke rencana skenario.
+- Cuaca nyata diperbarui tiap 5 menit dan pindai CCTV otomatis tiap 10 menit, jadi "realtime" berarti sebesar itu. Mode demo langsung berlaku.
+
+---
+
+## I. Bertanya dan mengelola dokumen lewat LAKA
+
+**Tujuan:** mendapat jawaban cepat dari data konsol dan dokumen perusahaan, dengan sumber yang bisa dicek.
+
+| # | Aksi | Respons sistem |
+|---|---|---|
+| 1 | Membuka tab **LAKA** | Aliran percakapan dengan kartu keputusan yang sama seperti Pusat Keputusan |
+| 2 | Bertanya, misalnya "siapa manajer operasi?" atau "kenapa order ORD-3115 berisiko?" | Jawaban singkat dengan kutipan bernomor `[n]` dari dokumen perusahaan **yang sedang aktif** (perusahaan A dan B punya dokumen berbeda) dan dari data langsung konsol |
+| 3 | Menekan tombol aksi pada jawaban | Hanya aksi daftar putih: membuka alur tarif vendor atau berpindah halaman |
+| 4 | Membuka **Dokumen** | Mengunggah atau menghapus dokumen (md, txt, csv, json, html) untuk perusahaan aktif |
+| 5 | Meminta tarif terbaru dari kartu *Tarif vendor usang* | Agen menyusun draf pesan ke vendor; **manusia** yang mengirim. Balasan vendor yang disimulasikan diberi label; tarif baru baru dipakai setelah dispatcher menyetujui |
+
+Angka dalam jawaban dicek terhadap data konsol dan kutipan; yang tidak cocok ditandai belum terverifikasi. LAKA tidak menawar harga, tidak memesan kendaraan, dan tidak mengubah rencana (lihat [06](06-tujuan-dan-peran-agen.md)).

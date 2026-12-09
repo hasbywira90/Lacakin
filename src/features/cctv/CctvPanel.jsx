@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Hls from 'hls.js'
 import { X, Video, RefreshCw, ExternalLink, Info } from 'lucide-react'
-import { CCTV_BY_HUB, JAKARTA_FALLBACK } from './cctv.js'
+import { JAKARTA_FALLBACK } from './cctv.js'
+import { COMPANY, CCTV_HUB_CAMS } from '../../core/data.js'
 
 const rad = (x) => (x * Math.PI) / 180
 function distKm(a, b) {
@@ -55,10 +56,10 @@ function HlsPlayer({ src, nonce, onNext, onFail }) {
 // Mode hub: kamera terdekat dari satu hub. Mode rute: `route` = { key, title, cams } dari camsAlongRoute().
 export default function CctvPanel({ hub, route, onClose }) {
   const cams = useMemo(
-    () => route ? route.cams : (CCTV_BY_HUB[hub.id] ?? []).map((c) => ({ ...c, kind: 'hls', dist: distKm(hub.pos, [c.lat, c.lng]) })).sort((a, b) => a.dist - b.dist),
+    () => route ? route.cams : (CCTV_HUB_CAMS[hub.id] ?? []).map((c) => ({ ...c, kind: 'hls', dist: distKm(hub.pos, [c.lat, c.lng]) })).sort((a, b) => a.dist - b.dist),
     [hub, route]
   )
-  const all = useMemo(() => [...cams, ...JAKARTA_FALLBACK.map((c) => ({ ...c, kind: 'embed', fallback: true }))], [cams])
+  const all = useMemo(() => [...cams, ...(COMPANY.cctvFallback ? JAKARTA_FALLBACK : []).map((c) => ({ ...c, kind: 'embed', fallback: true }))], [cams])
   const where = (c) => c.along != null ? `${c.along.toFixed(1).replace('.', ',')} km dari awal rute` : c.dist != null ? `${c.dist.toFixed(1).replace('.', ',')} km dari hub` : null
   const [sel, setSel] = useState(0)
   const [nonce, setNonce] = useState(0)
@@ -98,6 +99,16 @@ export default function CctvPanel({ hub, route, onClose }) {
     setSel((i) => { const n = cams.findIndex((c, k) => k > i && probe[c.id] === 'ok'); return n >= 0 ? n : cams.length })
   }
   const cur = all[sel] ?? all[0]
+  if (!cur) return (
+    <aside className="fp cctv">
+      <div className="fp-head">
+        <div className="cctv-ic"><Video size={18} /></div>
+        <div><b>{route ? route.title : `Pemantauan ${hub.name}`}</b><span>Belum ada kamera publik</span></div>
+        <button className="iconbtn" onClick={onClose} aria-label="Tutup"><X size={16} /></button>
+      </div>
+      <div className="cctv-note"><Info size={12} /><span>Katalog CCTV publik yang terhubung saat ini hanya mencakup Jabodetabek, jadi belum ada kamera untuk wilayah {COMPANY.region}. Pemantauan lalu lintas dan kejadian tetap bisa dicoba lewat mode demo di tab CCTV AI.</span></div>
+    </aside>
+  )
   return (
     <aside className="fp cctv">
       <div className="fp-head">

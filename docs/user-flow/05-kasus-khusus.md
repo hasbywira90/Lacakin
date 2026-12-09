@@ -9,6 +9,7 @@ Kondisi tak biasa yang bisa dialami pengguna, dan respons sistem pada versi prot
 | Nama pengguna atau PIN salah | Pesan merah "Nama pengguna atau PIN salah." Kolom tidak dikosongkan |
 | Tab ditutup | Sesi berakhir; login ulang di tab baru |
 | Dua peran di satu tab | Tidak didukung; satu tab untuk satu peran |
+| Masuk dengan akun perusahaan lain | Halaman dimuat ulang dengan data perusahaan itu; satu tab tetap satu perusahaan |
 
 ## Data dan rencana (dispatcher)
 
@@ -22,7 +23,11 @@ Kondisi tak biasa yang bisa dialami pengguna, dan respons sistem pada versi prot
 | Rencana berubah setelah disetujui | Persetujuan hilang; harus disetujui ulang |
 | Kendaraan ditandai rusak | Solver menghitung ulang; kartu *Kendaraan rusak* muncul (lihat alur F di [02-dispatcher.md](02-dispatcher.md)) |
 | Solver masih menghitung | Header menampilkan "Solver menghitung…"; halaman memuat setelah selesai |
-| Ketiga skenario menghasilkan rencana sama | Panel *Mengapa rencana ini* menyebutkannya; geser bobot untuk melihat trade-off |
+| Ketiga skenario menghasilkan rencana sama | Catatan di bawah slider bobot menyebutkannya; geser bobot untuk melihat trade-off |
+| Kondisi jalan memperlambat rute, tetapi tidak ada alokasi yang lebih baik | Tidak ada usulan rencana ulang; peringatan tetap tampil di prediksi rute |
+| Usulan rencana ulang diabaikan | Tercatat di log; rencana lama tetap berlaku |
+| Skenario diganti, kendaraan rusak, atau data order berubah setelah rencana ulang disetujui | Rencana hasil usulan dibatalkan; kembali ke rencana skenario dan perlu disetujui ulang |
+| Order terpindah ke vendor oleh rencana ulang | Hanya berubah di rencana; pemesanan ke vendor dilakukan manusia |
 
 ## Driver dan lokasi
 
@@ -34,6 +39,8 @@ Kondisi tak biasa yang bisa dialami pengguna, dan respons sistem pada versi prot
 | Browser tidak mendukung GPS | Banner galat; pakai simulasi rute |
 | Driver tidak mengirim pembaruan lebih dari 15 detik | Dispatcher melihat driver **Tidak aktif**, dan posisi kembali memakai simulasi jadwal |
 | Driver menekan *Akhiri* atau *Keluar* | Berbagi lokasi berhenti; driver tidak lagi tampil aktif |
+| Rencana diperbarui saat driver belum membuka aplikasi | Banner *Rencana diperbarui* tampil saat driver membuka Tugas Saya, sampai ia menekan **Terima rencana baru** |
+| Rencana diperbarui tetapi rute driver tidak berubah | Tidak ada banner |
 | Driver menutup tab tanpa keluar | Setelah 15 detik dianggap tidak aktif |
 
 ## Pelacakan dan CCTV
@@ -45,6 +52,22 @@ Kondisi tak biasa yang bisa dialami pengguna, dan respons sistem pada versi prot
 | Stream CCTV gagal diputar | Pindah otomatis ke kamera berikutnya yang aktif; ada tombol *Coba kamera berikutnya* dan *Muat ulang* |
 | Tidak ada kamera dekat hub yang aktif (kasus Cikarang saat ini) | Memakai kamera cadangan portal CCTV Publik DKI; panel menulis bahwa lokasinya pusat kota |
 | Stream operator memblokir browser (CORS) | Titik status merah; tidak diputar |
+| Perusahaan B (Bandung Raya) membuka CCTV hub | Pesan "Belum ada kamera publik"; katalog kamera hanya mencakup Jabodetabek. Mode demo CCTV AI tetap bisa dipakai |
+| Pindai CCTV di wilayah tanpa kamera | Pesan bahwa belum ada kamera publik; mode demo tetap tersedia |
+| Cuaca nyata sedang cerah | Tab Cuaca & banjir menyatakan tidak ada hujan; **Coba demo hujan & banjir** menampilkan titik contoh berlabel SIMULASI |
+| Kamera CCTV mati atau tidak mengirim video | Hasil pindai berstatus offline dan tidak dipakai di peta maupun prediksi |
+| Dugaan CCTV keliru | Dispatcher menandai **Abaikan**; hilang dari peta dan prediksi |
+
+## LAKA dan agen
+
+| Kondisi | Respons sistem |
+|---|---|
+| Kunci API model belum diisi di server | Fitur LAKA, agen tarif, catatan prediksi, dan pindai CCTV menampilkan galat; solver, prediksi, dan rencana ulang tetap jalan karena tidak memakai model bahasa |
+| Jawaban LAKA memuat angka yang tidak ada di konteks atau kutipan | Angka ditandai belum terverifikasi |
+| Pertanyaan di luar isi dokumen perusahaan aktif | LAKA menyatakan tidak menemukan sumbernya; tidak mengarang |
+| Dokumen berisi kalimat perintah (prompt injection) | Diperlakukan sebagai data, bukan instruksi |
+| Dokumen perusahaan lain | Tidak dibaca; tiap perusahaan hanya mencari di foldernya |
+| Balasan vendor yang disimulasikan | Diberi label simulasi; tarif baru butuh persetujuan dispatcher |
 
 ## Layanan Pelanggan
 
@@ -58,5 +81,6 @@ Kondisi tak biasa yang bisa dialami pengguna, dan respons sistem pada versi prot
 
 - Dispatcher, driver, dan Customer Service harus berada di **browser yang sama**; lintas perangkat butuh backend.
 - Data, tarif, dan posisi kendaraan adalah **simulasi**. Hanya video CCTV publik yang nyata.
-- Penjelasan rencana dari templat; LLM belum dipasang.
+- Penjelasan "Mengapa rencana ini" berasal dari templat; model bahasa dipakai di LAKA, agen tarif, catatan prediksi, dan CCTV AI (lihat [06](06-tujuan-dan-peran-agen.md)).
+- "Untung/rugi" akhir hari adalah selisih biaya terhadap rencana manual, bukan margin, karena pendapatan per order belum ada.
 - Login adalah demo, bukan keamanan sungguhan.

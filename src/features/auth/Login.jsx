@@ -1,13 +1,18 @@
 import { useState } from 'react'
 import { KeyRound, ShieldCheck, ChevronDown, Scale, Radar, UserCheck } from 'lucide-react'
 import { Logo } from '../../shared/components/ui.jsx'
-import { DISPATCHER, DRIVERS, CS_ACCOUNT } from '../../core/data.js'
+import { COMPANIES } from '../../core/data.js'
 
-const ACCOUNTS = [
-  { ...DISPATCHER, role: 'dispatcher', label: 'Dispatcher', sub: 'Konsol keputusan' },
-  { ...CS_ACCOUNT, role: 'cs', label: 'Customer Service', sub: 'Tiket laporan driver' },
-  ...DRIVERS.map((d) => ({ ...d, role: 'driver', label: d.name, sub: `Driver · ${d.vehicle}` })),
-]
+// akun semua perusahaan demo; perusahaan ditentukan oleh akun yang dipakai masuk
+const GROUPS = Object.entries(COMPANIES).map(([co, c]) => ({
+  co, name: c.meta.name, region: c.meta.region,
+  accounts: [
+    { ...c.DISPATCHER, role: 'dispatcher', label: 'Dispatcher', sub: 'Konsol keputusan' },
+    { ...c.CS_ACCOUNT, role: 'cs', label: 'Customer Service', sub: 'Tiket laporan driver' },
+    ...c.DRIVERS.map((d) => ({ ...d, role: 'driver', label: d.name, sub: `Driver · ${d.vehicle}` })),
+  ].map((a) => ({ ...a, co })),
+}))
+const ACCOUNTS = GROUPS.flatMap((g) => g.accounts)
 
 const POINTS = [
   [Scale, 'Alokasi yang bisa diperiksa', 'Biaya, SLA, dan estimasi emisi per skenario, dihitung solver.'],
@@ -24,7 +29,7 @@ export default function Login({ onLogin }) {
     e.preventDefault()
     const a = ACCOUNTS.find((x) => x.id === user.trim().toLowerCase() && x.pin === pin)
     if (!a) { setErr('Nama pengguna atau PIN salah.'); return }
-    onLogin({ role: a.role, id: a.id })
+    onLogin({ role: a.role, id: a.id, co: a.co })
   }
   return (
     <div className="auth">
@@ -59,11 +64,16 @@ export default function Login({ onLogin }) {
             <summary>Akun demo <ChevronDown size={14} /></summary>
             <div className="auth-note"><ShieldCheck size={14} /><span><b>Hanya untuk demo, bukan autentikasi yang aman.</b> PIN tersimpan di kode aplikasi.</span></div>
             <div className="auth-accts">
-              {ACCOUNTS.map((a) => (
-                <button type="button" key={a.id} onClick={() => { setUser(a.id); setPin(a.pin); setErr('') }}>
-                  <span><b>{a.label}</b><small>{a.sub}</small></span>
-                  <code>{a.id} · {a.pin}</code>
-                </button>
+              {GROUPS.map((g) => (
+                <div className="auth-grp" key={g.co} role="group" aria-label={g.name}>
+                  <div className="auth-co"><b>Perusahaan {g.co.toUpperCase()}</b><small>{g.name} · {g.region}</small></div>
+                  {g.accounts.map((a) => (
+                    <button type="button" key={a.id} onClick={() => { setUser(a.id); setPin(a.pin); setErr('') }}>
+                      <span><b>{a.label}</b><small>{a.sub}</small></span>
+                      <code>{a.id} · {a.pin}</code>
+                    </button>
+                  ))}
+                </div>
               ))}
             </div>
           </details>

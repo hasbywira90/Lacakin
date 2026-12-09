@@ -1,0 +1,183 @@
+/* Lapisan penyempurnaan (Impeccable polish). Dimuat sebelum responsive.css.
+   Prinsip: konsol operasional yang tenang. Permukaan datar, satu aksen biru untuk aksi, warna status hanya untuk status,
+   angka tabular, tanpa kartu angka besar, tanpa garis aksen di sisi kotak, tanpa kicker di atas judul. */
+
+/* permukaan: navy datar, tanpa cahaya hijau berlapis */
+.shell-surface{background-color:var(--shell);background-image:none}
+.nav.active:before{display:none}
+
+/* header: satu baris, tidak terpotong */
+header.top>div:first-child{min-width:0}
+.top h1{white-space:nowrap}
+.top .sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sys,.clock,.lang{white-space:nowrap;flex:none}
+
+/* ---- Pusat Keputusan: pita ringkasan. Angka terlihat sekilas, tapi satu wadah tanpa ikon, strip warna, atau gradien ---- */
+
+.cmd{grid-template-columns:minmax(0,1fr) 384px}
+.lh{margin:0;font-size:14px;font-weight:600;display:flex;align-items:baseline;gap:10px;line-height:1.3}
+.lh span{font-size:12px;font-weight:400;color:var(--muted)}
+.list .head{align-items:center}
+.gr>*{min-width:0}
+.gr .sm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.alloc{display:flex;gap:8px;align-items:center;min-width:0}
+.alloc .code,.alloc .aname{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+.note{margin:2px 2px 0;font-size:12px;line-height:1.5;color:var(--muted)}
+
+/* kotak masuk */
+.inbox{background:#fff;border:1px solid var(--border);border-radius:8px;display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.ih{margin:0;padding:14px 16px 10px;font-size:14px;font-weight:600;display:flex;justify-content:space-between;align-items:baseline}
+.ih span{font-size:12px;font-weight:500;color:var(--warn)}
+.inbox .scroll{overflow:auto;padding:0 12px 12px;display:flex;flex-direction:column;gap:12px}
+.empty{margin:0;padding:8px 4px;font-size:13px;color:var(--muted)}
+.logbox{border-top:1px solid var(--border);margin-top:4px;padding-top:12px}
+.logbox h3{margin:0 0 6px;font-size:12px;font-weight:600;color:var(--muted)}
+.logrow{font-size:12px;color:#334155;display:flex;gap:8px;padding:3px 0}
+.logrow .mono{color:var(--muted);flex:none}
+
+/* kartu keputusan (dipakai juga oleh LAKA): label teks + ikon di judul, baris label-nilai */
+.dcard{background:#fff;border:1px solid var(--border);border-radius:8px;padding:14px;display:flex;flex-direction:column;gap:8px}
+.dcard.crit{border-color:#e9b3b3;background:#fffafa}
+.dcard.ok{border-color:#b4d9c1;background:#f7fbf8}
+.dcard header{display:flex;justify-content:space-between;align-items:center;min-height:18px}
+.dlabel{font-size:12px;font-weight:600;color:var(--warn)}
+.dcard.crit .dlabel{color:var(--critical)}
+.dcard.ok .dlabel{color:var(--good)}
+.dx{width:24px;height:24px;border-radius:6px;display:grid;place-items:center;color:var(--muted);margin:-4px -4px 0 0}
+.dx:hover{background:#eef2f6;color:var(--ink)}
+.dcard h3{margin:0;font-size:14px;font-weight:600;line-height:1.35;display:flex;gap:8px;align-items:flex-start}
+.dcard h3 svg{flex:none;margin-top:2px;color:var(--muted)}
+.dsub{margin:0;font-size:12px;color:var(--muted);line-height:1.4}
+.dcard dl{margin:4px 0 2px;border-top:1px solid var(--border)}
+.dcard dl>div{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid var(--border);font-size:13px}
+.dcard dt{color:var(--muted)}
+.dcard dd{margin:0;font-weight:600;font-variant-numeric:tabular-nums;text-align:right}
+.dcard dd.g{color:var(--good)}
+.dacts{display:flex;gap:8px;flex-wrap:wrap}
+.dacts .btn{padding:8px 14px;font-size:13px;font-weight:600}
+.dtag{margin:0;font-size:12px;color:var(--muted)}
+
+/* ---- LAKA ---- */
+.gk{margin:0;border:0;border-radius:0;border-top:1px solid var(--border)}
+.gk-head{padding:14px 20px;gap:14px}
+.gk-head h2{margin:0;font-size:18px;font-weight:600;line-height:1.2}
+.gk-head span:not(.pill){display:block;font-size:12px;color:var(--muted);margin-top:2px}
+.gk-body{background:#f6f8fa;padding:20px;gap:10px}
+.gk-m{align-items:flex-start;max-width:min(720px,100%)}
+.gk-m.user{align-self:flex-end}
+.gk-gap{width:28px;flex:none}
+.gk-av{width:auto;background:#1a1a1a}
+.gk-m .dcard{width:min(460px,100%)}
+.gk-bub{border-radius:8px}
+.gk-m.user .gk-bub{border-radius:8px}
+.gk-flow{border-radius:8px}
+.gk-sys{align-self:flex-start;background:none;padding:2px 0 2px 38px;border-radius:0;color:var(--muted)}
+
+/* permukaan bawaan browser mengikuti palet */
+::selection{background:#0072bc33;color:inherit}
+input,textarea,select{caret-color:var(--primary)}
+:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+.nav:focus-visible,.demo:focus-visible{outline-color:#fff}
+
+/* judul daftar tidak terpecah; filter bisa turun baris */
+.list .head{flex-wrap:wrap;row-gap:8px}
+.lh{flex-direction:column;align-items:flex-start;gap:1px;white-space:nowrap}
+.seg button{white-space:nowrap}
+.list .search{min-width:0;flex:1 1 150px}
+
+/* panel Pelacakan */
+.fp-head{justify-content:space-between;align-items:center}
+.fp-head .fp-meta{font-size:12px;color:var(--muted)}
+.mapctl button.on{background:#e6f0f8;color:var(--primary)}
+
+/* layar sedang dan kecil: keputusan (tugas utama) tampil di atas tabel, bukan di bawahnya */
+@media (max-width:1100px){
+  .inbox{order:-1}
+  .inbox .scroll{max-height:none}
+}
+@media (max-width:860px){
+  .list .head .seg{margin-left:0;max-width:100%;overflow-x:auto}
+}
+@media (max-width:1100px){
+  .page .cmd{grid-template-columns:minmax(0,1fr)}
+  .cmdL,.list{min-width:0}
+  .tbl{overflow-x:auto}
+}
+
+.brief{flex:none;margin:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:#fff;border:1px solid var(--border);border-radius:8px;overflow:hidden}
+.brief>div{padding:12px 16px;border-right:1px solid var(--border);display:flex;flex-direction:column;gap:2px;min-width:0}
+.brief>div:last-child{border-right:0}
+.brief dt{font-size:12px;font-weight:500;color:var(--muted)}
+.brief dd{margin:0;font-size:24px;font-weight:600;line-height:1.2;color:var(--ink);font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.brief dd small{font-size:13px;font-weight:400;color:var(--muted);margin-left:5px;letter-spacing:0}
+.brief span{font-size:12px;line-height:1.35;color:var(--muted)}
+.brief .hot{background:#fff3df}
+.brief .hot dt,.brief .hot span{color:#6b3a06}
+.brief .hot dd{color:#6b3a06}
+@media (max-width:860px){
+  .brief{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .brief>div:nth-child(2){border-right:0}
+  .brief>div:nth-child(-n+2){border-bottom:1px solid var(--border)}
+  .brief>div:nth-child(3){border-right:1px solid var(--border)}
+}
+
+/* sidebar: baris logo dan footer tidak menyusut; hanya daftar menu yang bisa di-scroll di layar pendek */
+aside.side>*{flex-shrink:0}
+aside.side nav{flex:1 1 auto;min-height:0;overflow-y:auto}
+
+/* Rencana: panel penjelasan ringkas secara bawaan, dibuka lewat ikon */
+.why2 .fp-sec{display:flex;align-items:center;justify-content:space-between}
+.why2.min{max-height:none;overflow:visible;padding:8px 10px 10px}
+.why2.min .why-sum{margin:2px 0 0;font-size:12.5px;line-height:1.45;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+
+/* Rencana: rute ditampilkan per kendaraan, bukan semua sekaligus */
+.rv ul{list-style:none;margin:0;padding:0;max-height:170px;overflow:auto;display:grid;gap:2px}
+.rv li button{all:unset;box-sizing:border-box;width:100%;display:grid;grid-template-columns:12px auto 1fr;align-items:center;gap:8px;padding:7px 8px;border-radius:6px;cursor:pointer;font-size:12.5px;min-height:34px}
+.rv li button:hover{background:var(--bg,#f1f5f9)}
+.rv li button.on{background:#E6F1FA;box-shadow:inset 0 0 0 1px #0072BC}
+.rv li button:focus-visible{outline:2px solid #0072BC;outline-offset:1px}
+.rv li i{width:12px;height:12px;border-radius:50%}
+.rv li span{color:var(--muted);text-align:right}
+.rv-clear{all:unset;cursor:pointer;color:#0B5C96;font-size:12px;text-decoration:underline}
+
+/* Penutup hari */
+.dayend{display:grid;gap:14px;padding:0 0 16px;min-width:0;max-width:100%;flex:none}
+.dayend>*{min-width:0}
+.dayend>:not(.ch){margin-inline:16px}
+.de-verdict{display:flex;gap:12px;align-items:flex-start;padding:14px;border-radius:8px;border:1px solid}
+.de-verdict svg{flex:none;margin-top:2px}
+.de-verdict>div{min-width:0}
+.de-verdict.good{background:#ECFDF3;border-color:#86D0A5;color:#14532D}
+.de-verdict.crit{background:#FEF2F2;border-color:#F1A5A5;color:#7F1D1D}
+.de-verdict b{display:block;font-size:16px;line-height:1.3;overflow-wrap:anywhere}
+.de-verdict span{display:block;font-size:12.5px;margin-top:6px;line-height:1.5;overflow-wrap:anywhere}
+.de-table{display:grid;font-size:13px}
+.de-table>div{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr) minmax(0,1fr) minmax(0,.7fr);gap:10px;padding:10px 8px;border-top:1px solid var(--line,#E2E8F0);align-items:center}
+.de-table>div.h{border-top:0;color:var(--muted);font-size:12px;padding-top:2px}
+.de-table>div.me{font-weight:600}
+.de-table>div.best{background:#F0F7FC;border-radius:6px}
+.de-table em{font-style:normal;font-weight:400;color:var(--muted);display:block;font-size:12px}
+.de-table span:not(:first-child){text-align:right}
+.de-next{padding:12px 14px;border:1px solid var(--line,#E2E8F0);border-radius:8px;background:#F8FAFC}
+.de-next b{font-size:13.5px}.de-next p{margin:6px 0 0;font-size:12.5px;line-height:1.55;overflow-wrap:anywhere}
+.de-export .btn{white-space:normal;text-align:left}
+.dayend .fine{line-height:1.5}
+@media(max-width:640px){
+  .de-table>div{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) minmax(0,.8fr);gap:8px;padding:10px 6px}
+  .de-table>div>span:nth-child(3){display:none}
+  .de-export .btn{flex:1 1 100%;justify-content:center}
+}
+
+/* Dua perusahaan demo */
+.brand{display:flex;align-items:center;gap:10px}
+.brand-co{display:block;font-size:11.5px;font-weight:500;color:var(--muted);line-height:1.2;margin-top:1px}
+.auth-grp{display:grid;gap:6px}
+.auth-grp+.auth-grp{margin-top:10px}
+.auth-co{display:grid;padding:4px 2px}
+.auth-co b{font-size:13px}.auth-co small{color:var(--muted);font-size:12px}
+
+/* Rencana diperbarui (aplikasi driver) */
+.banner.replan{align-items:flex-start;background:#FFF7ED;border-color:#F3B27A;color:#7C2D12}
+.banner.replan>div{display:grid;gap:4px;min-width:0}
+.banner.replan .btn{justify-self:start;margin-top:6px;min-height:44px}
+.dcard dd:not(.g){color:var(--ink)}

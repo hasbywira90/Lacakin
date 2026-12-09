@@ -33,6 +33,7 @@ flowchart TD
 
 ## Catatan
 
-- Akun demo dan PIN tertera di layar login. Ini **bukan autentikasi yang aman**.
+- Akun demo dan PIN tertera di layar login, dikelompokkan per perusahaan (A dan B). Ini **bukan autentikasi yang aman**.
+- **Perusahaan ditentukan oleh akun.** Masuk dengan akun perusahaan lain memuat ulang halaman; seluruh data, dokumen LAKA, peta, dan penyimpanan lokal ikut berganti. Satu tab memegang satu perusahaan, jadi dispatcher A dan B bisa dibuka berdampingan di tab berbeda.
 - Satu tab untuk satu peran. Untuk memperagakan alur lengkap, buka tiga tab (lihat [README](README.md)).
 - Layar login di ponsel menampilkan pita merek di atas dan form di bawahnya.

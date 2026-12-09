@@ -14,6 +14,7 @@ flowchart LR
   role -- "Driver" --> V["Tugas Saya"]
 
   D --> D1["Pusat Keputusan"]
+  D --> D0["LAKA (asisten dan kotak masuk)"]
   D --> D2["Rencana & Skenario"]
   D --> D3["Pelacakan Armada"]
   D --> D4["Pengemudi"]
@@ -25,6 +26,7 @@ flowchart LR
   V --> V1["Daftar stop dan peta rute"]
   V --> V2["Kontrol tugas dan pindai status"]
   V --> V3["Pesan dari dispatcher"]
+  V --> V5["Banner rencana diperbarui"]
   V --> V4["Laporkan masalah dan riwayat tiket"]
 
   C --> C1["Daftar tiket dan filter"]
@@ -36,6 +38,8 @@ flowchart LR
 | **Dispatcher** | Memutuskan armada sendiri atau vendor, menyetujui rencana, memantau pelaksanaan | [02-dispatcher.md](02-dispatcher.md) |
 | **Driver** | Menjalankan tugas, berbagi lokasi, memindai status, melapor masalah | [03-driver.md](03-driver.md) |
 | **Customer Service** | Menangani semua laporan driver | [04-customer-service.md](04-customer-service.md) |
+
+Untuk tujuan proyek dan pembagian kerja antara manusia, kode, dan model bahasa, lihat [06-tujuan-dan-peran-agen.md](06-tujuan-dan-peran-agen.md).
 
 ## Alur lintas peran dari awal hari
 
@@ -55,6 +59,14 @@ sequenceDiagram
   Dsp->>Sys: Pilih skenario, tinjau peta dan penjelasan
   Dsp->>Sys: Setujui rencana
   Sys-->>Drv: Rencana dipublikasikan, tugas muncul di Tugas Saya
+
+  opt Cuaca, banjir, atau CCTV memperlambat jalan
+    Sys->>Sys: Hitung ulang rencana yang berlaku di bawah kondisi baru
+    Sys-->>Dsp: Kartu usulan rencana ulang (LAKA dan Pusat Keputusan)
+    Dsp->>Sys: Setujui atau abaikan
+    Sys-->>Drv: Hanya driver terdampak: banner dan pesan rencana baru
+    Drv->>Sys: Terima rencana baru
+  end
 
   Drv->>Sys: Pindai ambil muatan
   Drv->>Sys: Mulai tugas, izinkan berbagi lokasi (GPS atau simulasi)
@@ -78,6 +90,7 @@ sequenceDiagram
 
   Drv->>Sys: Tiba di hub, akhiri tugas
   Sys-->>Dsp: Driver Tidak aktif, rute selesai
+  Sys-->>Dsp: Penutup hari: untung/rugi, usulan awal besok, ekspor CSV
 ```
 
 ## Peta layar dispatcher
@@ -85,10 +98,11 @@ sequenceDiagram
 | Tab | Fungsi singkat |
 |---|---|
 | Pusat Keputusan | Ringkasan, daftar alokasi, kotak masuk keputusan, log, ekspor rencana |
-| Rencana & Skenario | Bandingkan skenario, atur bobot, setujui rencana |
-| Pelacakan Armada | Peta penuh layar, timeline, detail kendaraan, CCTV di sekitar hub |
+| LAKA | Asisten chat: bertanya soal data konsol dan dokumen perusahaan, kotak masuk keputusan, kelola dokumen |
+| Rencana & Skenario | Bandingkan skenario, atur bobot, lihat rute per kendaraan, setujui rencana |
+| Pelacakan Armada | Peta penuh layar dengan panel bertab (Perjalanan, Jenis di peta, Cuaca & banjir, CCTV AI, Hub & CCTV), timeline, detail kendaraan |
 | Pengemudi | Status tiap driver, pratinjau aplikasi driver, jalur pesan |
 | Data & Validasi | Impor CSV, validasi, umur tarif |
 | Armada & Vendor | Utilisasi armada, tandai rusak, kartu tarif vendor |
 | Layanan Pelanggan | Tiket laporan driver |
-| Laporan & Validasi | Selisih terhadap rencana manual, hipotesis, aturan keputusan |
+| Laporan & Validasi | Kesimpulan akhir hari (untung/rugi, usulan besok, ekspor CSV) dan selisih terhadap rencana manual |

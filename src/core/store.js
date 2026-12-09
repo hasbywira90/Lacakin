@@ -2,8 +2,10 @@
 // berbeda pada browser yang sama dan bertukar data lewat localStorage + event "storage".
 // Untuk lintas perangkat, ganti modul ini dengan klien WebSocket/REST ke backend sungguhan.
 import { useEffect, useState } from 'react'
+import { activeCompanyId } from './data.js'
 
-const KEYS = { plan: 'lacakin.plan', drivers: 'lacakin.drivers', tickets: 'lacakin.tickets', scans: 'lacakin.scans', chats: 'lacakin.chats', session: 'lacakin.session' }
+const NS = `lacakin.${activeCompanyId()}` // data tiap perusahaan terpisah di penyimpanan peramban
+const KEYS = { plan: `${NS}.plan`, drivers: `${NS}.drivers`, tickets: `${NS}.tickets`, scans: `${NS}.scans`, chats: `${NS}.chats`, session: 'lacakin.session' }
 const read = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? d } catch { return d } }
 const write = (k, v) => {
   try { localStorage.setItem(k, JSON.stringify(v)) } catch { /* penyimpanan penuh atau diblokir */ }
@@ -61,6 +63,10 @@ export function addMessage(id, msg) {
     return { ...x, messages: [...x.messages, m], status: staff && x.status === 'baru' ? 'diproses' : x.status === 'selesai' && !staff ? 'diproses' : x.status, firstReplyTs: x.firstReplyTs ?? (staff ? m.ts : undefined) }
   }))
 }
+
+// versi rencana terakhir yang diterima tiap driver (agar banner "rencana diperbarui" tidak muncul berulang)
+export const getAck = (driverId) => read(`${NS}.ack.${driverId}`, 0)
+export const setAck = (driverId, rev) => { try { localStorage.setItem(`${NS}.ack.${driverId}`, JSON.stringify(rev)) } catch { /* diabaikan */ } }
 
 // sesi login {role, id} (per tab, hilang saat tab ditutup)
 export const getSession = () => { try { return JSON.parse(sessionStorage.getItem(KEYS.session)) } catch { return null } }

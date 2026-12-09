@@ -1,20 +1,20 @@
 import { useRef, useState } from 'react'
 import { Database, FileUp, FileDown, RotateCcw, CheckCircle2, TriangleAlert, XCircle, Clock } from 'lucide-react'
 import { useApp } from '../../shared/components/ui.jsx'
-import { csvTemplate, HUBS, VENDORS, RATE_STALE_DAYS, fmtN } from '../../core/data.js'
+import { csvTemplate, HUBS, RATE_STALE_DAYS, fmtN } from '../../core/data.js'
 import { downloadText } from '../../shared/utils/util.js'
 
 const LV = { ok: ['good', 'Diterima'], warn: ['warn', 'Ditandai'], error: ['crit', 'Ditolak'] }
 
 export default function DataPage() {
-  const { source, loadCsv, resetSample, orders } = useApp()
+  const { source, loadCsv, resetSample, orders, vendors } = useApp()
   const fileRef = useRef(null)
   const [drag, setDrag] = useState(false)
   const v = source.validation
   const onFile = (f) => { if (!f) return; const r = new FileReader(); r.onload = () => loadCsv(String(r.result), f.name); r.readAsText(f) }
   const n = v?.rows ?? []
   const okN = n.filter((r) => r.level === 'ok').length, warnN = n.filter((r) => r.level === 'warn').length, errN = n.filter((r) => r.level === 'error').length
-  const stale = VENDORS.filter((x) => x.rateAgeDays > RATE_STALE_DAYS)
+  const stale = vendors.filter((x) => x.rateAgeDays > RATE_STALE_DAYS)
 
   return (
     <>
@@ -46,7 +46,7 @@ export default function DataPage() {
         <div className="card">
           <div className="ch"><Clock size={16} color="#64748B" /><div><div className="eyebrow">Tarif vendor</div><div className="ttl">Umur tarif</div></div></div>
           <div className="pad" style={{ paddingTop: 0 }}>
-            {VENDORS.map((x) => (
+            {vendors.map((x) => (
               <div className="agerow" key={x.id}>
                 <span>{x.name}</span>
                 <div className="bar"><i style={{ width: `${Math.min(100, (x.rateAgeDays / 30) * 100)}%`, background: x.rateAgeDays > RATE_STALE_DAYS ? '#B45309' : '#15803D' }} /></div>

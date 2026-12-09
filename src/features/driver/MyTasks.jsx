@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ScanLine, MessageSquare, Check, Send, Headset, Route, Play, CircleStop, MapPin, Package, CheckCircle2, TriangleAlert, Satellite, Navigation, Radio, Clock, Gauge, X } from 'lucide-react'
-import { ISSUE_TYPES, fmtN } from '../../core/data.js'
+import { COMPANY, ISSUE_TYPES, fmtN } from '../../core/data.js'
 import { K } from '../../core/solver.js'
 import { buildTrack, trackAt, fmtClock } from '../../core/tracking.js'
-import { useShared, postDriver, clearDriver, createTicket, addMessage, postScan, postChat } from '../../core/store.js'
+import { useShared, getAck, setAck, postDriver, clearDriver, createTicket, addMessage, postScan, postChat } from '../../core/store.js'
 import { stepList } from '../../core/steps.js'
 import Thread, { fmtWhen } from '../../shared/components/Thread.jsx'
 import { useBasemap, maplibregl } from '../../shared/map/useBasemap.js'
@@ -55,7 +55,7 @@ export default function MyTasks({ me, onStatus }) {
   const wrap = useRef(null)
   const markers = useRef([])
   const youRef = useRef(null)
-  const { mapRef, ready } = useBasemap(wrap, { center: [106.86, -6.25], zoom: 11 })
+  const { mapRef, ready } = useBasemap(wrap, { center: COMPANY.driverCenter, zoom: COMPANY.driverZoom })
 
   const stopSharing = () => {
     if (watch.current != null) { navigator.geolocation.clearWatch(watch.current); watch.current = null }
@@ -170,8 +170,27 @@ export default function MyTasks({ me, onStatus }) {
     } else youRef.current.setLngLat(lnglat(me2.pos))
   }, [ready, me2, mapRef])
 
+  // rencana ulang yang disetujui dispatcher: tampilkan perubahan khusus armada ini sampai driver menerimanya
+  const rev = plan?.rev ?? 0, rp = plan?.replan
+  const [ack, setAckState] = useState(() => getAck(me.id))
+  const mine = rp ? { out: rp.changes.filter((c) => c.from === me.vehicle), add: rp.changes.filter((c) => c.to === me.vehicle) } : null
+  const newPlan = approved && rev > ack && mine && (mine.out.length > 0 || mine.add.length > 0)
+  const acceptNew = () => { setAck(me.id, rev); setAckState(rev); scan(`Menerima rencana baru (versi ${rev})`); setJob({ mode: null, phase: 'idle', stopIdx: 0 }) }
+
   return (
     <>
+      {newPlan && (
+        <div className="banner replan" role="alert">
+          <TriangleAlert size={16} />
+          <div>
+            <b>Rencana diperbarui dispatcher · {fmtWhen(rp.ts)}</b>
+            <div className="sm">Penyebab: {rp.reasons.join('; ')}. Rute dihitung ulang dan dimulai dari stop 1.</div>
+            {mine.add.length > 0 && <div className="sm">Ditambahkan: {mine.add.map((c) => `${c.id} (${c.dest})`).join(', ')}</div>}
+            {mine.out.length > 0 && <div className="sm">Dialihkan ke {[...new Set(mine.out.map((c) => c.toName))].join(', ')}: {mine.out.map((c) => `${c.id} (${c.dest})`).join(', ')}</div>}
+            <button className="btn primary" onClick={acceptNew}><Check size={14} /> Terima rencana baru</button>
+          </div>
+        </div>
+      )}
       {!route && <div className="banner"><TriangleAlert size={16} /><span><b>Belum ada tugas.</b> Kendaraan {me.vehicle} belum dipakai pada rencana saat ini, atau dispatcher belum membuka konsol Lacakin di browser ini.</span></div>}
       {route && !approved && <div className="banner"><Clock size={16} /><span><b>Menunggu persetujuan dispatcher.</b> Tugas Anda bisa dimulai setelah rencana hari ini disetujui.</span></div>}
       {gps.msg && <div className="banner"><TriangleAlert size={16} /><span>{gps.msg}</span></div>}

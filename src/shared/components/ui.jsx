@@ -3,15 +3,21 @@ import { createContext, useContext } from 'react'
 export const Ctx = createContext(null)
 export const useApp = () => useContext(Ctx)
 
-// Logo Lacakin: pin hijau dengan jalur, di atas ubin putih agar terbaca di latar navy (sumber: /logo/lacakin-ikon.svg).
+// Logo Lacakin: burung hantu LAKA gelap, di atas ubin putih agar terbaca di latar navy (sumber: /lacakin-ikon.svg).
 export const Logo = ({ size = 32 }) => (
   <svg width={size} height={size} viewBox="0 0 64 64" aria-label="Lacakin">
     <rect width="64" height="64" rx="16" fill="#FFFFFF" />
-    <g transform="translate(6.4 6.4) scale(.8)">
-      <path d="M32 4C19 4 10 13.5 10 25c0 15 22 35 22 35s22-20 22-35C54 13.5 45 4 32 4Z" fill="#0F6B4F" />
-      <path d="M21 34c6 0 5-9 11-9s5-7 11-7" fill="none" stroke="#FFFFFF" strokeWidth="3.6" strokeLinecap="round" />
-      <circle cx="21" cy="34" r="3.2" fill="#FFFFFF" />
-      <circle cx="43" cy="18" r="3.8" fill="#FFFFFF" />
+    <g transform="translate(6 6) scale(.2)">
+      <g transform="translate(18 17)">
+        <path fill="#101C24" d="M40 60L36 10l46 28q28-8 56 0l46-28-4 50c20 24 24 54 24 76 0 48-40 74-94 74s-94-26-94-74c0-22 4-52 24-76z" />
+        <circle cx="78" cy="104" r="36" fill="#F3F2EC" />
+        <circle cx="142" cy="104" r="36" fill="#F3F2EC" />
+        <circle cx="82" cy="108" r="17" fill="#101C24" />
+        <circle cx="138" cy="108" r="17" fill="#101C24" />
+        <circle cx="89" cy="101" r="6" fill="#F3F2EC" />
+        <circle cx="145" cy="101" r="6" fill="#F3F2EC" />
+        <path d="M96 134h28l-14 24z" fill="#F2B705" />
+      </g>
     </g>
   </svg>
 )

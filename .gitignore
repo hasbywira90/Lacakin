@@ -4,3 +4,6 @@ dist
 .env
 .env.*
 .DS_Store
+
+# dokumen perusahaan untuk LAKA (rahasia, jangan di-commit)
+knowledge/

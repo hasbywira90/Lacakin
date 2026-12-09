@@ -8,6 +8,7 @@ import './styles/calm.css'
 import './styles/track.css'
 import './styles/type.css'
 import './styles/account.css'
+import './styles/refine.css'
 import './styles/responsive.css'
 import App from './app/App.jsx'
 

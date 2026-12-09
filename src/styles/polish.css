@@ -20,24 +20,12 @@ body{background:radial-gradient(60rem 40rem at 85% -10%,#dbeafe66,transparent 60
 @keyframes shimmer{to{background-position:-200% 0}}
 .page-in>*{animation:rise .55s var(--ease) both}
 .page-in>*:nth-child(2){animation-delay:.06s}.page-in>*:nth-child(3){animation-delay:.12s}.page-in>*:nth-child(4){animation-delay:.18s}
-.sum>*{animation:rise .6s var(--ease) both}
-.sum>*:nth-child(2){animation-delay:.07s}.sum>*:nth-child(3){animation-delay:.14s}.sum>*:nth-child(4){animation-delay:.21s}
-.icard{animation:slideIn .5s var(--ease) both}
-.icard:nth-child(2){animation-delay:.08s}.icard:nth-child(3){animation-delay:.16s}.icard:nth-child(4){animation-delay:.24s}
 .tr,.vcard,.crow.b,.drow{animation:rise .45s var(--ease) both}
 
 /* surfaces: layered shadow, hover lift */
 .card,.fuel,.kpi,.flow,.ovr,.inbox,.rec{box-shadow:var(--sh-1);transition:box-shadow .3s var(--ease),transform .3s var(--ease),border-color .3s}
 .card:hover,.kpi:hover,.flow:hover,.fuel:hover{box-shadow:var(--sh-2)}
 .kpi:hover,.fuel:hover{transform:translateY(-2px)}
-.sumcard{transition:transform .35s var(--ease),box-shadow .35s var(--ease);overflow:hidden;box-shadow:var(--sh-1)}
-.sumcard:hover{transform:translateY(-3px);box-shadow:var(--sh-2)}
-.sumcard:before{content:'';position:absolute;right:-30px;top:-30px;width:130px;height:130px;border-radius:50%;opacity:.5;filter:blur(2px)}
-.sumcard.amber{background:linear-gradient(135deg,#fffbeb,#fef3c7aa)}.sumcard.amber:before{background:radial-gradient(circle,#fde68a,transparent 70%)}
-.sumcard.red{background:linear-gradient(135deg,#fef2f2,#fee2e2aa)}.sumcard.red:before{background:radial-gradient(circle,#fecaca,transparent 70%)}
-.sumcard.green{background:linear-gradient(135deg,#f0fdf4,#dcfce7aa)}.sumcard.green:before{background:radial-gradient(circle,#bbf7d0,transparent 70%)}
-.sumcard .ic{animation:floaty 5s ease-in-out infinite;z-index:1}
-.sumcard .num{letter-spacing:-.02em}
 
 /* sidebar */
 .nav{position:relative;transition:background .25s var(--ease),transform .25s var(--ease),box-shadow .25s}
@@ -97,7 +85,6 @@ body{background:radial-gradient(60rem 40rem at 85% -10%,#dbeafe66,transparent 60
 .dock.block{animation:softpulse 2.8s ease-in-out infinite}
 .gauge svg circle:last-child{transition:stroke-dasharray 1s var(--ease)}
 .rec{background:linear-gradient(180deg,#fff,#f7fbfe);border-color:#bfe0f3}
-.inbox{background:linear-gradient(180deg,#fff,#f7fbfe)}
 
 /* map */
 .mk{transition:transform .25s var(--ease)}
@@ -112,12 +99,5 @@ body{background:radial-gradient(60rem 40rem at 85% -10%,#dbeafe66,transparent 60
 .leaflet-marker-icon .mk[style*="0 0 0 6px"]{animation:ring 2s ease-out infinite}
 @keyframes ring{0%{box-shadow:0 0 0 0 #dc262699}100%{box-shadow:0 0 0 14px #dc262600}}
 
-/* splash */
-.splash .tile{animation:floaty 4s ease-in-out infinite}
-.splash h1{background:linear-gradient(180deg,#fff,#b9d7ee);-webkit-background-clip:text;background-clip:text;color:transparent}
-.splash .enter{position:relative;overflow:hidden;transition:transform .25s var(--ease),box-shadow .25s}
-.splash .enter:hover{transform:translateY(-2px);box-shadow:0 14px 36px #0072bc88}
-.splash .enter:active{transform:scale(.97)}
-.splash .enter:after{content:'';position:absolute;inset:0;background:linear-gradient(110deg,transparent 30%,#ffffff33 50%,transparent 70%);background-size:200% 100%;animation:shimmer 3s linear infinite}
 
 @media (prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
