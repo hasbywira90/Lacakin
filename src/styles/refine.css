@@ -272,3 +272,23 @@ aside.side nav{flex:1 1 auto;min-height:0;overflow-y:auto}
 .sv-d span{min-width:0;overflow-wrap:anywhere}.sv-d .mono{text-align:right}
 .sv-foot{display:flex;gap:8px;flex-wrap:wrap}
 @media (max-width:700px){.sv-r{grid-template-columns:1.3fr 1fr 1fr;}.sv-r span:nth-child(n+4){display:none}.sv-d{grid-template-columns:1fr 1fr}}
+
+/* ---- Skor keandalan vendor ---- */
+.vscore{display:grid;gap:12px;padding-bottom:16px}
+.vscore>:not(.ch){margin-inline:16px}
+.vs-note,.vs-small{margin:0;font-size:12.5px;line-height:1.55;color:var(--muted)}
+.vs-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px}
+.vs-card{border:1px solid var(--border);border-radius:8px;padding:12px;display:grid;gap:8px;align-content:start;min-width:0}
+.vs-h{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.vs-n{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums}
+.vs-n.good{color:#14532D}.vs-n.mid{color:#8a5200}.vs-n.crit{color:#B42318}
+.vs-row{display:grid;grid-template-columns:1fr 70px 28px;gap:2px 8px;align-items:center;font-size:12.5px}
+.vs-row em{font-style:normal;color:#8a5200;font-weight:600}
+.vs-row .bar{height:6px;background:#e6ebf0;border-radius:3px;overflow:hidden}.vs-row .bar i{display:block;height:100%}
+.vs-row small{grid-column:1/-1;color:var(--muted);font-size:11.5px}
+.vs-w{display:flex;gap:12px;flex-wrap:wrap;align-items:center;font-size:12.5px;color:var(--muted)}
+.vs-w b{color:var(--ink)}
+.vs-w input{width:56px;margin-inline:4px;border:1px solid var(--border);border-radius:6px;padding:4px 6px;font:inherit;color:var(--ink)}
+.vs-w small{flex-basis:100%}
+.vs-how summary{cursor:pointer;font-size:13px;font-weight:600;display:flex;gap:6px;align-items:center}
+.vs-how ul{margin:8px 0;padding-left:18px;font-size:12.5px;line-height:1.6}

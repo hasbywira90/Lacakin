@@ -29,11 +29,11 @@ function repair(ctx, w, assign0) {
   return cur
 }
 
-export function computeReplan({ orders, vehicles, vendors, weights, plan, wx }) {
+export function computeReplan({ orders, vehicles, vendors, weights, plan, wx, relFrac }) {
   if (!plan) return null
   const reasons = describeConditions(wx)
   if (!reasons.length) return null // jalan normal: tidak ada yang perlu dievaluasi ulang
-  const ctx = { orders, vehicles, vendors, speedAt: speedFactorFn(wx) }
+  const ctx = { orders, vehicles, vendors, relFrac, speedAt: speedFactorFn(wx) }
   const now = replay(ctx, plan.assign) // rencana berlaku, dihitung di bawah kondisi sekarang
   const global = solve(ctx, weights, [plan.assign])
   const local = repair(ctx, weights, plan.assign)

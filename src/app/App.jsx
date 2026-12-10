@@ -18,6 +18,7 @@ import { useShared, publishPlan, getSession, setSession, clearSession, persist }
 import { parseActual, compareShadow } from '../core/shadow.js'
 import { planRecords, comparisonRecords, mergeRecords, sampleHistory, dayKey } from '../core/savings.js'
 import { parseFleet, parseVendors } from '../core/importFleet.js'
+import { scoreAll, relFracMap, seedEvents, DEFAULT_WEIGHTS } from '../core/vendorScore.js'
 import { makeQuote, seedQuotes, latestFlags, assess, refPrice, DEFAULT_THRESHOLD } from '../core/tarifBook.js'
 import Command from '../features/dispatcher/Command.jsx'
 import Plan from '../features/dispatcher/Plan.jsx'
@@ -50,10 +51,10 @@ function useClock() {
 }
 
 // Hitung rencana di luar render utama agar UI tidak membeku (solver ~100–300 ms per skenario).
-function usePlans(orders, broken, custom, scenario, vendors, fleet) {
+function usePlans(orders, broken, custom, scenario, vendors, fleet, relFrac) {
   const [state, setState] = useState({ ready: false, manual: null, scen: {}, custom: null })
   const vehicles = useMemo(() => fleet.filter((v) => !broken.includes(v.id)), [fleet, broken])
-  const ctx = useMemo(() => ({ orders, vehicles, vendors }), [orders, vehicles, vendors])
+  const ctx = useMemo(() => ({ orders, vehicles, vendors, relFrac }), [orders, vehicles, vendors, relFrac])
   const alive = useRef(0)
   useEffect(() => {
     const run = ++alive.current
@@ -85,7 +86,7 @@ function Console({ onLogout }) {
   const [source, setSource] = useState({ kind: 'contoh', name: 'Data contoh (simulasi)', validation: null })
   const [broken, setBroken] = useState([])
   const [scenario, setScenario] = useState('seimbang')
-  const [custom, setCustom] = useState({ a: 1, b: 0.5, g: 1, d: 1 })
+  const [custom, setCustom] = useState({ a: 1, b: 0.5, g: 1, d: 1, r: 0.5 })
   const [fleet, setFleet] = useState(() => VEHICLES.map((v) => ({ ...v })))
   const [fleetSrc, setFleetSrc] = useState(null) // { name, rows } hasil validasi impor armada/vendor terakhir
   const [vendorSrc, setVendorSrc] = useState(null)
@@ -101,7 +102,13 @@ function Console({ onLogout }) {
   const [approvedSig, setApprovedSig] = useState(null)
   const [done, setDone] = useState([]) // id kartu inbox yang sudah diputuskan
   const clock = useClock()
-  const P = usePlans(orders, broken, custom, scenario, vendors, fleet)
+  const [events] = useState(() => { const saved = persist.get('vendorEvents', null); if (saved) return saved; const seed = seedEvents(VENDORS); persist.set('vendorEvents', seed); return seed }) // vendor_event (SIMULASI)
+  const [scoreWeights, setScoreWeights0] = useState(() => persist.get('scoreWeights', DEFAULT_WEIGHTS))
+  const setScoreWeights = (w) => { setScoreWeights0(w); persist.set('scoreWeights', w) }
+  const vendorScores = useMemo(() => scoreAll(vendors, events, quotes, scoreWeights), [vendors, events, quotes, scoreWeights])
+  const relKey = JSON.stringify(relFracMap(vendorScores)) // kunci isi: solver hanya dihitung ulang bila penalti benar-benar berubah
+  const relFrac = useMemo(() => JSON.parse(relKey), [relKey])
+  const P = usePlans(orders, broken, custom, scenario, vendors, fleet, relFrac)
   // rencana ulang: usulan dari prediksi kondisi jalan; baru berlaku (dan sampai ke driver) setelah dispatcher menyetujui
   const [adopted, setAdopted] = useState(null) // { assign, rev, ts, reasons, changes, vehicles }
   const [rev, setRev] = useState(0)
@@ -119,9 +126,9 @@ function Console({ onLogout }) {
   // pantau kondisi terus-menerus: tiap data cuaca, banjir, atau deteksi CCTV berubah, rencana yang berlaku dievaluasi ulang
   useEffect(() => {
     if (!P.ready || !plan) { setProposal(null); return }
-    const t = setTimeout(() => setProposal(computeReplan({ orders: P.ctx.orders, vehicles: P.ctx.vehicles, vendors: P.ctx.vendors, weights: scenario === 'kustom' ? custom : PRESETS[scenario], plan, wx: wxAll })), 500)
+    const t = setTimeout(() => setProposal(computeReplan({ orders: P.ctx.orders, vehicles: P.ctx.vehicles, vendors: P.ctx.vendors, weights: scenario === 'kustom' ? custom : PRESETS[scenario], plan, wx: wxAll, relFrac })), 500)
     return () => clearTimeout(t)
-  }, [P.ready, P.ctx, plan, wxAll, scenario, custom]) // eslint-disable-line
+  }, [P.ready, P.ctx, plan, wxAll, scenario, custom, relFrac]) // eslint-disable-line
   const approved = !!sig && approvedSig === sig
   const demo = broken.length > 0
   const drivers = useShared('drivers')
@@ -214,7 +221,7 @@ function Console({ onLogout }) {
 
   const cur = NAV.find((n) => n.k === tab)
   const L = cur[lang]
-  const S = { drivers, tickets, lang, orders, source, broken, toggleBroken, scenario, setScenario, custom, setCustom, P, plan, manual: P.manual, approved, approvePlan, log, decide, done, loadCsv, resetSample, demo, go: setTab, vehicles: fleet, fleetSrc, vendorSrc, importFleet, importVendors, resetFleetVendors, shadow, setShadow, decisions, makeSampleHistory, clearDecisions, actual, loadActual, fillActualDemo, clearActual, planReason, setPlanReason, vendors, updateVendor, recordQuote, quotes, threshold, setThreshold, tarifFlags, laka, replan: { proposal: visibleProposal, accept: acceptReplan, dismiss: dismissReplan, rev, adopted } }
+  const S = { drivers, tickets, lang, orders, source, broken, toggleBroken, scenario, setScenario, custom, setCustom, P, plan, manual: P.manual, approved, approvePlan, log, decide, done, loadCsv, resetSample, demo, go: setTab, vehicles: fleet, fleetSrc, vendorSrc, importFleet, importVendors, resetFleetVendors, shadow, setShadow, decisions, makeSampleHistory, clearDecisions, actual, loadActual, fillActualDemo, clearActual, planReason, setPlanReason, vendors, vendorScores, scoreWeights, setScoreWeights, updateVendor, recordQuote, quotes, threshold, setThreshold, tarifFlags, laka, replan: { proposal: visibleProposal, accept: acceptReplan, dismiss: dismissReplan, rev, adopted } }
   const pendingCount = buildInboxCards(S).length
   const busy = !P.ready || (scenario === 'kustom' && !P.custom)
 

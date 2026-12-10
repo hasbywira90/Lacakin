@@ -188,6 +188,7 @@ export default function Plan() {
             {tight.length > 0 && <> Margin tersempit: {tight.map((r) => `${r.order.id} (${r.slack.toFixed(1)} jam)`).join(', ')}.</>}
             {staleUsed.length > 0 && <> {staleUsed.map((v) => v.name).join(', ')} memakai tarif usang; konfirmasi dulu.</>}
             {t.violations > 0 && <> Ada {t.violations} pelanggaran constraint — ditandai, bukan dihitung diam-diam.</>}
+            {wNow.r > 0 && <> Penalti keandalan vendor aktif (bobot {wNow.r}): biaya vendor × (100 − skor) ÷ 100 × {wNow.r}, {Object.values(S.vendorScores).map((s) => `${S.vendors.find((v) => v.id === s.vendorId)?.name.replace(/^Vendor /, '')} ${s.score != null ? `skor ${s.score}` : 'data belum cukup (tanpa penalti)'}`).join(', ')}.</>}
             {sameAll && <> Di data contoh ketiga skenario menghasilkan rencana sama; ubah bobot untuk melihat trade-off.</>}
           </p>
           <p className="fine"><Info size={10} style={{ verticalAlign: -1 }} /> Angka dari solver. Teks dari templat (LLM belum dipasang). Manual = asumsi dispatcher berpengalaman: armada sendiri di hub asal selama muat dan tepat waktu, sisanya vendor layak termurah.</p>

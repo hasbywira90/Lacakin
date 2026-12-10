@@ -5,6 +5,7 @@ import { buildInboxCards } from '../laka/inboxCards.js'
 import DecisionCard from '../laka/DecisionCard.jsx'
 import { fmtJt, fmtRp, fmtN } from '../../core/data.js'
 import { PRESETS, K } from '../../core/solver.js'
+import { COMPONENT_LABEL } from '../../core/vendorScore.js'
 import { downloadText, pct, fmtPct } from '../../shared/utils/util.js'
 
 // kolom tabel alokasi: kode armada dan nama vendor harus muat satu baris
@@ -12,7 +13,7 @@ const COLS = '176px 112px minmax(150px, 1fr) 108px 96px'
 
 export default function Command() {
   const S = useApp()
-  const { plan, manual, scenario, approved, approvePlan, go, decide, done, broken, log, tickets, vendors, tarifFlags } = S
+  const { plan, manual, scenario, approved, approvePlan, go, decide, done, broken, log, tickets, vendors, tarifFlags, vendorScores } = S
   const [filter, setFilter] = useState('all')
   const [q, setQ] = useState('')
   if (!plan || !manual) return <div className="card" style={{ padding: 24 }}>Solver sedang menghitung rencana…</div>
@@ -61,7 +62,7 @@ export default function Command() {
                 <div className={`gr ${r.status === 'tidak-layak' ? 'bad' : ''}`} key={r.order.id} style={{ gridTemplateColumns: COLS }}>
                   <div><div className="id">{r.order.id}</div><div className="sm">{r.order.client} · {fmtN(r.order.kg)} kg</div></div>
                   <div>{r.order.dest}<div className="sm">batas {r.order.deadline}:00</div></div>
-                  <div className="alloc"><i className={`adot ${r.own ? 'own' : 'vendor'}`} /><div><div className={r.own ? 'code' : 'aname'}>{r.own ? r.resId : vendorName(r.resId).replace(/^Vendor /, '')}</div><div className="sm">{r.own ? 'Armada sendiri' : 'Vendor'}{r.vendorStale && <span className="stale"> · tarif usang</span>}{!r.own && tarifFlags[r.resId]?.status === 'high' && <span className="stale"> · tarif +{Math.round(tarifFlags[r.resId].pct * 100)}% dari biasanya</span>}</div></div></div>
+                  <div className="alloc"><i className={`adot ${r.own ? 'own' : 'vendor'}`} /><div><div className={r.own ? 'code' : 'aname'}>{r.own ? r.resId : vendorName(r.resId).replace(/^Vendor /, '')}</div><div className="sm">{r.own ? 'Armada sendiri' : 'Vendor'}{!r.own && (vendorScores[r.resId]?.score != null ? <span> · skor {vendorScores[r.resId].score}, terlemah: {COMPONENT_LABEL[vendorScores[r.resId].weakest]}</span> : <span> · skor: data belum cukup</span>)}{r.vendorStale && <span className="stale"> · tarif usang</span>}{!r.own && tarifFlags[r.resId]?.status === 'high' && <span className="stale"> · tarif +{Math.round(tarifFlags[r.resId].pct * 100)}% dari biasanya</span>}</div></div></div>
                   <div className="mono" style={{ textAlign: 'right' }}>{fmtRp(r.cost)}</div>
                   <div><StatusPill s={r.status} /></div>
                 </div>

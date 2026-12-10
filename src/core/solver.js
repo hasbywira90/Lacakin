@@ -23,9 +23,10 @@ export const K = {
 }
 
 export const PRESETS = {
-  biaya: { label: 'Biaya terendah', a: 1, b: 0, g: 0, d: 0.3 },
-  seimbang: { label: 'Seimbang', a: 1, b: 0.5, g: 1, d: 1 },
-  emisi: { label: 'Emisi & SLA ketat', a: 0.6, b: 0.5, g: 10, d: 5 },
+  // r = bobot penalti keandalan vendor: biaya vendor x (100 - skor)/100 x r. Skenario biaya terendah tidak memakainya (r = 0).
+  biaya: { label: 'Biaya terendah', a: 1, b: 0, g: 0, d: 0.3, r: 0 },
+  seimbang: { label: 'Seimbang', a: 1, b: 0.5, g: 1, d: 1, r: 0.5 },
+  emisi: { label: 'Emisi & SLA ketat', a: 0.6, b: 0.5, g: 10, d: 5, r: 1 },
 }
 
 const rad = (x) => (x * Math.PI) / 180
@@ -83,7 +84,7 @@ function ownRoute(v, orders, optimizeSeq, fac = NORMAL) {
 }
 
 // ---- Satu order ke vendor ----
-function vendorTrip(vd, o, fac = NORMAL) {
+function vendorTrip(vd, o, fac = NORMAL, relFrac = 0) {
   const d = km(hubPos(o.hub), zonePos(o))
   const f = Math.min(fac(hubPos(o.hub)), fac(zonePos(o)))
   const arrive = K.vendorDepartH + d / (K.speedKmh * f)
@@ -95,7 +96,7 @@ function vendorTrip(vd, o, fac = NORMAL) {
   const cost = Math.max(vd.min, vd.base + vd.perKm * d + vd.perKg * o.kg)
   return {
     kind: 'vendor', id: vd.id, orderId: o.id, km: d, emptyKm: d, hours: d / (K.speedKmh * f) * 2, load: o.kg,
-    cost, co2: d * 2 * K.vendorLPerKm * K.co2PerLiter, pen: p * penalty(o), feasible: reasons.length === 0, reasons,
+    cost, rel: cost * relFrac, co2: d * 2 * K.vendorLPerKm * K.co2PerLiter, pen: p * penalty(o), feasible: reasons.length === 0, reasons,
     stops: [{ id: o.id, arrive, slack }], path: [hubPos(o.hub), zonePos(o)],
   }
 }
@@ -109,13 +110,13 @@ export function evalPlan(ctx, assign, optimizeSeq = true) {
   const routes = [], vendorTrips = []
   for (const v of vehicles) if (byRes[v.id]) routes.push(ownRoute(v, byRes[v.id], optimizeSeq, fac))
   const slotsUsed = {}
-  for (const vd of vendors) for (const o of byRes[vd.id] || []) { vendorTrips.push(vendorTrip(vd, o, fac)); slotsUsed[vd.id] = (slotsUsed[vd.id] || 0) + 1 }
+  for (const vd of vendors) for (const o of byRes[vd.id] || []) { vendorTrips.push(vendorTrip(vd, o, fac, ctx.relFrac?.[vd.id] ?? 0)); slotsUsed[vd.id] = (slotsUsed[vd.id] || 0) + 1 }
   const all = [...routes, ...vendorTrips]
   const t = {
-    cost: 0, pen: 0, co2: 0, hours: 0, km: 0, emptyKm: 0, ownEmptyKm: 0, ownKm: 0, violations: 0, nOwn: 0, nVendor: 0,
+    cost: 0, pen: 0, rel: 0, co2: 0, hours: 0, km: 0, emptyKm: 0, ownEmptyKm: 0, ownKm: 0, violations: 0, nOwn: 0, nVendor: 0,
   }
   for (const r of all) {
-    t.cost += r.cost; t.pen += r.pen; t.co2 += r.co2; t.hours += r.hours; t.km += r.km
+    t.cost += r.cost; t.pen += r.pen; t.rel += r.rel ?? 0; t.co2 += r.co2; t.hours += r.hours; t.km += r.km
     if (!r.feasible) t.violations += r.kind === 'own' ? r.seq.length : 1
     if (r.kind === 'own') { t.ownEmptyKm += r.emptyKm; t.ownKm += r.km; t.nOwn += r.seq.length } else t.nVendor += 1
   }
@@ -126,7 +127,7 @@ export function evalPlan(ctx, assign, optimizeSeq = true) {
   t.vehiclesUsed = usedVeh.length
   return { routes, vendorTrips, totals: t, slotsUsed }
 }
-const Z = (w, t) => w.a * t.cost + w.b * t.hours * K.vot + w.g * t.co2 * K.co2Shadow + w.d * t.pen
+const Z = (w, t) => w.a * t.cost + w.b * t.hours * K.vot + w.g * t.co2 * K.co2Shadow + w.d * t.pen + (w.r ?? 0) * (t.rel ?? 0)
 
 // ---- Solver: greedy + local search (pindah & tukar), multi-start; `seeds` = rencana awal tambahan ----
 export function solve(ctx, w, seeds = []) {

@@ -2,7 +2,7 @@
 
 **Akun:** `dispatcher` / `0000` (perusahaan A) atau `dispatcher-b` / `1111` (perusahaan B). **Tujuan:** memutuskan armada sendiri atau vendor untuk setiap order, menyetujui rencana, lalu memantau pelaksanaannya.
 
-Ada dua belas alur. Alur A sampai C membentuk jalur utama harian; H dan I adalah bantuan agen di atasnya; J adalah cara membuktikan nilai Lacakin tanpa risiko.
+Ada tiga belas alur. Alur A sampai C membentuk jalur utama harian; H dan I adalah bantuan agen di atasnya; J adalah cara membuktikan nilai Lacakin tanpa risiko.
 
 | Alur | Nama | Layar |
 |---|---|---|
@@ -345,3 +345,16 @@ Halaman **Laporan & Validasi**, bagian *Laporan penghematan*. Setiap persetujuan
 - Tampilan mingguan (mulai Senin) dan bulanan: order dibandingkan, selisih biaya, tanpa patokan, dan persentase rekomendasi yang disetujui. Klik satu periode untuk melihat order, skenario asal, kedua keputusan, dan selisihnya.
 - **Unduh CSV** memuat semua catatan. Banner "Data simulasi" tampil bila datanya simulasi; angka itu bukan klaim penghematan nyata.
 - *Buat riwayat contoh 4 minggu (simulasi)* mengisi riwayat contoh untuk demo.
+
+## M. Skor keandalan vendor
+
+Halaman **Armada & Vendor**, panel *Skor keandalan vendor*; ringkasannya juga tampil di daftar alokasi Pusat Keputusan ("skor 56, terlemah: kecepatan membalas tarif").
+
+| Hal | Perilaku |
+|---|---|
+| Komponen | Ketepatan waktu (bobot bawaan 50%), kecepatan membalas permintaan tarif (30%), kestabilan tarif dari Buku tarif (20%). Bobot bisa diubah di panel; skor dan rencana dihitung ulang |
+| Syarat tampil | Minimal 5 pengiriman tercatat. Di bawah itu tampil "data belum cukup" dan penalti tidak diterapkan |
+| Rumus | Tombol *Bagaimana skor ini dihitung* menampilkan rumus lengkap |
+| Dipakai solver | Skenario **Seimbang** dan **Emisi & SLA ketat**: penalti = biaya tarif vendor × (100 − skor) ÷ 100 × bobot skenario (0,5 dan 1). Skenario **Biaya terendah** tidak berubah. Penalti hanya memengaruhi pilihan; biaya yang dilaporkan tetap tarif sebenarnya |
+| Penjelasan | Panel *Mengapa rencana ini* menyebut penalti yang aktif dan skor tiap vendor |
+| Demo | Catatan pengiriman dan permintaan tarif adalah simulasi; vendor ke-3 sengaja punya sedikit pengiriman agar "data belum cukup" terlihat. Belum ada saluran masuk untuk data pengiriman nyata |
