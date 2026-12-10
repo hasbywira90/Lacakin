@@ -4,6 +4,8 @@ import { fmtJt, fmtRp, fmtN } from '../../core/data.js'
 import { PRESETS } from '../../core/solver.js'
 import { fmtPct, pct } from '../../shared/utils/util.js'
 import DayEnd from './DayEnd.jsx'
+import AuditTrail from './AuditTrail.jsx'
+import SavingsReport from './SavingsReport.jsx'
 
 export default function Report() {
   const { plan, manual, scenario } = useApp()
@@ -13,9 +15,11 @@ export default function Report() {
 
   return (
     <>
-      <div className="banner"><ShieldAlert size={16} /><span><b>Ini keluaran prototipe pada data simulasi, bukan hasil lapangan.</b> Target penghematan 5–10% per pengiriman adalah hipotesis; ukur pada data nyata. Rencana manual di sini adalah asumsi dispatcher berpengalaman, bukan data pelanggan.</span></div>
+      <div className="banner"><ShieldAlert size={16} /><span><b>Ini keluaran prototipe pada data simulasi, bukan hasil lapangan.</b> Target penghematan 5–10% per pengiriman adalah hipotesis; ukur pada data nyata. Rencana manual di sini adalah asumsi dispatcher berpengalaman, bukan data pelanggan. Untuk bukti dengan keputusan nyata, pakai tab Mode Bayangan.</span></div>
 
       <DayEnd />
+      <SavingsReport />
+      <AuditTrail />
 
       <div className="page-title2"><FileBarChart size={16} color="#64748B" /><div><div className="eyebrow">Laporan selisih · skenario {label}</div><div className="ttl">Solver vs rencana manual</div></div></div>
       <div className="grid4">

@@ -2,7 +2,7 @@
 
 **Akun:** `dispatcher` / `0000` (perusahaan A) atau `dispatcher-b` / `1111` (perusahaan B). **Tujuan:** memutuskan armada sendiri atau vendor untuk setiap order, menyetujui rencana, lalu memantau pelaksanaannya.
 
-Ada sembilan alur. Alur A sampai C membentuk jalur utama harian; H dan I adalah bantuan agen di atasnya.
+Ada dua belas alur. Alur A sampai C membentuk jalur utama harian; H dan I adalah bantuan agen di atasnya; J adalah cara membuktikan nilai Lacakin tanpa risiko.
 
 | Alur | Nama | Layar |
 |---|---|---|
@@ -15,6 +15,7 @@ Ada sembilan alur. Alur A sampai C membentuk jalur utama harian; H dan I adalah 
 | G | Melihat hasil dan laporan akhir hari | Laporan & Validasi, Layanan Pelanggan |
 | H | Menyetujui rencana ulang dari prediksi | Pusat Keputusan atau LAKA |
 | I | Bertanya dan mengelola dokumen lewat LAKA | LAKA |
+| J | Mode bayangan: usulan vs keputusan nyata | Mode Bayangan |
 
 ---
 
@@ -45,7 +46,9 @@ flowchart TD
 | 3 | Membaca tabel hasil validasi | Tiap baris berstatus Diterima, Ditandai, atau Ditolak beserta alasan |
 | 4 | (Opsional) Memeriksa **umur tarif vendor** | Tarif lebih dari 14 hari ditandai *usang* |
 
-Kolom CSV wajib: `order_id, klien, asal_hub, tujuan, kg, batas_jam`.
+Kolom CSV order wajib: `order_id, klien, asal_hub, tujuan, kg, batas_jam`.
+
+**Armada dan vendor** juga bisa diimpor dari CSV pada kartu *Impor armada dan vendor* di halaman yang sama, supaya tidak perlu input ulang. Kolom armada: `id, jenis, kapasitas_kg, hub, liter_per_km` (jenis CDE, CDD, atau Fuso). Kolom vendor: `id, nama, tarif_dasar, per_km, per_kg, minimum, reliabilitas, maks_kg, slot, umur_tarif_hari`. Template terisi dengan data saat ini. Daftar yang diunggah **menggantikan** daftar lama dan rencana dihitung ulang; baris yang tidak layak ditolak dan ditampilkan. Kendaraan baru belum punya akun driver. API untuk sinkronisasi otomatis menyusul setelah ada mitra.
 
 ---
 
@@ -234,6 +237,7 @@ Agent hanya mengusulkan; tidak ada tindakan otomatis ke luar sistem.
 | Tujuan | Layar | Isi |
 |---|---|---|
 | Menutup hari | **Laporan & Validasi**, bagian *Kesimpulan perjalanan hari ini* | Untung/rugi terhadap rencana manual, biaya realisasi (rencana ditambah jam tambahan akibat keterlambatan), order terlambat, perbandingan tiga skenario, **usulan awal skenario besok** (bukan keputusan), dan tombol **Unduh CSV** |
+| Memeriksa jejak keputusan | **Laporan & Validasi**, bagian *Jejak keputusan* | Siapa menyetujui apa, skenario, alasan, dan waktu; **Unduh CSV** untuk audit. Alasan diisi di kolom *Alasan memilih skenario ini* pada panel Rencana & Skenario sebelum menyetujui |
 | Menilai hasil solver | **Laporan & Validasi** | Banner peringatan data simulasi, perbandingan solver vs manual (biaya, jarak kosong, utilisasi, emisi), rincian per komponen |
 | Menangani laporan driver | **Layanan Pelanggan** | Tiket laporan driver, bisa dibalas dan ditutup (lihat [04-customer-service.md](04-customer-service.md)); lencana merah menunjukkan jumlah tiket terbuka |
 | Memeriksa armada dan vendor | **Armada & Vendor** | Utilisasi muatan dan jam kerja tiap kendaraan, kartu tarif vendor, slot terpakai |
@@ -300,3 +304,44 @@ Penting:
 | 5 | Meminta tarif terbaru dari kartu *Tarif vendor usang* | Agen menyusun draf pesan ke vendor; **manusia** yang mengirim. Balasan vendor yang disimulasikan diberi label; tarif baru baru dipakai setelah dispatcher menyetujui |
 
 Angka dalam jawaban dicek terhadap data konsol dan kutipan; yang tidak cocok ditandai belum terverifikasi. LAKA tidak menawar harga, tidak memesan kendaraan, dan tidak mengubah rencana (lihat [06](06-tujuan-dan-peran-agen.md)).
+
+---
+
+## J. Mode bayangan: usulan Lacakin vs keputusan nyata
+
+**Tujuan:** membuktikan selisih biaya tanpa mengambil risiko operasional. Lacakin memberi usulan, dispatcher tetap bekerja seperti biasa, lalu keduanya dibandingkan.
+
+| # | Layar | Aksi | Respons sistem |
+|---|---|---|---|
+| 1 | Mode Bayangan | **Nyalakan mode bayangan** | Penanda "Bayangan" di judul halaman. Persetujuan rencana dan rencana ulang hanya dicatat; **tidak ada tugas atau pesan yang sampai ke driver** |
+| 2 | Mode Bayangan | **Unduh template**, isi kolom `pelaksana` (kode kendaraan, kode vendor, atau nama vendor), lalu **Unggah keputusan nyata** | Baris divalidasi: order tidak dikenal, duplikat, atau pelaksana tak dikenal ditolak dan ditampilkan; order tanpa pelaksana dilewati. **Isi contoh simulasi** memakai rencana manual sebagai pengganti (berlabel SIMULASI) |
+| 3 | Mode Bayangan | Membaca perbandingan | Biaya total, order terlambat, order ke vendor, jarak kosong, dan pelanggaran constraint untuk keputusan nyata vs usulan, plus daftar order yang berbeda |
+| 4 | Mode Bayangan | **Unduh CSV** | `bayangan-YYYY-MM-DD.csv`: per order, pelaksana nyata dan usulan, biaya, status |
+
+Penting:
+
+- Kedua alokasi dihitung dengan model biaya dan tarif yang sama di konsol, jadi perbandingannya adil tetapi tetap **perkiraan model, bukan tagihan**. Bukti penghematan akhir butuh biaya aktual dari pelanggan selama pilot.
+- Hanya order yang punya keputusan nyata yang dibandingkan; jumlahnya tertera di judul tabel.
+- Mematikan mode bayangan mengembalikan persetujuan seperti biasa (diteruskan ke driver).
+
+---
+
+## K. Buku tarif vendor
+
+Halaman **Armada & Vendor**, panel *Buku tarif vendor*. Setiap tarif yang masuk (balasan vendor yang disetujui di LAKA, input **Catat tarif**, atau impor CSV vendor) disimpan sebagai catatan bertanggal dengan sumbernya.
+
+| Hal | Perilaku |
+|---|---|
+| Harga acuan | Karena kartu tarif datar, tarif dibandingkan lewat biaya satu perjalanan standar 30 km dengan muatan 1.000 kg |
+| Peringatan | Bila harga acuan baru lebih dari ambang (bawaan 15%, bisa diubah) di atas median riwayat vendor itu: "tarif lebih tinggi dari biasanya", di kartu persetujuan LAKA, di panel buku tarif, dan di daftar alokasi Pusat Keputusan |
+| Riwayat kurang | Di bawah 3 catatan sebelumnya: "riwayat belum cukup", tanpa peringatan |
+| Demo | Riwayat awal adalah contoh berlabel SIMULASI; riwayat tiap perusahaan terpisah |
+
+## L. Laporan penghematan
+
+Halaman **Laporan & Validasi**, bagian *Laporan penghematan*. Setiap persetujuan rencana mencatat rekomendasi per order; unggahan keputusan nyata di Mode Bayangan menambahkan patokannya.
+
+- Penghematan = biaya patokan dikurangi biaya rekomendasi, **hanya untuk order yang punya keduanya**. Order tanpa patokan tidak dihitung dan jumlahnya ditampilkan.
+- Tampilan mingguan (mulai Senin) dan bulanan: order dibandingkan, selisih biaya, tanpa patokan, dan persentase rekomendasi yang disetujui. Klik satu periode untuk melihat order, skenario asal, kedua keputusan, dan selisihnya.
+- **Unduh CSV** memuat semua catatan. Banner "Data simulasi" tampil bila datanya simulasi; angka itu bukan klaim penghematan nyata.
+- *Buat riwayat contoh 4 minggu (simulasi)* mengisi riwayat contoh untuk demo.

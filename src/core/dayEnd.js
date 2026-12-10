@@ -32,7 +32,7 @@ export function daySummary({ plan, manual, scenario, P }) {
 
 // ---- ekspor CSV ----
 const q = (v) => { const t = String(v ?? ''); return /[",\n;]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t }
-const toCsv = (rows) => '\uFEFF' + rows.map((r) => r.map(q).join(',')).join('\r\n')
+export const toCsv = (rows) => '\uFEFF' + rows.map((r) => r.map(q).join(',')).join('\r\n')
 export const dayStamp = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 
 // satu baris per order: siapa yang mengantar, biaya, dan hasilnya (tepat waktu atau terlambat menurut simulasi)

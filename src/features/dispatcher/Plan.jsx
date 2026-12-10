@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { Scale, Lock, CheckCircle2, Info, Plus, Minus, Navigation, Box, Layers, Warehouse, ChevronLeft, ChevronRight, ChevronDown, ChevronUp } from 'lucide-react'
 import { useApp, Logo } from '../../shared/components/ui.jsx'
-import { COMPANY, HUBS, ZONES, VENDORS, fmtJt, fmtN } from '../../core/data.js'
+import { COMPANY, HUBS, ZONES, fmtJt, fmtN } from '../../core/data.js'
 import { PRESETS } from '../../core/solver.js'
 import { fmtPct, pct } from '../../shared/utils/util.js'
 import { useBasemap, maplibregl } from '../../shared/map/useBasemap.js'
@@ -16,7 +16,7 @@ const W = [['a', 'α', 'Biaya'], ['b', 'β', 'Waktu'], ['g', 'γ', 'Emisi (estim
 
 export default function Plan() {
   const S = useApp()
-  const { plan, manual, scenario, setScenario, custom, setCustom, approved, approvePlan, P } = S
+  const { plan, manual, scenario, setScenario, custom, setCustom, approved, approvePlan, P, planReason, setPlanReason, shadow } = S
   const wrap = useRef(null)
   const markers = useRef([])
   const [open, setOpen] = useState(true)
@@ -68,7 +68,7 @@ export default function Plan() {
         Object.assign(el.style, { width: '26px', height: '26px', display: 'grid', placeItems: 'center', color: '#fff', font: '700 13px/1 "IBM Plex Sans",sans-serif', zIndex: 2 })
       }
       el.style.setProperty('--c', r.status === 'tidak-layak' ? '#DC2626' : r.own ? vehColor[r.resId] || '#0072BC' : '#B45309')
-      el.title = `${r.order.id} · ${r.order.dest}\n${fmtN(r.order.kg)} kg · batas ${r.order.deadline}:00\n${r.own ? r.resId : VENDORS.find((v) => v.id === r.resId)?.name}\nmargin ${r.slack.toFixed(1)} jam`
+      el.title = `${r.order.id} · ${r.order.dest}\n${fmtN(r.order.kg)} kg · batas ${r.order.deadline}:00\n${r.own ? r.resId : S.vendors.find((v) => v.id === r.resId)?.name}\nmargin ${r.slack.toFixed(1)} jam`
       markers.current.push(new maplibregl.Marker({ element: el }).setLngLat(lnglat(ZONES[r.order.dest])).addTo(mapRef.current))
     }
   }, [ready, cur, vehColor, selRoute, mapRef])
@@ -140,6 +140,8 @@ export default function Plan() {
           <div style={{ flex: 1 }} />
           <div className="eyebrow"><Lock size={12} style={{ verticalAlign: -2 }} /> Hard constraint — tidak bisa dikompensasi bobot</div>
           <ul className="locks"><li>Kapasitas muatan kendaraan dan vendor</li><li>Jam kerja sopir ≤ 9 jam</li><li>Jendela waktu pengiriman klien</li></ul>
+          {!approved && <label className="reason"><span>Alasan memilih skenario ini <em>(opsional, masuk jejak keputusan)</em></span><input value={planReason} maxLength={160} onChange={(e) => setPlanReason(e.target.value)} placeholder="mis. hari ini hujan, prioritaskan tepat waktu" /></label>}
+          {shadow && !approved && <p className="shadow-note">Mode bayangan menyala: persetujuan hanya dicatat dan tidak dikirim ke driver.</p>}
           <button className={`btn wide ${approved ? '' : 'primary'}`} onClick={approvePlan} disabled={approved || !plan}>
             {approved ? <><CheckCircle2 size={14} /> Rencana disetujui</> : <>Setujui rencana “{label}”</>}
           </button>

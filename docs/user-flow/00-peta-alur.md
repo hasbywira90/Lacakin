@@ -20,6 +20,7 @@ flowchart LR
   D --> D4["Pengemudi"]
   D --> D5["Data & Validasi"]
   D --> D6["Armada & Vendor"]
+  D --> D9["Mode Bayangan"]
   D --> D7["Layanan Pelanggan"]
   D --> D8["Laporan & Validasi"]
 
@@ -102,7 +103,8 @@ sequenceDiagram
 | Rencana & Skenario | Bandingkan skenario, atur bobot, lihat rute per kendaraan, setujui rencana |
 | Pelacakan Armada | Peta penuh layar dengan panel bertab (Perjalanan, Jenis di peta, Cuaca & banjir, CCTV AI, Hub & CCTV), timeline, detail kendaraan |
 | Pengemudi | Status tiap driver, pratinjau aplikasi driver, jalur pesan |
-| Data & Validasi | Impor CSV, validasi, umur tarif |
+| Data & Validasi | Impor CSV order, armada, dan vendor; validasi; umur tarif |
 | Armada & Vendor | Utilisasi armada, tandai rusak, kartu tarif vendor |
+| Mode Bayangan | Usulan Lacakin dibandingkan dengan keputusan nyata dispatcher tanpa mengirim apa pun ke driver |
 | Layanan Pelanggan | Tiket laporan driver |
-| Laporan & Validasi | Kesimpulan akhir hari (untung/rugi, usulan besok, ekspor CSV) dan selisih terhadap rencana manual |
+| Laporan & Validasi | Kesimpulan akhir hari (untung/rugi, usulan besok, ekspor CSV) dan selisih terhadap rencana manual, dan jejak keputusan (siapa, apa, alasan; ekspor CSV) |

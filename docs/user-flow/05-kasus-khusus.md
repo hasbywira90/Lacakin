@@ -58,11 +58,26 @@ Kondisi tak biasa yang bisa dialami pengguna, dan respons sistem pada versi prot
 | Kamera CCTV mati atau tidak mengirim video | Hasil pindai berstatus offline dan tidak dipakai di peta maupun prediksi |
 | Dugaan CCTV keliru | Dispatcher menandai **Abaikan**; hilang dari peta dan prediksi |
 
+## Mode bayangan, keputusan nyata, dan impor
+
+| Kondisi | Respons sistem |
+|---|---|
+| Mode bayangan menyala lalu rencana disetujui | Hanya tercatat di jejak keputusan; driver tidak menerima tugas, banner, atau pesan |
+| CSV keputusan nyata memuat order yang tidak ada di data aktif, duplikat, atau pelaksana tak dikenal | Baris itu ditolak dan ditampilkan; baris lain tetap dipakai |
+| Pelaksana dikosongkan | Order dianggap belum diputuskan dan tidak ikut dibandingkan |
+| Data order diganti setelah keputusan nyata diunggah | Hanya order yang masih ada yang dibandingkan; jumlahnya tertera di judul tabel |
+| Tombol *Isi contoh simulasi* | Memakai rencana manual sebagai keputusan nyata palsu, berlabel SIMULASI; bukan bukti |
+| Impor armada atau vendor dengan kolom salah | Seluruh file ditolak dengan nama kolom yang kurang |
+| Baris armada atau vendor tidak valid (jenis, hub, angka di luar batas) | Baris ditolak; baris lain diterima dan daftar lama diganti |
+| Kendaraan hasil impor | Belum punya akun driver; ikut dihitung solver |
+| Jejak keputusan | Tersimpan di peramban per perusahaan (500 terakhir); hilang bila data peramban dihapus |
+
 ## LAKA dan agen
 
 | Kondisi | Respons sistem |
 |---|---|
 | Kunci API model belum diisi di server | Fitur LAKA, agen tarif, catatan prediksi, dan pindai CCTV menampilkan galat; solver, prediksi, dan rencana ulang tetap jalan karena tidak memakai model bahasa |
+| Data atau kutipan kurang untuk menjawab pasti | LAKA memulai dengan "Saya tidak yakin" dan menyebut apa yang kurang |
 | Jawaban LAKA memuat angka yang tidak ada di konteks atau kutipan | Angka ditandai belum terverifikasi |
 | Pertanyaan di luar isi dokumen perusahaan aktif | LAKA menyatakan tidak menemukan sumbernya; tidak mengarang |
 | Dokumen berisi kalimat perintah (prompt injection) | Diperlakukan sebagai data, bukan instruksi |

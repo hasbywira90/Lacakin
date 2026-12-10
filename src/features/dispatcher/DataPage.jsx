@@ -1,13 +1,14 @@
 import { useRef, useState } from 'react'
-import { Database, FileUp, FileDown, RotateCcw, CheckCircle2, TriangleAlert, XCircle, Clock } from 'lucide-react'
+import { Database, Truck, FileUp, FileDown, RotateCcw, CheckCircle2, TriangleAlert, XCircle, Clock } from 'lucide-react'
 import { useApp } from '../../shared/components/ui.jsx'
+import { fleetTemplate, vendorTemplate } from '../../core/importFleet.js'
 import { csvTemplate, HUBS, RATE_STALE_DAYS, fmtN } from '../../core/data.js'
 import { downloadText } from '../../shared/utils/util.js'
 
 const LV = { ok: ['good', 'Diterima'], warn: ['warn', 'Ditandai'], error: ['crit', 'Ditolak'] }
 
 export default function DataPage() {
-  const { source, loadCsv, resetSample, orders, vendors } = useApp()
+  const { source, loadCsv, resetSample, orders, vendors, vehicles, fleetSrc, vendorSrc, importFleet, importVendors, resetFleetVendors } = useApp()
   const fileRef = useRef(null)
   const [drag, setDrag] = useState(false)
   const v = source.validation
@@ -56,6 +57,30 @@ export default function DataPage() {
             ))}
             <p className="fine">Umur tarif selalu tampil; tarif di atas {RATE_STALE_DAYS} hari ditandai usang di rencana. Tarif dan biaya di prototipe ini adalah asumsi tim.</p>
           </div>
+        </div>
+      </div>
+
+      <div className="card">
+        <div className="ch"><Truck size={16} color="#64748B" /><div><div className="eyebrow">Masuk data</div><div className="ttl">Impor armada dan vendor lewat CSV</div></div><span className="mono-sm right">{vehicles.length} kendaraan · {vendors.length} vendor</span></div>
+        <div className="pad imp">
+          {[['Armada sendiri', fleetTemplate(vehicles), 'template-armada-lacakin.csv', importFleet, fleetSrc, 'kendaraan'], ['Vendor dan kartu tarif', vendorTemplate(vendors), 'template-vendor-lacakin.csv', importVendors, vendorSrc, 'vendor']].map(([title, tpl, file, fn, src, unit]) => (
+            <div className="imp-col" key={title}>
+              <b>{title}</b>
+              <div className="imp-act">
+                <label className="btn primary"><FileUp size={13} /> Unggah CSV<input type="file" accept=".csv,text/csv" hidden onChange={(e) => { const f = e.target.files[0]; if (f) { const r = new FileReader(); r.onload = () => fn(String(r.result), f.name); r.readAsText(f) } e.target.value = '' }} /></label>
+                <button className="btn" onClick={() => downloadText(file, tpl)}><FileDown size={13} /> Template (data saat ini)</button>
+              </div>
+              {src?.fatal && <span className="pill crit"><XCircle size={12} /> {src.fatal}</span>}
+              {src && !src.fatal && (
+                <p className="imp-res"><b>{src.name}</b>: {src.items.length} {unit} diterima{src.rows.filter((r) => r.level === 'error').length ? `, ${src.rows.filter((r) => r.level === 'error').length} ditolak` : ''}.
+                  {src.rows.filter((r) => r.issues.length).slice(0, 3).map((r) => <span key={r.line} className={`imp-i ${r.level}`}>baris {r.line}: {r.issues.join('; ')}</span>)}</p>
+              )}
+            </div>
+          ))}
+        </div>
+        <div className="pad" style={{ paddingTop: 0 }}>
+          <button className="btn" onClick={resetFleetVendors}><RotateCcw size={13} /> Pakai armada dan vendor contoh</button>
+          <p className="fine">Daftar yang diunggah menggantikan daftar saat ini, dan rencana dihitung ulang. Akun driver dihubungkan ke kendaraan lewat kode; kendaraan baru belum punya akun driver. API untuk sinkronisasi otomatis menyusul setelah ada mitra.</p>
         </div>
       </div>
 

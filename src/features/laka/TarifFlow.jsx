@@ -2,12 +2,13 @@ import { Send, Sparkles, CheckCircle2, TriangleAlert, Loader } from 'lucide-reac
 import { useApp } from '../../shared/components/ui.jsx'
 import { fmtRp } from '../../core/data.js'
 import { parseReply } from '../../core/tarifAgent.js'
+import { assess, refPrice, statusText } from '../../core/tarifBook.js'
 
 const FIELDS = [['base', 'Tarif dasar'], ['perKm', 'per km'], ['perKg', 'per kg'], ['min', 'Minimum order']]
 
 // Alur tarif vendor di dalam percakapan LAKA. State disimpan di useLaka (bukan di sini), jadi aman bila pindah tab.
 export default function TarifFlow({ msg }) {
-  const { vendors, updateVendor, decide, laka } = useApp()
+  const { vendors, recordQuote, quotes, threshold, decide, laka } = useApp()
   const vendor = vendors.find((v) => v.id === msg.vendorId)
   const f = msg.flow, set = (p) => laka.patchFlow(msg.id, p)
   if (!vendor) return null
@@ -18,11 +19,12 @@ export default function TarifFlow({ msg }) {
     try { set({ res: await parseReply(vendor, f.reply), step: 'result', busy: false, vendorBefore: { base: vendor.base, perKm: vendor.perKm, perKg: vendor.perKg, min: vendor.min } }) } catch (e) { set({ busy: false, err: e.message }) }
   }
   const approve = () => {
-    updateVendor(vendor.id, f.res.rates)
+    recordQuote(vendor.id, f.res.rates, 'agent_reply', { note: `Balasan dibaca LAKA (simulasi)${f.res.effective ? `; berlaku ${f.res.effective}` : ''}`, simulated: true })
     decide('s-' + vendor.id, `Tarif ${vendor.name} diperbarui atas persetujuan dispatcher: ${changed.map(([k, l]) => `${l} ${fmtRp(vendor[k])} → ${fmtRp(f.res.rates[k])}`).join('; ')}${f.res.effective ? ` (berlaku: ${f.res.effective})` : ''}. Balasan vendor: SIMULASI`)
     set({ step: 'done', summary: changed.map(([k, l]) => `${l} ${fmtRp(vendor[k])} → ${fmtRp(f.res.rates[k])}`).join('; '), effective: f.res.effective })
   }
-  const before = f.vendorBefore ?? vendor // tarif sebelum pembaruan (setelah disetujui, `vendor` sudah berisi tarif baru)
+  const before = f.vendorBefore ?? vendor
+  const verdict = f.res && f.step === 'result' ? assess(quotes, vendor.id, refPrice({ ...vendor, ...f.res.rates }), threshold) : null // tarif sebelum pembaruan (setelah disetujui, `vendor` sudah berisi tarif baru)
 
   return (
     <div className="gk-flow">
@@ -51,6 +53,8 @@ export default function TarifFlow({ msg }) {
           {FIELDS.map(([k, l]) => <tr key={k} className={f.res.rates[k] != null && f.res.rates[k] !== before[k] ? 'chg' : ''}><td>{l}</td><td className="mono">{fmtRp(before[k])}</td><td className="mono">{f.res.rates[k] != null ? fmtRp(f.res.rates[k]) : <span className="faint">tidak disebut</span>}</td></tr>)}
         </tbody></table>
         {f.res.rejected.length > 0 && <div className="gk-warn"><TriangleAlert size={13} /> LAKA menyebut angka yang tidak ada di balasan ({f.res.rejected.join(', ')}); angka itu dibuang.</div>}
+        {verdict && verdict.status === 'high' && <div className="gk-warn"><TriangleAlert size={13} /> Tarif lebih tinggi dari biasanya: harga acuan {fmtRp(refPrice({ ...vendor, ...f.res.rates }))} {statusText(verdict)} (median {verdict.n} catatan {fmtRp(verdict.median)}). Pertimbangkan menanyakan alasannya sebelum menyetujui.</div>}
+        {verdict && verdict.status === 'nohistory' && <small className="faint">Riwayat tarif vendor ini belum cukup ({verdict.n} catatan) untuk menilai kewajaran.</small>}
         {f.res.unclear && <div className="gk-warn"><TriangleAlert size={13} /> Balasan kurang jelas.{f.res.question ? ` Pertanyaan lanjutan (perlu persetujuan Anda sebelum dikirim): “${f.res.question}”` : ''}</div>}
         {f.step === 'result' && <div className="gk-act"><button className="btn" onClick={() => set({ step: 'reply' })}>Ubah balasan</button>
           <button className="btn primary" disabled={!changed.length} onClick={approve}><CheckCircle2 size={13} /> Setujui pembaruan tarif</button></div>}

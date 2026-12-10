@@ -1,12 +1,13 @@
 import { Truck, Building2 } from 'lucide-react'
 import { useApp } from '../../shared/components/ui.jsx'
-import { HUBS, VEHICLES, RATE_STALE_DAYS, fmtRp, fmtN } from '../../core/data.js'
+import { HUBS, RATE_STALE_DAYS, fmtRp, fmtN } from '../../core/data.js'
 import { K } from '../../core/solver.js'
+import TarifBook from './TarifBook.jsx'
 
-const hubName = (id) => HUBS.find((h) => h.id === id).short
+const hubName = (id) => HUBS.find((h) => h.id === id)?.short ?? id
 
 export default function Resources() {
-  const { plan, broken, toggleBroken, vendors } = useApp()
+  const { plan, broken, toggleBroken, vendors, vehicles: VEHICLES } = useApp()
   if (!plan) return <div className="card" style={{ padding: 24 }}>Solver sedang menghitung…</div>
   const route = (id) => plan.routes.find((r) => r.id === id)
   const used = (id) => plan.rows.filter((r) => r.resId === id).length
@@ -45,6 +46,7 @@ export default function Resources() {
         ))}
         <p className="fine pad">Harga per order = maks(minimum, dasar + per km × jarak + per kg × muatan). Lacakin tidak menjual truk dan tidak menghubungi atau menawar vendor; peringkat memakai biaya total dan SLA, bukan komisi.</p>
       </div>
+      <TarifBook />
     </>
   )
 }

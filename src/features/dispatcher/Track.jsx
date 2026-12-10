@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { Play, Pause, Truck, Warehouse, Search, ChevronLeft, ChevronRight, Plus, Minus, Navigation, Layers, Eye, EyeOff, Box, LocateFixed, Video, CloudRain, CloudLightning, Waves, Route, LayoutGrid, TriangleAlert, Siren, Users, Construction, Car, PersonStanding, ScanEye, Check, X, Loader } from 'lucide-react'
 import { useApp } from '../../shared/components/ui.jsx'
-import { COMPANY, HUBS, VEHICLES, VENDORS, fmtN, driverOf } from '../../core/data.js'
+import { COMPANY, HUBS, fmtN, driverOf } from '../../core/data.js'
 import { isFresh } from '../../core/store.js'
 import { buildTrack, trackAt, fmtClock } from '../../core/tracking.js'
 import { useBasemap, maplibregl } from '../../shared/map/useBasemap.js'
@@ -33,7 +33,7 @@ const SPEEDS = [120, 360, 960]
 const CATS = [['CDE', 'CDE', 'Mobil boks kecil'], ['CDD', 'CDD', 'Mobil boks sedang'], ['Fuso', 'Fuso', 'Truk besar'], ['vendor', 'Vendor', 'Truk sewaan']]
 
 export default function Track() {
-  const { plan, orders, drivers } = useApp()
+  const { plan, orders, drivers, vehicles: VEHICLES, vendors: VENDORS } = useApp()
   const [, setTick] = useState(0)
   useEffect(() => { const i = setInterval(() => setTick((x) => x + 1), 2000); return () => clearInterval(i) }, [])
   const wrap = useRef(null)
@@ -74,9 +74,9 @@ export default function Track() {
     if (!plan) return []
     const byId = Object.fromEntries(orders.map((o) => [o.id, o]))
     const own = plan.routes.filter((r) => r.seq.length).map((r) => ({ ...buildTrack(r, byId, r.id), cat: VEHICLES.find((v) => v.id === r.id)?.type ?? 'CDE' }))
-    const ven = plan.vendorTrips.map((r) => ({ ...buildTrack(r, byId, VENDORS.find((v) => v.id === r.id)?.name.replace(/^Vendor /, '') + ' · ' + r.orderId), cat: 'vendor' }))
+    const ven = plan.vendorTrips.map((r) => ({ ...buildTrack(r, byId, VENDORS.find((v) => v.id === r.id)?.name?.replace(/^Vendor /, '') + ' · ' + r.orderId), cat: 'vendor' }))
     return [...own, ...ven]
-  }, [plan, orders])
+  }, [plan, orders, VEHICLES, VENDORS])
 
   // posisi: simulasi dari jadwal rencana, kecuali driver kendaraan itu sedang online (GPS ponsel atau simulasi driver)
   const PH = { idle: 'wait', drive: 'drive', service: 'service', return: 'return', done: 'done' }

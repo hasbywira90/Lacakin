@@ -35,6 +35,19 @@ Tidak semua "AI" di Lacakin adalah model bahasa. Pembagiannya sengaja dibuat teg
 | **CCTV AI (computer vision)** | Model bahasa berpenglihatan membaca beberapa frame video, dengan daftar periksa | Dugaan macet, kecelakaan, demonstrasi, pekerjaan jalan | Dispatcher menandai Benar atau Abaikan |
 | **Penjelasan "Mengapa rencana ini"** | Templat (bukan model bahasa) | Perbandingan skenario dan alasan | Dispatcher membaca |
 | **Penutup hari** | Kode | Untung/rugi terhadap rencana manual, usulan awal besok, CSV | Dispatcher |
+| **Mode bayangan** | Kode | Usulan tetap dihitung tetapi tidak dikirim ke driver; dibandingkan dengan keputusan nyata dispatcher (biaya, telat, vendor, jarak kosong) | Dispatcher menyalakan dan mematikan |
+| **Jejak keputusan** | Kode | Catatan siapa menyetujui apa, skenario, dan alasan; bisa diekspor CSV | Dispatcher mengisi alasan |
+| **Impor CSV** | Kode (validasi per baris) | Order, armada, dan vendor masuk tanpa input ulang; API menyusul setelah ada mitra | Dispatcher mengunggah |
+
+## Posisi fitur dan prioritas
+
+| Fitur | Posisi |
+|---|---|
+| **Keputusan alokasi dan bukti selisih biaya** (solver, mode bayangan, perbandingan dengan keputusan nyata, jejak keputusan) | Inti produk dan yang harus dibuktikan di pilot |
+| **Impor data (CSV, API menyusul)** | Prasyarat: tanpa data masuk tanpa input ulang, produk tidak bisa dipakai. CSV dulu karena tidak bergantung izin vendor |
+| **LAKA** | Fitur pendukung, bukan jualan utama. Hanya membaca, selalu menyebut sumber, dan menyatakan "saya tidak yakin" bila data kurang |
+| **Pelacakan armada** | Fitur dasar. Untuk perusahaan yang sudah punya pelacakan dari penyedia lain (misalnya Zolog), Lacakin tidak bersaing di situ; nilainya ada di keputusan |
+| **Skenario emisi** | Tetap tersedia sebagai opsi, bukan pesan utama. Pasar 3PL lebih peduli biaya dan SLA |
 
 ## Batas agen (aturan keras)
 
@@ -92,7 +105,7 @@ Usulan untuk besok **bukan keputusan mutlak**: besok pagi solver dihitung ulang 
 | Server tipis | Plugin Vite dengan jalur `/api/agent`, `/api/kb`, `/api/vision`, `/api/wx`. Memegang kunci API model, membaca dokumen perusahaan, mengambil frame CCTV (ffmpeg), dan meneruskan peringatan BMKG |
 | Model bahasa | API kompatibel OpenAI (Netra); mendukung gambar. Tidak dipakai untuk embedding |
 | Dokumen LAKA | Folder `knowledge/perusahaan-a` atau `perusahaan-b`, dicari dengan BM25 di server |
-| Penyimpanan | `localStorage` per tab dan per perusahaan (awalan `lacakin.a.` atau `lacakin.b.`). Belum ada backend permanen |
+| Penyimpanan | `localStorage` per tab dan per perusahaan (termasuk keputusan nyata, mode bayangan, dan jejak keputusan) (awalan `lacakin.a.` atau `lacakin.b.`). Belum ada backend permanen |
 
 ## Dua perusahaan demo
 

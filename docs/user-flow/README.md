@@ -20,7 +20,7 @@ Isinya menjelaskan apa yang dilakukan setiap peran, layar mana yang dibuka, dan 
 |---|---|---|
 | 0 | [00-peta-alur.md](00-peta-alur.md) | Peta besar: peran, layar tiap peran, dan alur lintas peran dari awal hari sampai laporan ditutup |
 | 1 | [01-login.md](01-login.md) | Masuk dan keluar, akun demo |
-| 2 | [02-dispatcher.md](02-dispatcher.md) | Sembilan alur dispatcher: data, rencana, persetujuan, pelacakan (cuaca dan CCTV AI), CCTV hub, pengemudi, kendaraan rusak, laporan akhir hari, rencana ulang, LAKA |
+| 2 | [02-dispatcher.md](02-dispatcher.md) | Duabelas alur dispatcher: data, rencana, persetujuan, pelacakan (cuaca dan CCTV AI), CCTV hub, pengemudi, kendaraan rusak, laporan akhir hari, rencana ulang, LAKA |
 | 3 | [03-driver.md](03-driver.md) | Alur driver di halaman Tugas Saya: tugas, berbagi lokasi, pindai, pesan, laporan, menerima rencana baru |
 | 4 | [04-customer-service.md](04-customer-service.md) | Siklus hidup tiket laporan driver |
 | 5 | [05-kasus-khusus.md](05-kasus-khusus.md) | Kesalahan dan kondisi tak biasa, serta respons sistem |
@@ -34,7 +34,7 @@ Akun hanya untuk demo (PIN tersimpan di kode, bukan autentikasi yang aman). Ada 
 
 | Peran | Nama pengguna | PIN | Halaman setelah masuk |
 |---|---|---|---|
-| Dispatcher | `dispatcher` | `0000` | Konsol dengan 9 tab |
+| Dispatcher | `dispatcher` | `0000` | Konsol dengan 10 tab |
 | Customer Service | `cs` | `5050` | Tiket Laporan |
 | Driver, GO-CDE-01 | `budi` | `2411` | Tugas Saya |
 | Driver, GO-CDE-02 | `siti` | `3592` | Tugas Saya |

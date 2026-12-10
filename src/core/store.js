@@ -64,6 +64,9 @@ export function addMessage(id, msg) {
   }))
 }
 
+// penyimpanan kecil per perusahaan untuk data konsol dispatcher (keputusan nyata, mode bayangan, jejak keputusan)
+export const persist = { get: (k, d) => read(`${NS}.${k}`, d), set: (k, v) => { try { localStorage.setItem(`${NS}.${k}`, JSON.stringify(v)) } catch { /* penyimpanan penuh */ } } }
+
 // versi rencana terakhir yang diterima tiap driver (agar banner "rencana diperbarui" tidak muncul berulang)
 export const getAck = (driverId) => read(`${NS}.ack.${driverId}`, 0)
 export const setAck = (driverId, rev) => { try { localStorage.setItem(`${NS}.ack.${driverId}`, JSON.stringify(rev)) } catch { /* diabaikan */ } }
