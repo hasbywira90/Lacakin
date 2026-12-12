@@ -4,6 +4,7 @@ import { HUBS, RATE_STALE_DAYS, fmtRp, fmtN } from '../../core/data.js'
 import { K } from '../../core/solver.js'
 import TarifBook from './TarifBook.jsx'
 import VendorScore from './VendorScore.jsx'
+import MarginPanel from './MarginPanel.jsx'
 
 const hubName = (id) => HUBS.find((h) => h.id === id)?.short ?? id
 
@@ -47,6 +48,7 @@ export default function Resources() {
         ))}
         <p className="fine pad">Harga per order = maks(minimum, dasar + per km × jarak + per kg × muatan). Lacakin tidak menjual truk dan tidak menghubungi atau menawar vendor; peringkat memakai biaya total dan SLA, bukan komisi.</p>
       </div>
+      <MarginPanel />
       <VendorScore />
       <TarifBook />
     </>

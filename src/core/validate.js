@@ -1,5 +1,6 @@
 // Validasi order dari CSV. Baris yang tidak layak DITANDAI dan dikeluarkan dari perhitungan, tidak diam-diam diperbaiki.
 import { HUBS, ZONES, CLIENTS, CSV_HEADER } from './data.js'
+import { parseTariff } from './margin.js'
 
 const hubByShort = Object.fromEntries(HUBS.map((h) => [h.short.toLowerCase(), h.id]))
 
@@ -17,6 +18,7 @@ export function validateCsv(text) {
   const missing = need.filter((c) => !header.includes(c))
   if (missing.length) return { fatal: `Kolom wajib tidak ada: ${missing.join(', ')}`, rows: [], orders: [] }
   const idx = Object.fromEntries(need.map((c) => [c, header.indexOf(c)]))
+  const tcol = header.indexOf('tarif_klien') // kolom opsional: tarif klien per order (Rp); kosong = belum diisi, tidak ditebak
   const seen = new Set()
   const out = [], orders = []
   for (const r of rows) {
@@ -38,8 +40,10 @@ export function validateCsv(text) {
     if (!client) bump('error', 'klien kosong')
     else if (!(client in CLIENTS)) bump('warn', 'klien baru: penalti SLA memakai nilai default Rp 300.000/jam')
     if (level !== 'error' && kg > 8000) bump('warn', 'muatan sangat besar, periksa kembali')
+    const tf = tcol >= 0 ? parseTariff(r.cells[tcol]) : { value: null, issue: null }
+    if (tf.issue) bump('warn', tf.issue)
     out.push({ line: r.line, id, client, hubName, dest, kg: g('kg'), dl: g('batas_jam'), level, issues })
-    if (level !== 'error') orders.push({ id, client, hub, dest: zone, kg, deadline: dl })
+    if (level !== 'error') orders.push({ id, client, hub, dest: zone, kg, deadline: dl, ...(tf.value ? { tariff: tf.value } : {}) })
   }
   return { fatal: null, rows: out, orders }
 }

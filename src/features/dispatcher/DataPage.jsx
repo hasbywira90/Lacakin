@@ -34,7 +34,7 @@ export default function DataPage() {
               onDrop={(e) => { e.preventDefault(); setDrag(false); onFile(e.dataTransfer.files[0]) }} onClick={() => fileRef.current?.click()}>
               <FileUp size={28} />
               <b>Tarik file CSV ke sini atau klik untuk memilih</b>
-              <span>Kolom wajib: order_id, klien, asal_hub, tujuan, kg, batas_jam</span>
+              <span>Kolom wajib: order_id, klien, asal_hub, tujuan, kg, batas_jam · opsional: tarif_klien (Rp)</span>
               <input ref={fileRef} type="file" accept=".csv,text/csv" hidden onChange={(e) => onFile(e.target.files[0])} />
             </div>
             <div className="actions">

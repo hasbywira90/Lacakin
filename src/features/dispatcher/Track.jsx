@@ -10,6 +10,7 @@ import CctvPanel from '../cctv/CctvPanel.jsx'
 import { camsAlongRoute } from '../cctv/cctv.js'
 import { useWeather, setWxDemo, isWxDemo } from '../../core/weather.js'
 import { useVision, SEV_COLOR } from '../../core/vision.js'
+import { useTraffic, LEVELS as TLEVELS } from '../../core/traffic.js'
 
 const STATE = { drive: ['Berjalan', '#0072BC'], service: ['Bongkar', '#0E7490'], return: ['Kembali', '#64748B'], wait: ['Belum jalan', '#94A3B8'], done: ['Selesai', '#15803D'] }
 const RISK = '#DC2626', WATCH = '#B45309'
@@ -23,7 +24,7 @@ const CV_SVG = Object.fromEntries(['kecelakaan', 'demonstrasi', 'banjir', 'peker
 const PTABS = [
   ['trip', Route, 'Perjalanan', 'Status tiap kendaraan terhadap rencana. Klik untuk melihat rutenya.'],
   ['types', LayoutGrid, 'Jenis di peta', 'Pilih jenis armada yang tampil di peta.'],
-  ['wx', CloudRain, 'Cuaca & banjir', 'Hujan per titik (model, bukan radar), banjir warga, dan peringatan BMKG.'],
+  ['wx', CloudRain, 'Cuaca & lalu lintas', 'Hujan per titik (model, bukan radar), banjir warga, peringatan BMKG, dan lalu lintas langsung bila kunci API tersedia.'],
   ['cv', ScanEye, 'CCTV AI', 'Ikon dan zona merah = macet, kecelakaan, demonstrasi, atau pekerjaan jalan. Klik ikon untuk keterangan. Dugaan AI.'],
   ['hub', Warehouse, 'Hub & CCTV', 'Lompat ke hub dan lihat CCTV publik di sekitarnya.'],
 ]
@@ -111,6 +112,8 @@ export default function Track() {
   const wx = useWeather()
   const [wxDemoOn, setWxDemoOn] = useState(isWxDemo())
   const cv = useVision()
+  const tf = useTraffic()
+  const jam = useMemo(() => tf.items.filter((t) => t.level !== 'lancar').sort((a, b) => a.ratio - b.ratio), [tf.items])
 
   const wet = useMemo(() => wx.rain.filter((r) => r.level).sort((a, b) => b.rate - a.rate), [wx.rain])
   useEffect(() => {
@@ -394,6 +397,16 @@ export default function Track() {
               </div>
               {wet.slice(0, 5).map((r) => <div className="wxrow" key={r.id}><i style={{ background: r.level.color }} /><b>{r.name}</b><span>{r.level.label}{r.thunder ? ' · petir' : ''}</span></div>)}
               {!wet.length && !wx.errs.includes('Hujan (Open-Meteo)') && <div className="fine">Tidak ada hujan di titik yang dipantau.</div>}
+              <div className="fp-sec"><span>Lalu lintas langsung</span></div>
+              {tf.status === 'loading' && <div className="fine">Memuat lalu lintas…</div>}
+              {tf.status === 'off' && <div className="fine">Belum aktif: server belum punya kunci API lalu lintas (TRAFFIC_API_KEY). Tidak ada angka yang dikarang; prediksi memakai cuaca dan CCTV saja.</div>}
+              {tf.status === 'error' && <div className="wxerr">Lalu lintas gagal dimuat: {tf.error}</div>}
+              {tf.status === 'ok' && <>
+                <div className="wxsum"><span><b>{tf.items.length}</b> titik terbaca</span><span><b>{tf.items.filter((t) => t.factor < 1).length}</b> macet atau tertutup</span></div>
+                {jam.slice(0, 5).map((t) => <div className="wxrow" key={t.id}><i style={{ background: TLEVELS[t.level].color }} /><b>{t.name}</b><span>{TLEVELS[t.level].label} · {t.currentSpeed} km/jam (lancar {t.freeFlowSpeed})</span></div>)}
+                {!jam.length && <div className="fine">Semua titik yang terbaca lancar.</div>}
+                <div className="fine">Sumber: {tf.source}, diperbarui {tf.ts ? new Date(tf.ts).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) : '—'}, tiap 15 menit. Hanya macet dan jalan tertutup yang memengaruhi prediksi dan usulan rencana ulang.</div>
+              </>}
               {wx.alerts.map((a, i) => <div className="wxalert" key={i}><TriangleAlert size={13} /><div><b>{a.title}</b><small>{a.desc.slice(0, 160)}{a.desc.length > 160 ? '…' : ''}</small></div></div>)}
               {wx.errs.length > 0 && <div className="wxerr">Gagal dimuat: {wx.errs.join(', ')}</div>}
               <div className="fine">Hujan: model Open-Meteo per titik, bukan radar. Banjir: laporan warga PetaBencana.id (belum tentu terverifikasi). Peringatan: BMKG. Diperbarui {wx.ts ? new Date(wx.ts).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) : '—'}, tiap 5 menit.</div>

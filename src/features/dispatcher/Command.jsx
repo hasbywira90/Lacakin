@@ -9,11 +9,32 @@ import { COMPONENT_LABEL } from '../../core/vendorScore.js'
 import { downloadText, pct, fmtPct } from '../../shared/utils/util.js'
 
 // kolom tabel alokasi: kode armada dan nama vendor harus muat satu baris
-const COLS = '176px 112px minmax(150px, 1fr) 108px 96px'
+const COLS = '160px 88px minmax(140px, 1fr) 92px 118px 84px'
+
+function MarginCell({ m, id, onSet }) {
+  const [edit, setEdit] = useState(false)
+  const commit = (v) => { onSet(id, v); setEdit(false) }
+  if (!m || m.state === 'unknown' || edit) {
+    return (
+      <div className="mcell">
+        <input type="number" min="0" className="mi" aria-label={`Tarif klien ${id} (Rp)`} placeholder="tarif klien, Rp" defaultValue={m?.tariff ?? ''} autoFocus={edit}
+          onBlur={(e) => (e.target.value || edit) && commit(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') e.target.blur(); if (e.key === 'Escape') setEdit(false) }} />
+        {!edit && <div className="sm">tarif klien belum diisi</div>}
+      </div>
+    )
+  }
+  const neg = m.state === 'negative'
+  return (
+    <div className={`mcell ${neg ? 'neg' : ''}`}>
+      <button className="mv" onClick={() => setEdit(true)} title={`Tarif klien ${fmtRp(m.tariff)} − biaya ${fmtRp(m.cost)}. Klik untuk ubah tarif.`}>{neg ? '▼ ' : ''}{fmtRp(m.margin)}</button>
+      <div className="sm">{neg ? 'negatif · ' : ''}{fmtPct(m.marginPct * 100).replace('+', '')}</div>
+    </div>
+  )
+}
 
 export default function Command() {
   const S = useApp()
-  const { plan, manual, scenario, approved, approvePlan, go, decide, done, broken, log, tickets, vendors, tarifFlags, vendorScores } = S
+  const { plan, manual, scenario, approved, approvePlan, go, decide, done, broken, log, tickets, vendors, tarifFlags, vendorScores, margins, marginSum, setTariff } = S
   const [filter, setFilter] = useState('all')
   const [q, setQ] = useState('')
   if (!plan || !manual) return <div className="card" style={{ padding: 24 }}>Solver sedang menghitung rencana…</div>
@@ -31,8 +52,8 @@ export default function Command() {
     .sort((a, b) => ({ 'tidak-layak': 0, berisiko: 1, layak: 2 }[a.status] - { 'tidak-layak': 0, berisiko: 1, layak: 2 }[b.status]) || b.cost - a.cost)
 
   const exportPlan = () => downloadText('rencana-lacakin.csv',
-    ['order_id,klien,tujuan,kg,dialokasikan_ke,jenis,biaya_rp,status',
-      ...plan.rows.map((r) => [r.order.id, r.order.client, r.order.dest, r.order.kg, r.own ? r.resId : vendorName(r.resId), r.own ? 'armada sendiri' : 'vendor', Math.round(r.cost), r.status].join(','))].join('\n'))
+    ['order_id,klien,tujuan,kg,dialokasikan_ke,jenis,biaya_rp,tarif_klien_rp,margin_rp,status',
+      ...plan.rows.map((r) => [r.order.id, r.order.client, r.order.dest, r.order.kg, r.own ? r.resId : vendorName(r.resId), r.own ? 'armada sendiri' : 'vendor', Math.round(margins[r.order.id]?.cost ?? r.cost), margins[r.order.id]?.state === 'unknown' ? '' : Math.round(margins[r.order.id].tariff), margins[r.order.id]?.state === 'unknown' ? '' : Math.round(margins[r.order.id].margin), r.status].join(','))].join('\n'))
 
   // ---- kotak masuk keputusan (sumber bersama dengan LAKA) ----
   const cards = buildInboxCards(S)
@@ -44,6 +65,7 @@ export default function Command() {
         <div className={pending ? 'hot' : ''}><dt>Menunggu keputusan</dt><dd>{pending}</dd><span>di kotak masuk</span></div>
         <div><dt>Order hari ini</dt><dd>{plan.rows.length}</dd><span>{t.nOwn} armada sendiri · {t.nVendor} vendor</span></div>
         <div><dt>Biaya total</dt><dd>{fmtJt(t.total)}</dd><span>{fmtPct(dCost)} vs rencana manual · simulasi</span></div>
+        <div className={marginSum.negative ? 'hot' : ''}><dt>Margin negatif</dt><dd>{marginSum.known ? marginSum.negative : '—'}</dd><span>{marginSum.known ? `dari ${marginSum.known} order bertarif` : 'tarif klien belum diisi'}</span></div>
         <div><dt>Emisi</dt><dd>{fmtN(t.co2)}<small>kg CO₂e</small></dd><span>estimasi, bukan pengukuran</span></div>
       </dl>
       <div className="cmd">
@@ -57,13 +79,14 @@ export default function Command() {
               <label className="search"><Search size={14} /><input placeholder="Cari order atau tujuan…" value={q} onChange={(e) => setQ(e.target.value)} /></label>
             </div>
             <div className="tbl">
-              <div className="gr h" style={{ gridTemplateColumns: COLS }}><span>Order · Klien</span><span>Tujuan</span><span>Dialokasikan ke</span><span style={{ textAlign: 'right' }}>Biaya</span><span>Status</span></div>
+              <div className="gr h" style={{ gridTemplateColumns: COLS }}><span>Order · Klien</span><span>Tujuan</span><span>Dialokasikan ke</span><span style={{ textAlign: 'right' }}>Biaya</span><span style={{ textAlign: 'right' }}>Margin</span><span>Status</span></div>
               {rows.map((r) => (
                 <div className={`gr ${r.status === 'tidak-layak' ? 'bad' : ''}`} key={r.order.id} style={{ gridTemplateColumns: COLS }}>
                   <div><div className="id">{r.order.id}</div><div className="sm">{r.order.client} · {fmtN(r.order.kg)} kg</div></div>
                   <div>{r.order.dest}<div className="sm">batas {r.order.deadline}:00</div></div>
                   <div className="alloc"><i className={`adot ${r.own ? 'own' : 'vendor'}`} /><div><div className={r.own ? 'code' : 'aname'}>{r.own ? r.resId : vendorName(r.resId).replace(/^Vendor /, '')}</div><div className="sm">{r.own ? 'Armada sendiri' : 'Vendor'}{!r.own && (vendorScores[r.resId]?.score != null ? <span> · skor {vendorScores[r.resId].score}, terlemah: {COMPONENT_LABEL[vendorScores[r.resId].weakest]}</span> : <span> · skor: data belum cukup</span>)}{r.vendorStale && <span className="stale"> · tarif usang</span>}{!r.own && tarifFlags[r.resId]?.status === 'high' && <span className="stale"> · tarif +{Math.round(tarifFlags[r.resId].pct * 100)}% dari biasanya</span>}</div></div></div>
-                  <div className="mono" style={{ textAlign: 'right' }}>{fmtRp(r.cost)}</div>
+                  <div className="mono" style={{ textAlign: 'right' }}>{fmtRp(margins[r.order.id]?.cost ?? r.cost)}</div>
+                  <MarginCell m={margins[r.order.id]} id={r.order.id} onSet={setTariff} />
                   <div><StatusPill s={r.status} /></div>
                 </div>
               ))}

@@ -51,7 +51,7 @@ export const ISSUE_TYPES = [
 
 export const CSV_HEADER = 'order_id,klien,asal_hub,tujuan,kg,batas_jam'
 export const csvTemplate = () =>
-  [CSV_HEADER, ...CO.csvSample].join(String.fromCharCode(10))
+  [CSV_HEADER + ',tarif_klien', ...CO.csvSample.map((l) => l + ',')].join(String.fromCharCode(10)) // tarif_klien opsional; kosong = belum diisi
 
 export const fmtRp = (n) => 'Rp ' + new Intl.NumberFormat('id-ID').format(Math.round(n))
 export const fmtJt = (n) => (n >= 1e5 ? `Rp ${(n / 1e6).toFixed(2).replace('.', ',')} jt` : fmtRp(n))

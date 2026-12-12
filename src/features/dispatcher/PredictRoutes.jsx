@@ -3,6 +3,7 @@ import { Sparkles, CloudRain, ChevronDown, ChevronUp, RefreshCw, TriangleAlert }
 import { useApp } from '../../shared/components/ui.jsx'
 import { useWeather } from '../../core/weather.js'
 import { useVision } from '../../core/vision.js'
+import { useTraffic } from '../../core/traffic.js'
 import { predictRoutes, toBrief, fmtH } from '../../core/predict.js'
 import { analyseRoutes } from '../../core/predictAgent.js'
 
@@ -14,7 +15,8 @@ export default function PredictRoutes() {
   const { plan } = useApp()
   const wx0 = useWeather()
   const cv = useVision()
-  const wx = useMemo(() => ({ ...wx0, vision: cv.items }), [wx0, cv.items])
+  const tf = useTraffic()
+  const wx = useMemo(() => ({ ...wx0, vision: cv.items, traffic: tf.items }), [wx0, cv.items, tf.items])
   const [open, setOpen] = useState(true)
   const [exp, setExp] = useState(null)
   const [ai, setAi] = useState({ state: 'idle', data: null, err: null })
@@ -71,7 +73,7 @@ export default function PredictRoutes() {
                   <td><span className="rk" style={{ color: rc }}><i style={{ background: rc }} />{rl}</span></td>
                 </tr>,
                 isOpen && <tr key={p.key + 'd'} className="pd"><td colSpan={4}>
-                  {p.stops.map((s, i) => <div className="pst" key={s.order.id}><span>{i + 1}. {s.order.dest}</span><span className="mono">{fmtH(s.arriveBase)}{s.delayMin >= 1 ? ` → ${fmtH(s.arriveWx)}` : ''} / batas {s.order.deadline}:00</span>{(s.cond.rain || s.cond.flood || s.cond.cctv) && <em>{[s.cond.flood ? 'banjir dilaporkan' : s.cond.rain?.label, s.cond.cctv ? `CCTV: ${s.cond.cctv.label}${s.cond.cctv.simulated ? ' (simulasi)' : ''}` : null].filter(Boolean).join(' · ')}</em>}</div>)}
+                  {p.stops.map((s, i) => <div className="pst" key={s.order.id}><span>{i + 1}. {s.order.dest}</span><span className="mono">{fmtH(s.arriveBase)}{s.delayMin >= 1 ? ` → ${fmtH(s.arriveWx)}` : ''} / batas {s.order.deadline}:00</span>{(s.cond.rain || s.cond.flood || s.cond.cctv || s.cond.traffic) && <em>{[s.cond.flood ? 'banjir dilaporkan' : s.cond.rain?.label, s.cond.traffic ? `Lalu lintas: ${s.cond.traffic.label}` : null, s.cond.cctv ? `CCTV: ${s.cond.cctv.label}${s.cond.cctv.simulated ? ' (simulasi)' : ''}` : null].filter(Boolean).join(' · ')}</em>}</div>)}
                   <div className="pnote">{n?.note ? <><Sparkles size={11} /> {n.note}{n.action && <b> Usulan: {n.action}</b>}</> : ai.state === 'loading' ? <span className="faint">Agen sedang menulis catatan…</span> : <span className="faint">{n?.dropped ? 'Catatan AI dibuang karena memuat angka di luar data.' : 'Tidak ada catatan AI untuk rute ini.'}</span>}</div>
                 </td></tr>,
               ]

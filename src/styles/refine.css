@@ -104,7 +104,7 @@ input,textarea,select{caret-color:var(--primary)}
   .tbl{overflow-x:auto}
 }
 
-.brief{flex:none;margin:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:#fff;border:1px solid var(--border);border-radius:8px;overflow:hidden}
+.brief{flex:none;margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));background:#fff;border:1px solid var(--border);border-radius:8px;overflow:hidden}
 .brief>div{padding:12px 16px;border-right:1px solid var(--border);display:flex;flex-direction:column;gap:2px;min-width:0}
 .brief>div:last-child{border-right:0}
 .brief dt{font-size:12px;font-weight:500;color:var(--muted)}
@@ -292,3 +292,31 @@ aside.side nav{flex:1 1 auto;min-height:0;overflow-y:auto}
 .vs-w small{flex-basis:100%}
 .vs-how summary{cursor:pointer;font-size:13px;font-weight:600;display:flex;gap:6px;align-items:center}
 .vs-how ul{margin:8px 0;padding-left:18px;font-size:12.5px;line-height:1.6}
+
+/* margin per order */
+.dcard dd.r{color:var(--critical)}
+.mcell{display:grid;gap:2px;justify-items:end;min-width:0}
+.mcell .mi{width:100%;max-width:120px;border:1px solid var(--border);border-radius:6px;padding:3px 6px;font:inherit;font-size:12px;color:var(--ink);text-align:right}
+.mcell .mv{all:unset;cursor:pointer;font-family:var(--mono, ui-monospace, monospace);font-variant-numeric:tabular-nums;font-size:13px;color:var(--ink);border-bottom:1px dotted var(--muted)}
+.mcell .mv:focus-visible{outline:2px solid #0072BC;outline-offset:2px}
+.mcell.neg .mv{color:#B42318;font-weight:700}
+.mcell.neg .sm{color:#B42318;font-weight:600}
+.margin{display:grid;gap:12px;padding-bottom:16px}
+.margin>:not(.ch){margin-inline:16px}
+.mg-sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin:0;border:1px solid var(--border);border-radius:8px;overflow:hidden}
+.mg-sum>div{padding:10px 14px;border-right:1px solid var(--border);display:grid;gap:2px}
+.mg-sum>div:last-child{border-right:0}
+.mg-sum dt{font-size:12px;color:var(--muted)}
+.mg-sum dd{margin:0;font-size:20px;font-weight:600;font-variant-numeric:tabular-nums}
+.mg-sum dd small{font-size:12px;font-weight:400;color:var(--muted)}
+.mg-sum .bad dd{color:#B42318}
+.mg-note{margin:0;font-size:12.5px;line-height:1.55;color:var(--muted)}
+.mg-act{display:flex;gap:8px;flex-wrap:wrap}
+.mg-neg{display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:12.5px}
+.mg-chip{border:1px solid #fecaca;background:#fee2e2;color:#7f1d1d;border-radius:999px;padding:2px 10px;font-variant-numeric:tabular-nums}
+.mg-as{display:grid;gap:8px}
+.mg-fields{display:flex;gap:12px;flex-wrap:wrap}
+.mg-fields label{display:grid;gap:3px;font-size:12.5px;color:var(--muted)}
+.mg-fields input{width:130px;border:1px solid var(--border);border-radius:6px;padding:5px 8px;font:inherit;color:var(--ink)}
+.list .gr>*{min-width:0}
+.list .alloc .sm{white-space:normal;overflow-wrap:anywhere}

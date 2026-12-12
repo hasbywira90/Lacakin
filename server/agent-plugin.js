@@ -2,6 +2,7 @@
 // Berjalan sebagai middleware Vite (npm run dev / npm run preview). Untuk produksi, pindahkan ke backend sungguhan
 // dengan antarmuka yang sama: POST /api/agent/draft dan POST /api/agent/parse.
 import { loadEnv } from 'vite'
+import { flow as flowTraffic } from './traffic.js'
 import { search, listDocs, saveDoc, deleteDoc } from './kb.js'
 import { CAMERAS, scan, cached } from './vision.js'
 
@@ -71,7 +72,7 @@ export function agentPlugin() {
   let env = {}
   return {
     name: 'lacakin-agent',
-    configResolved(c) { env = loadEnv(c.mode, c.root, 'LLM_') },
+    configResolved(c) { env = loadEnv(c.mode, c.root, ['LLM_', 'TRAFFIC_']) },
     configureServer(server) { server.middlewares.use(mw(() => env)) },
     configurePreviewServer(server) { server.middlewares.use(mw(() => env)) },
   }
@@ -86,11 +87,12 @@ const ROUTES = {
   vision: { method: 'POST', fns: { scan: async (b, env) => ({ results: await scan(Array.isArray(b.ids) ? b.ids.map(String) : null, askVision(env)) }) } },
   // peringatan dini BMKG diteruskan lewat server karena BMKG tidak selalu mengirim header CORS ke browser
   wxGet: { method: 'GET', fns: { alerts: async () => { const r = await fetch('https://www.bmkg.go.id/alerts/nowcast/id', { signal: AbortSignal.timeout(10000) }); if (!r.ok) throw Object.assign(new Error(`BMKG ${r.status}`), { status: 502 }); return { xml: await r.text() } } } },
+  traffic: { method: 'POST', fns: { flow: (b, env) => flowTraffic(env, b.points) } },
   visionGet: { method: 'GET', fns: { list: () => ({ cams: CAMERAS.map(({ hls, ...c }) => c), results: cached() }) } },
 }
 
 const mw = (getEnv) => async (req, res, next) => {
-  const m = req.url?.match(/^\/api\/(agent|kb|vision|wx)\/(\w+)/)
+  const m = req.url?.match(/^\/api\/(agent|kb|vision|wx|traffic)\/(\w+)/)
   if (!m) return next()
   const send = (code, body) => { res.statusCode = code; res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(body)) }
   const grp = req.method === 'GET' && m[1] !== 'agent' ? ROUTES[m[1] + 'Get'] : ROUTES[m[1]]

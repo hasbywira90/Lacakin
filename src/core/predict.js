@@ -3,6 +3,7 @@
 import { HUBS, ZONES } from './data.js'
 import { K, legKm } from './solver.js'
 import { WX_POINTS } from './weather.js'
+import { LEVELS } from './traffic.js'
 
 export const SPEED_FACTOR = { 'sangat-lebat': 0.55, lebat: 0.7, sedang: 0.85, ringan: 0.95 } // pengali kecepatan rata-rata
 const FLOOD_FACTOR = 0.5, FLOOD_RADIUS_KM = 2
@@ -19,6 +20,7 @@ const nearestWx = (rain, pos) => {
 }
 const fmtH = (h) => `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.round((h % 1) * 60) % 60).padStart(2, '0')}`
 
+const TRAFFIC_RADIUS_KM = 3 // titik pantau lalu lintas dianggap mewakili jalan di sekitarnya dalam radius ini (asumsi kasar)
 const CCTV_RADIUS_KM = 3 // kamera dianggap mewakili kondisi jalan dalam radius ini (asumsi kasar)
 // kondisi di satu titik: hujan terdekat + laporan banjir + kamera CCTV terdekat yang bermasalah
 function conditionAt(wx, pos) {
@@ -27,8 +29,10 @@ function conditionAt(wx, pos) {
   const rainF = r?.level ? SPEED_FACTOR[r.level.k] : 1
   let cam = null, cd = CCTV_RADIUS_KM
   for (const v of wx.vision ?? []) { if (v.info.sev === 'rendah') continue; const d = straight([v.lat, v.lng], pos); if (d <= cd) { cd = d; cam = v } }
-  const factor = Math.min(flood ? Math.min(rainF, FLOOD_FACTOR) : rainF, cam ? cam.info.factor : 1)
-  return { factor, rain: r?.level ?? null, rainName: r?.name, flood: !!flood, cctv: cam ? { name: cam.name, label: cam.info.headline + (cam.info.topType && cam.info.traffic !== 'Lancar' ? ` · ${cam.info.traffic}` : ''), simulated: !!cam.simulated } : null }
+  let tr = null, td = TRAFFIC_RADIUS_KM
+  for (const t of wx.traffic ?? []) { if (t.factor >= 1) continue; const d = straight(t.pos, pos); if (d <= td) { td = d; tr = t } }
+  const factor = Math.min(flood ? Math.min(rainF, FLOOD_FACTOR) : rainF, cam ? cam.info.factor : 1, tr ? tr.factor : 1)
+  return { factor, traffic: tr ? { name: tr.name, level: tr.level, label: `${LEVELS[tr.level].label.toLowerCase()} ${tr.currentSpeed} km/jam (lancar ${tr.freeFlowSpeed})` } : null, rain: r?.level ?? null, rainName: r?.name, flood: !!flood, cctv: cam ? { name: cam.name, label: cam.info.headline + (cam.info.topType && cam.info.traffic !== 'Lancar' ? ` · ${cam.info.traffic}` : ''), simulated: !!cam.simulated } : null }
 }
 
 // pengali kecepatan per titik untuk solver (hasil di-cache per titik; pos berasal dari konstanta HUBS/ZONES)
@@ -44,6 +48,8 @@ export function describeConditions(wx) {
   if (wx.floods.length) out.push(`${wx.floods.length} laporan banjir${wx.floods[0].area ? ` (mis. ${wx.floods[0].area})` : ''}`)
   const bad = (wx.vision ?? []).filter((v) => v.info.sev !== 'rendah').slice(0, 3)
   if (bad.length) out.push(bad.map((v) => `${v.info.headline.toLowerCase()} di ${v.name}`).join(', '))
+  const jam = (wx.traffic ?? []).filter((t) => t.factor < 1).sort((a, b) => a.factor - b.factor).slice(0, 3)
+  if (jam.length) out.push(jam.map((t) => `${LEVELS[t.level].label.toLowerCase()} di ${t.name} (${t.currentSpeed} km/jam, lancar ${t.freeFlowSpeed})`).join(', '))
   return out
 }
 
@@ -75,12 +81,12 @@ export function predictRoutes(plan, wx) {
   for (const r of plan.routes) {
     if (!r.seq.length) continue
     const stops = simulate(hubPos(r.hub), K.departH, r.seq, wx)
-    out.push({ key: r.id, id: r.id, own: true, stops, risk: risk(stops), delayMin: stops.at(-1).delayMin, weatherHit: stops.some((s) => s.cond.rain || s.cond.flood || s.cond.cctv) })
+    out.push({ key: r.id, id: r.id, own: true, stops, risk: risk(stops), delayMin: stops.at(-1).delayMin, weatherHit: stops.some((s) => s.cond.rain || s.cond.flood || s.cond.cctv || s.cond.traffic) })
   }
   for (const v of plan.vendorTrips) {
     const o = orderOf[v.orderId]; if (!o) continue
     const stops = simulate(hubPos(o.hub), K.vendorDepartH, [o], wx)
-    out.push({ key: `${v.id}:${v.orderId}`, id: `${v.id} · ${v.orderId}`, own: false, stops, risk: risk(stops), delayMin: stops[0].delayMin, weatherHit: !!(stops[0].cond.rain || stops[0].cond.flood || stops[0].cond.cctv) })
+    out.push({ key: `${v.id}:${v.orderId}`, id: `${v.id} · ${v.orderId}`, own: false, stops, risk: risk(stops), delayMin: stops[0].delayMin, weatherHit: !!(stops[0].cond.rain || stops[0].cond.flood || stops[0].cond.cctv || stops[0].cond.traffic) })
   }
   const rank = { tinggi: 0, sedang: 1, rendah: 2 }
   return out.sort((a, b) => rank[a.risk] - rank[b.risk] || b.delayMin - a.delayMin)
@@ -89,6 +95,6 @@ export function predictRoutes(plan, wx) {
 // ringkasan kecil untuk dikirim ke LLM: hanya fakta hasil hitung
 export const toBrief = (preds) => preds.slice(0, 8).map((p) => ({
   id: p.id, jenis: p.own ? 'armada sendiri' : 'vendor', risiko: p.risk, tambahan_menit: Math.round(p.delayMin),
-  stop: p.stops.map((s) => ({ tujuan: s.order.dest, batas_jam: s.order.deadline, tiba_normal: fmtH(s.arriveBase), tiba_prakiraan: fmtH(s.arriveWx), sisa_waktu_jam: Math.round(s.slack * 10) / 10, hujan: s.cond.rain?.label ?? null, banjir: s.cond.flood, cctv: s.cond.cctv?.label ?? null })),
+  stop: p.stops.map((s) => ({ tujuan: s.order.dest, batas_jam: s.order.deadline, tiba_normal: fmtH(s.arriveBase), tiba_prakiraan: fmtH(s.arriveWx), sisa_waktu_jam: Math.round(s.slack * 10) / 10, hujan: s.cond.rain?.label ?? null, banjir: s.cond.flood, cctv: s.cond.cctv?.label ?? null, lalu_lintas: s.cond.traffic?.label ?? null })),
 }))
 export { fmtH }

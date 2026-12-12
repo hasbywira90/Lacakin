@@ -8,6 +8,7 @@ import Tickets from '../features/customer-service/Tickets.jsx'
 import Drivers from '../features/dispatcher/Drivers.jsx'
 import { useWeather } from '../core/weather.js'
 import { useVision } from '../core/vision.js'
+import { useTraffic } from '../core/traffic.js'
 import { computeReplan } from '../core/replan.js'
 import { replay } from '../core/solver.js'
 import { postChat } from '../core/store.js'
@@ -19,6 +20,7 @@ import { parseActual, compareShadow } from '../core/shadow.js'
 import { planRecords, comparisonRecords, mergeRecords, sampleHistory, dayKey } from '../core/savings.js'
 import { parseFleet, parseVendors } from '../core/importFleet.js'
 import { scoreAll, relFracMap, seedEvents, DEFAULT_WEIGHTS } from '../core/vendorScore.js'
+import { defaultAssumptions, cleanAssumptions, orderMargins, marginSummary, sampleTariffs } from '../core/margin.js'
 import { makeQuote, seedQuotes, latestFlags, assess, refPrice, DEFAULT_THRESHOLD } from '../core/tarifBook.js'
 import Command from '../features/dispatcher/Command.jsx'
 import Plan from '../features/dispatcher/Plan.jsx'
@@ -94,6 +96,8 @@ function Console({ onLogout }) {
   const [shadow, setShadow0] = useState(() => persist.get('shadow', false))
   const [actual, setActual0] = useState(() => persist.get('actual', null)) // { assign, name, ts, simulated }
   const [planReason, setPlanReason] = useState('')
+  const [tariffs, setTariffs0] = useState(() => persist.get('clientTariffs', { map: {}, simulated: false })) // tarif klien per order; kosong = belum diisi
+  const [assump, setAssump0] = useState(() => cleanAssumptions(persist.get('costAssump', null)))
   const [decisions, setDecisions] = useState(() => persist.get('decisions', [])) // decision_record: rekomendasi vs patokan per order per hari
   const laka = useLaka({ go: setTab })
   const [vendors, setVendors] = useState(() => VENDORS.map((v) => ({ ...v }))) // tarif bisa diperbarui lewat agen tarif, atas persetujuan dispatcher
@@ -118,11 +122,14 @@ function Console({ onLogout }) {
   const adoptedPlan = useMemo(() => (adopted && P.ready ? replay(P.ctx, adopted.assign) : null), [adopted, P.ctx, P.ready])
   const plan = adoptedPlan ?? basePlan
   const sig = plan ? JSON.stringify(plan.assign) : null
+  const margins = useMemo(() => (plan ? orderMargins(plan, fleet, tariffs.map, assump) : {}), [plan, fleet, tariffs, assump])
+  const marginSum = useMemo(() => marginSummary(margins), [margins])
   useEffect(() => { setAdopted(null); setDismissedSig(null) }, [scenario, orders, broken, vendors, fleet])
   const wx0 = useWeather(), cvs = useVision()
   // useVision membuat larik baru di tiap render; kunci isi menjaga agar solver tidak dijalankan ulang tanpa perubahan nyata
   const cvKey = cvs.items.map((i) => `${i.id}:${i.info.sev}:${i.info.factor}`).join('|')
-  const wxAll = useMemo(() => ({ ...wx0, vision: cvs.items }), [wx0, cvKey]) // eslint-disable-line
+  const tf = useTraffic()
+  const wxAll = useMemo(() => ({ ...wx0, vision: cvs.items, traffic: tf.items }), [wx0, cvKey, tf.items]) // eslint-disable-line
   // pantau kondisi terus-menerus: tiap data cuaca, banjir, atau deteksi CCTV berubah, rencana yang berlaku dievaluasi ulang
   useEffect(() => {
     if (!P.ready || !plan) { setProposal(null); return }
@@ -163,6 +170,12 @@ function Console({ onLogout }) {
     saveDecisions(planRecords(plan, dctx({ approved: true })))
     addLog(`Rencana "${scenLabel}" disetujui${shadow ? '; tidak dikirim ke driver' : ' dan siap diekspor'}`, reason ? { reason } : {})
   }
+  const saveTariffs = (t) => { setTariffs0(t); persist.set('clientTariffs', t) }
+  const setTariff = (orderId, value) => { const map = { ...tariffs.map }; const v = Number(value); if (value === '' || !Number.isFinite(v) || v <= 0) delete map[orderId]; else map[orderId] = Math.round(v); saveTariffs({ map, simulated: false }) }
+  const fillSampleTariffs = () => { saveTariffs({ map: sampleTariffs(orders, vendors), simulated: true }); addLog('Tarif klien contoh diisi (simulasi)') }
+  const clearTariffs = () => { saveTariffs({ map: {}, simulated: false }); addLog('Tarif klien dikosongkan') }
+  const setAssump = (a) => { const c = cleanAssumptions(a); setAssump0(c); persist.set('costAssump', c) }
+  const resetAssump = () => { setAssump0(defaultAssumptions()); persist.set('costAssump', defaultAssumptions()) }
   const setShadow = (on) => { setShadow0(on); persist.set('shadow', on); setApprovedSig(null); addLog(on ? 'Mode bayangan dinyalakan: usulan tidak dikirim ke driver' : 'Mode bayangan dimatikan: persetujuan kembali meneruskan rencana ke driver') }
   const saveActual = (a) => { setActual0(a); persist.set('actual', a) }
   const loadActual = (text, name) => {
@@ -214,14 +227,14 @@ function Console({ onLogout }) {
     const v = validateCsv(text)
     if (v.fatal) { setSource({ kind: 'unggahan', name, validation: v }); return v }
     setSource({ kind: 'unggahan', name, validation: v })
-    if (v.orders.length) { setOrders(v.orders); setApprovedSig(null); setDone([]) }
+    if (v.orders.length) { setOrders(v.orders); saveTariffs({ map: Object.fromEntries(v.orders.filter((o) => o.tariff).map((o) => [o.id, o.tariff])), simulated: false }); setApprovedSig(null); setDone([]) }
     return v
   }
-  const resetSample = () => { setOrders(genOrders()); setSource({ kind: 'contoh', name: 'Data contoh (simulasi)', validation: null }); setApprovedSig(null); setDone([]) }
+  const resetSample = () => { setOrders(genOrders()); saveTariffs({ map: {}, simulated: false }); setSource({ kind: 'contoh', name: 'Data contoh (simulasi)', validation: null }); setApprovedSig(null); setDone([]) }
 
   const cur = NAV.find((n) => n.k === tab)
   const L = cur[lang]
-  const S = { drivers, tickets, lang, orders, source, broken, toggleBroken, scenario, setScenario, custom, setCustom, P, plan, manual: P.manual, approved, approvePlan, log, decide, done, loadCsv, resetSample, demo, go: setTab, vehicles: fleet, fleetSrc, vendorSrc, importFleet, importVendors, resetFleetVendors, shadow, setShadow, decisions, makeSampleHistory, clearDecisions, actual, loadActual, fillActualDemo, clearActual, planReason, setPlanReason, vendors, vendorScores, scoreWeights, setScoreWeights, updateVendor, recordQuote, quotes, threshold, setThreshold, tarifFlags, laka, replan: { proposal: visibleProposal, accept: acceptReplan, dismiss: dismissReplan, rev, adopted } }
+  const S = { drivers, tickets, lang, orders, source, broken, toggleBroken, scenario, setScenario, custom, setCustom, P, plan, manual: P.manual, approved, approvePlan, log, decide, done, loadCsv, resetSample, demo, go: setTab, vehicles: fleet, fleetSrc, vendorSrc, importFleet, importVendors, resetFleetVendors, shadow, setShadow, decisions, makeSampleHistory, clearDecisions, actual, loadActual, fillActualDemo, clearActual, planReason, setPlanReason, tariffs, setTariff, fillSampleTariffs, clearTariffs, assump, setAssump, resetAssump, margins, marginSum, vendors, vendorScores, scoreWeights, setScoreWeights, updateVendor, recordQuote, quotes, threshold, setThreshold, tarifFlags, laka, replan: { proposal: visibleProposal, accept: acceptReplan, dismiss: dismissReplan, rev, adopted } }
   const pendingCount = buildInboxCards(S).length
   const busy = !P.ready || (scenario === 'kustom' && !P.custom)
 

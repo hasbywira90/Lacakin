@@ -10,13 +10,14 @@ export function buildInboxCards(S) {
   const t = plan.totals, m = manual.totals, dCost = pct(t.total, m.total)
   const label = scenario === 'kustom' ? 'Kustom' : PRESETS[scenario].label
   const bad = plan.rows.filter((r) => r.status === 'tidak-layak')
+  const ms = S.marginSum ?? { known: 0, negative: 0 }
   const cards = []
   const rp = S.replan?.proposal
   if (rp) cards.push({ id: 'replan', sev: 'crit', icon: RefreshCw, title: `Usulan rencana ulang: ${rp.before.late} order terancam telat`, sub: `Kondisi jalan: ${rp.reasons.join('; ')}`,
     kv: [['Order terlambat', `${rp.before.late} → ${rp.after.late}`, 'g'], ['Biaya total', `${fmtJt(rp.before.cost)} → ${fmtJt(rp.after.cost)}`, ''], ['Order dipindah', `${rp.changes.length} order`, ''], ['Driver terdampak', rp.vehiclesTouched.join(', '), '']],
     cta: 'Setujui & kirim ke driver', onCta: S.replan.accept, cta2: 'Abaikan', on2: S.replan.dismiss, tag: 'Usulan dari prediksi, bukan keputusan. Driver baru menerima setelah Anda menyetujui.' })
   if (!approved) cards.push({ id: 'plan', sev: 'warn', icon: Scale, title: `Rencana alokasi harian · ${label}`, sub: `${t.nOwn} order armada sendiri · ${t.nVendor} order vendor`,
-    kv: [['Biaya total', fmtJt(t.total), ''], ['Vs rencana manual', fmtPct(dCost), 'g']], cta: 'Setujui rencana', onCta: approvePlan, cta2: 'Tinjau skenario', on2: () => go('plan'), tag: 'Wajib persetujuan Anda' })
+    kv: [['Biaya total', fmtJt(t.total), ''], ['Vs rencana manual', fmtPct(dCost), 'g'], ['Margin', ms.known ? (ms.negative ? `${ms.negative} order negatif dari ${ms.known}` : `semua ${ms.known} order bertarif positif`) : 'tarif klien belum diisi', ms.negative ? 'r' : '']], cta: 'Setujui rencana', onCta: approvePlan, cta2: 'Tinjau skenario', on2: () => go('plan'), tag: 'Wajib persetujuan Anda' })
   broken.forEach((b) => !done.includes('b-' + b) && cards.push({ id: 'b-' + b, sev: 'crit', icon: Truck, title: `Kendaraan ${b} rusak`, sub: 'Solver menghitung ulang tanpa kendaraan ini',
     kv: [['Order armada sendiri', `${t.nOwn}`, ''], ['Biaya total baru', fmtJt(t.total), 'g']], cta: 'Terima rencana baru', onCta: () => decide('b-' + b, `Rencana baru diterima setelah ${b} rusak`), cta2: 'Tinjau di peta', on2: () => go('plan'), tag: 'Agent hanya mengusulkan' }))
   if (bad.length && !done.includes('bad')) cards.push({ id: 'bad', sev: 'crit', icon: TriangleAlert, title: `${bad.length} order tidak layak`, sub: bad.slice(0, 3).map((r) => r.order.id).join(', ') + (bad.length > 3 ? ' …' : ''),
