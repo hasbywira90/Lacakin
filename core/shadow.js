@@ -7,16 +7,22 @@ import { toCsv } from './dayEnd.js'
 
 export const actualTemplate = (orders) => ['order_id,pelaksana', ...orders.map((o) => `${o.id},`)].join('\n')
 
-// pelaksana boleh kode kendaraan, kode vendor, atau nama vendor (format ekspor rencana: kolom dialokasikan_ke)
+// pelaksana boleh kode kendaraan, kode vendor, atau nama vendor (dengan atau tanpa awalan "Vendor"); tidak peka huruf besar-kecil
+export function executorResolver(vehicles, vendors) {
+  const byKey = new Map()
+  for (const v of vehicles) byKey.set(v.id.toLowerCase(), v.id)
+  for (const v of vendors) { byKey.set(v.id.toLowerCase(), v.id); byKey.set(v.name.toLowerCase(), v.id); byKey.set(v.name.replace(/^Vendor /i, '').toLowerCase(), v.id) }
+  return (raw) => byKey.get(String(raw ?? '').trim().toLowerCase()) ?? null
+}
+
+// format ekspor rencana juga diterima: kolom dialokasikan_ke
 export function parseActual(text, { orders, vehicles, vendors }) {
   const { header, rows } = parseCsv(text)
   const ci = header.indexOf('order_id')
   const ri = header.includes('pelaksana') ? header.indexOf('pelaksana') : header.indexOf('dialokasikan_ke')
   if (ci < 0 || ri < 0) return { fatal: 'Kolom wajib: order_id dan pelaksana (atau dialokasikan_ke).', rows: [], assign: {} }
   const known = new Set(orders.map((o) => o.id))
-  const byKey = new Map()
-  for (const v of vehicles) byKey.set(v.id.toLowerCase(), v.id)
-  for (const v of vendors) { byKey.set(v.id.toLowerCase(), v.id); byKey.set(v.name.toLowerCase(), v.id); byKey.set(v.name.replace(/^Vendor /i, '').toLowerCase(), v.id) }
+  const resolve = executorResolver(vehicles, vendors)
   const assign = {}, out = [], seen = new Set()
   for (const r of rows) {
     const id = r.cells[ci] ?? '', raw = r.cells[ri] ?? ''
@@ -24,8 +30,8 @@ export function parseActual(text, { orders, vehicles, vendors }) {
     if (!raw) { row.level = 'warn'; row.issue = 'pelaksana kosong: dianggap belum diputuskan' }
     else if (!known.has(id)) { row.level = 'error'; row.issue = 'order tidak ada di data aktif' }
     else if (seen.has(id)) { row.level = 'error'; row.issue = 'order_id duplikat' }
-    else if (!byKey.has(raw.toLowerCase())) { row.level = 'error'; row.issue = `pelaksana "${raw}" tidak dikenal` }
-    else { assign[id] = byKey.get(raw.toLowerCase()); seen.add(id) }
+    else if (!resolve(raw)) { row.level = 'error'; row.issue = `pelaksana "${raw}" tidak dikenal` }
+    else { assign[id] = resolve(raw); seen.add(id) }
     out.push(row)
   }
   return { fatal: null, rows: out, assign }
@@ -36,11 +42,12 @@ const metrics = (p) => ({
   nVendor: p.totals.nVendor, emptyKm: p.totals.ownEmptyKm, violations: p.totals.violations, co2: p.totals.co2,
 })
 
-// bandingkan hanya order yang punya keputusan nyata; keduanya dihitung di himpunan order yang sama
-export function compareShadow({ orders, fleet, vendors }, planAssign, actualAssign) {
+// bandingkan hanya order yang punya keputusan nyata; keduanya dihitung di himpunan order yang sama, dengan asumsi biaya
+// (cost) dan jarak (km) yang sama dengan solver
+export function compareShadow({ orders, fleet, vendors, cost, km }, planAssign, actualAssign) {
   const sub = orders.filter((o) => actualAssign[o.id])
   if (!sub.length) return null
-  const ctx = { orders: sub, vehicles: fleet, vendors }
+  const ctx = { orders: sub, vehicles: fleet, vendors, cost, km }
   const only = (a) => Object.fromEntries(sub.map((o) => [o.id, a[o.id]]))
   const prop = replay(ctx, only(planAssign)), act = replay(ctx, only(actualAssign))
   const mp = metrics(prop), ma = metrics(act)

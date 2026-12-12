@@ -85,6 +85,7 @@ Backend memakai Express. Kode `core/` adalah JavaScript ESM murni (tanpa React d
 |---|---|
 | `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY` | LLM untuk LAKA, draf tarif, pembacaan balasan vendor, prediksi, dan CCTV AI |
 | `TRAFFIC_API_KEY` | TomTom Traffic Flow. Kosong berarti lapisan lalu lintas "belum aktif" |
+| `ROUTING_URL`, `ROUTING_PROFILE` | Mesin rute kompatibel OSRM (Table service) untuk jarak jalan; kosong berarti garis lurus × 1,3. Koordinat tujuan dikirim ke alamat ini: server demo publik (`https://router.project-osrm.org`) hanya untuk data contoh, data pelanggan wajib memakai OSRM sendiri |
 | `PORT`, `HOST` | Alamat backend (bawaan `8787`, `127.0.0.1`). Jangan buka ke jaringan publik sebelum ada autentikasi |
 
 ## 3. Peta kode
@@ -132,7 +133,8 @@ Ini daftar lengkap apa yang sekarang di `localStorage` dan padanannya di backend
 | `actual`, `shadow` | Keputusan nyata yang diunggah, status mode bayangan | `shadow_upload`, pengaturan perusahaan |
 | `quotes`, `tariffThreshold` | Buku tarif vendor, ambang peringatan | `vendor_quote`, pengaturan |
 | `vendorEvents`, `scoreWeights` | Kejadian pengiriman dan balasan vendor, bobot skor | `vendor_event`, pengaturan |
-| `clientTariffs`, `costAssump` | Tarif klien per order, asumsi biaya margin | `order.client_tariff_idr`, pengaturan |
+| `clientTariffs`, `costAssump` | Tarif klien per order, asumsi biaya (dipakai margin **dan** solver) | `order.client_tariff_idr`, pengaturan |
+| `locations` | Master lokasi pelanggan: `kode_lokasi` → nama dan koordinat | `customer_location` |
 
 ### 4.3 State yang masih hanya di memori `App.jsx`
 
@@ -196,6 +198,8 @@ Rincian jalur `/api/*` yang sudah ada:
 | `POST /api/vision/scan`; `GET /api/vision/list` | `{ids}` | dugaan per kamera | Butuh `ffmpeg` dan LLM visual |
 | `GET /api/wx/alerts` | | `{xml}` BMKG | Proksi karena CORS |
 | `POST /api/traffic/flow` | `{points:[[lat,lng]]}` | `{source, ts, points[]}` | Cache 10 menit; 503 bila kunci kosong |
+| `POST /api/route/table` | `{points:[[lat,lng]]}` (maks 200) | `{source, host, ts, km[][], unreachable}` | Jarak jalan (km); `null` = tidak terjangkau. Dipecah per blok 50 titik; cache 24 jam; 503 bila `ROUTING_URL` kosong |
+| `GET /api/route/status` | | `{enabled, source, host, profile}` | Dipakai frontend untuk label sumber jarak |
 
 Batas bawaan: badan permintaan maksimal 20 KB (3 MB untuk unggah dokumen).
 
@@ -258,7 +262,7 @@ Angka biaya di `K` (`solver.js`) adalah asumsi tim dan harus diganti data perusa
 
 ```bash
 npm install                            # ketiga workspace
-cp backend/.env.example backend/.env   # isi LLM_API_KEY (dan TRAFFIC_API_KEY bila ada)
+cp backend/.env.example backend/.env   # isi LLM_API_KEY (dan TRAFFIC_API_KEY, ROUTING_URL bila ada)
 npm run dev                            # backend :8787 + frontend :5173 (proksi /api)
 npm test                               # uji logika core dan API backend
 npm run build                          # hasil di frontend/dist/
@@ -266,6 +270,14 @@ npm start                              # backend menyajikan API + frontend/dist
 ```
 
 - Demo tiga peran: login di tiga tab pada browser yang sama (dispatcher, driver, CS). Akun demo ada di `core/companies/README.md`.
+- **OSRM sendiri untuk data pelanggan** (contoh dengan Docker dan data OpenStreetMap Jawa dari Geofabrik):
+  ```bash
+  docker run -t -v "${PWD}:/data" ghcr.io/project-osrm/osrm-backend osrm-extract -p /opt/car.lua /data/java-latest.osm.pbf
+  docker run -t -v "${PWD}:/data" ghcr.io/project-osrm/osrm-backend osrm-partition /data/java-latest.osrm
+  docker run -t -v "${PWD}:/data" ghcr.io/project-osrm/osrm-backend osrm-customize /data/java-latest.osrm
+  docker run -t -p 5000:5000 -v "${PWD}:/data" ghcr.io/project-osrm/osrm-backend osrm-routed --algorithm mld --max-table-size 200 /data/java-latest.osrm
+  ```
+  lalu `ROUTING_URL=http://127.0.0.1:5000` di `backend/.env`.
 - Pengujian menstub `localStorage`, `sessionStorage`, `location`, dan `window` di awal berkas tes; bila `store.js` berganti ke API, stub inilah yang diganti dengan tiruan klien.
 
 ## 11. Pertanyaan terbuka untuk tim backend

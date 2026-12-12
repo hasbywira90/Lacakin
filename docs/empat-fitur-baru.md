@@ -93,6 +93,9 @@ Dikerjakan bersama fitur pendukung yang juga ditambahkan: **Mode Bayangan**, **j
 | Fitur | Isi | Di mana | Kode |
 |---|---|---|---|
 | Mode Bayangan | Usulan dihitung tapi tidak dikirim ke driver. Dispatcher mengunggah keputusan nyata (CSV `order_id,pelaksana`); Lacakin membandingkan biaya, order telat, pemakaian vendor, dan km kosong dengan model biaya yang sama | Tab *Mode Bayangan* | `core/shadow.js`, `Shadow.jsx` |
+| Uji mundur dengan riwayat | Riwayat beberapa minggu (`tanggal`, order, `pelaksana`, `biaya_aktual`): usulan vs keputusan nyata per hari, kalibrasi model biaya terhadap biaya aktual, putusan hipotesis dengan ambang terbuka | Tab *Mode Bayangan*, panel *Uji mundur dengan riwayat* | `core/backtest.js`, `Backtest.jsx` |
+| Jarak jalan (OSRM) | Matriks jarak jalan lewat backend (`ROUTING_URL`); tanpa itu garis lurus × 1,3 dengan label | Sidebar, label *Jarak* | `backend/src/routing.js`, `core/roads.js`, `useRoads.js` |
+| Tujuan koordinat dan master lokasi | Order boleh memakai `tujuan_lat`/`tujuan_lng` atau `kode_lokasi`; master lokasi diunggah sekali | Data & Validasi | `core/validate.js`, `core/locations.js` |
 | Jejak keputusan | Siapa memutuskan apa, di skenario mana, dengan alasan; disimpan per perusahaan, bisa diekspor | Laporan & Validasi; kolom alasan di Rencana & Skenario | `AuditTrail.jsx`, `App.jsx` |
 | Impor CSV armada dan vendor | Mengganti daftar armada dan vendor dari CSV, dengan validasi per baris | Data & Validasi | `core/importFleet.js`, `DataPage.jsx` |
 

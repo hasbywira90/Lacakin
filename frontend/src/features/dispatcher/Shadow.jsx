@@ -5,6 +5,7 @@ import { fmtJt, fmtRp, fmtN } from '@lacakin/core/data.js'
 import { actualTemplate, compareShadow, shadowCsv } from '@lacakin/core/shadow.js'
 import { downloadText } from '../../shared/utils/util.js'
 import { dayStamp } from '@lacakin/core/dayEnd.js'
+import Backtest from './Backtest.jsx'
 
 export default function Shadow() {
   const S = useApp()
@@ -13,7 +14,8 @@ export default function Shadow() {
   const [res, setRes] = useState(null)
   const [only, setOnly] = useState(true)
   const name = (id) => vendors.find((v) => v.id === id)?.name.replace(/^Vendor /, '') ?? id
-  const cmp = useMemo(() => (plan && actual ? compareShadow({ orders, fleet: vehicles, vendors }, plan.assign, actual.assign) : null), [plan, actual, orders, vehicles, vendors])
+  const { cost, km } = S.P.ctx
+  const cmp = useMemo(() => (plan && actual ? compareShadow({ orders, fleet: vehicles, vendors, cost, km }, plan.assign, actual.assign) : null), [plan, actual, orders, vehicles, vendors, cost, km])
   const onFile = (f) => { if (!f) return; const r = new FileReader(); r.onload = () => setRes(loadActual(String(r.result), f.name)); r.readAsText(f) }
   const errs = res?.rows.filter((r) => r.level === 'error') ?? []
   const diffs = cmp ? cmp.diffs.filter((d) => !only || !d.same) : []
@@ -88,6 +90,7 @@ export default function Shadow() {
           <p className="fine"><Info size={10} style={{ verticalAlign: -1 }} /> Kedua alokasi dihitung dengan model biaya dan tarif yang sama di konsol, jadi selisihnya adil tetapi tetap perkiraan, bukan tagihan. Bukti penghematan sebenarnya perlu biaya aktual dari pelanggan selama pilot.</p>
         </section>
       )}
+      <Backtest />
     </>
   )
 }

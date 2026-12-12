@@ -5,8 +5,8 @@
 //   solar (liter x harga) + tol dan perawatan (km x Rp/km) + sopir (jam x Rp/jam) + penyusutan, gaji, asuransi (Rp/hari per tipe)
 //   km sudah mencakup perjalanan pulang kosong ke hub; porsi km kosong ditampilkan terpisah.
 // Biaya vendor = tarif vendor terpilih untuk order itu (tanpa penalti keandalan; penalti hanya alat bantu pemilihan).
-// Dengan asumsi bawaan, biaya ini sama persis dengan biaya di solver. Mengubah asumsi hanya mengubah hitungan margin,
-// bukan alokasi yang sudah disusun solver.
+// Asumsi yang sama diteruskan ke solver (ctx.cost), jadi biaya di sini sama persis dengan biaya solver dan mengubah asumsi
+// juga menyusun ulang alokasi.
 import { K, legKm } from './solver.js'
 import { HUBS, orderPos } from './data.js'
 
@@ -77,12 +77,17 @@ export function marginSummary(margins) {
 }
 
 // ambil kolom tarif_klien dari baris CSV yang sudah divalidasi (opsional); nilai tidak sah dicatat sebagai masalah, tidak ditebak
-export const parseTariff = (text) => {
+// angka Rupiah dari teks: "1250000", "1.250.000", atau "Rp 1250000" -> bilangan bulat; null bila kosong, undefined bila rusak
+export function parseRupiah(text) {
   const t = String(text ?? '').trim()
-  if (!t) return { value: null, issue: null }
+  if (!t) return null
   const n = Number(t.replace(/[.\s]/g, '').replace(',', '.').replace(/^rp/i, ''))
-  if (!Number.isFinite(n) || n <= 0 || n > 1e9) return { value: null, issue: 'tarif_klien bukan angka yang sah: dianggap belum diisi' }
-  return { value: Math.round(n), issue: null }
+  return Number.isFinite(n) && n > 0 && n <= 1e9 ? Math.round(n) : undefined
+}
+export const parseTariff = (text) => {
+  const v = parseRupiah(text)
+  if (v === undefined) return { value: null, issue: 'tarif_klien bukan angka yang sah: dianggap belum diisi' }
+  return { value: v, issue: null }
 }
 
 // tarif contoh (SIMULASI), dibuat hanya atas permintaan pengguna: harga acuan vendor termurah x faktor tetap per order.

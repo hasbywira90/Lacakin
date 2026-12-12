@@ -19,12 +19,15 @@ test('rute tidak dikenal: 404 JSON, termasuk nama handler bawaan objek', async (
     }
   })
 })
-test('tanpa kunci API: agen dan lalu lintas menjawab 503 dengan pesan jelas, tanpa angka karangan', async () => {
+test('tanpa kunci API: agen, lalu lintas, dan jarak jalan menjawab 503 dengan pesan jelas, tanpa angka karangan', async () => {
   await withServer({}, async (b) => {
     const a = await post(`${b}/api/agent/draft`, { vendor: 'X', ageDays: 20, route: 'A-B' })
     assert.equal(a.status, 503); assert.match((await a.json()).error, /LLM_API_KEY/)
     const t = await post(`${b}/api/traffic/flow`, { points: [[-6.2, 106.8]] })
     assert.equal(t.status, 503); assert.match((await t.json()).error, /TRAFFIC_API_KEY/)
+    const r = await post(`${b}/api/route/table`, { points: [[-6.2, 106.8], [-6.3, 106.9]] })
+    assert.equal(r.status, 503); assert.match((await r.json()).error, /ROUTING_URL/)
+    assert.deepEqual(await (await fetch(`${b}/api/route/status`)).json(), { enabled: false })
   })
 })
 test('badan permintaan rusak atau terlalu besar ditolak (400 / 413)', async () => {

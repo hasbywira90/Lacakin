@@ -14,7 +14,7 @@ memantau pelaksanaannya di peta, dan **selalu menunggu persetujuan manusia** seb
 
 ```bash
 npm install                            # memasang ketiga workspace sekaligus
-cp backend/.env.example backend/.env   # opsional: isi LLM_API_KEY (fitur AI) dan TRAFFIC_API_KEY (lalu lintas langsung)
+cp backend/.env.example backend/.env   # opsional: LLM_API_KEY (fitur AI), TRAFFIC_API_KEY (lalu lintas), ROUTING_URL (jarak jalan)
 npm run dev                            # backend http://127.0.0.1:8787 + frontend http://localhost:5173 (proksi /api ke backend)
 npm test                               # uji logika core dan API backend (node --test)
 npm run build                          # hasil frontend di frontend/dist/
@@ -103,12 +103,13 @@ ditambah faktor kemacetan tetap per kendaraan (1,00–1,35× lebih lambat dari r
 ### 4. Data & Validasi
 Menjamin hanya data yang layak yang dihitung solver.
 
-- **Unggah CSV** (tarik file atau klik) dengan kolom wajib `order_id, klien, asal_hub, tujuan, kg, batas_jam`. **Unduh template** tersedia. **Pakai data contoh** mengembalikan 30 order simulasi.
-- **Aturan validasi** per baris: `order_id` wajib dan unik; `asal_hub` harus Cakung, Cengkareng, atau Cikarang; `tujuan` harus ada di kamus 16 zona; `kg` 1–15.000; `batas_jam` 9–22; klien yang belum dikenal **ditandai** (penalti SLA default Rp 300.000/jam); muatan > 8.000 kg ditandai.
+- **Unggah CSV** (tarik file atau klik) dengan kolom wajib `order_id, klien, asal_hub, kg, batas_jam` dan tujuan dalam salah satu bentuk (urutan prioritas): `tujuan_lat` + `tujuan_lng` (koordinat, seperti aplikasi ojol yang menyimpan titik saat order dibuat), `kode_lokasi` dari master lokasi, atau nama zona di `tujuan`. **Unduh template** tersedia. **Pakai data contoh** mengembalikan 30 order simulasi.
+- **Aturan validasi** per baris: `order_id` wajib dan unik; `asal_hub` harus Cakung, Cengkareng, atau Cikarang; koordinat harus berada dalam 150 km dari salah satu hub (menangkap lat/lng tertukar), `kode_lokasi` harus ada di master lokasi, nama zona harus ada di kamus 16 zona; `kg` 1–15.000; `batas_jam` 09:00–22:00 (boleh `14`, `14:30`, atau `14,5`); klien yang belum dikenal **ditandai** (penalti SLA default Rp 300.000/jam); muatan > 8.000 kg ditandai.
 - **Status baris**: Diterima, Ditandai (tetap dihitung), Ditolak (dikeluarkan). Baris yang ditolak ditampilkan dengan alasannya dan **tidak dioptimasi diam-diam**.
 - **Umur tarif vendor**: tarif lebih dari 14 hari ditandai *usang*.
 - Kolom opsional `tarif_klien` untuk menghitung margin per order.
 - **Impor CSV armada dan vendor** menggantikan daftar bawaan, dengan validasi per baris.
+- **Master lokasi pelanggan** (CSV `kode_lokasi,nama,lat,lng`): diisi sekali untuk toko dan gudang yang sering dikirimi, lalu order cukup menyebut `kode_lokasi`. Tersimpan per perusahaan di browser.
 
 ### 5. Armada & Vendor
 - **Armada sendiri**: tiap kendaraan dengan tipe, hub, utilisasi muatan, jam kerja terpakai, km tempuh (dan km kosong), serta jumlah order menurut rencana aktif. Tombol **Tandai rusak / Pulihkan** mengeluarkan kendaraan dan memaksa solver menghitung ulang (hasilnya muncul sebagai usulan di kotak masuk, bukan tindakan otomatis).
@@ -136,6 +137,10 @@ Menjamin hanya data yang layak yang dihitung solver.
 - Saat menyala, rencana yang disetujui **tidak dikirim ke driver**; hanya tercatat.
 - Dispatcher mengunggah keputusan nyata (CSV `order_id,pelaksana`). Lacakin membandingkan biaya, order telat, pemakaian vendor, dan km kosong dengan model biaya yang sama. Ini alat utama untuk menguji hipotesis hemat pada pilot.
 - Tombol *Isi contoh simulasi* memakai rencana manual sebagai keputusan nyata palsu, berlabel SIMULASI, bukan bukti.
+- **Uji mundur dengan riwayat** (di halaman yang sama): unggah riwayat beberapa minggu (`tanggal`, kolom order, `pelaksana`, `biaya_aktual`). Per hari, Lacakin menyusun usulan (skenario Biaya terendah) dan menghitung keputusan nyata dengan model biaya yang sama. Hasilnya:
+  - **Putusan hipotesis**: *lolos* bila biaya per order turun ≥ 5%, *belum meyakinkan* 2–5%, *gagal* < 2%; *tidak sah* bila usulan menambah order telat atau pelanggaran dibanding keputusan nyata; *belum bisa dipercaya* bila kurang dari 30 order punya biaya aktual atau model biaya meleset lebih dari ±10% dari biaya aktual; *data belum cukup* bila kurang dari 10 hari atau 200 order. Ambang ada di `BT` (`core/backtest.js`) dan merupakan keputusan tim.
+  - **Kalibrasi**: biaya model vs biaya aktual (selisih total dan galat per order), dipisah armada sendiri dan vendor.
+  - Tabel per hari dan CSV per order. *Isi riwayat contoh* membuat 20 hari kerja SIMULASI; kalibrasinya pasti terlihat cocok karena biaya aktualnya dibuat dari model, jadi hanya menguji alatnya.
 
 ---
 
@@ -212,7 +217,8 @@ E estimasi emisi, R nilai harapan penalti SLA; semuanya dikonversi ke rupiah-eku
 | Biaya sopir | Rp 20.000/jam |
 | Biaya harian kendaraan dipakai | CDE Rp 350.000, CDD Rp 450.000, Fuso Rp 650.000 |
 | Faktor emisi solar | 2,62 kg CO₂/L (dari 72,93 t CO₂/TJ, ESDM, dikali nilai kalor perkiraan ~35,9 MJ/L; perlakuan biodiesel belum dicek) |
-| Kecepatan rata-rata | 28 km/j; jarak jalan = garis lurus × 1,3 |
+| Kecepatan rata-rata | 28 km/j untuk waktu tempuh |
+| Jarak | jarak jalan dari mesin rute OSRM bila `ROUTING_URL` diisi; selain itu garis lurus × 1,3 (label *Jarak* di sidebar menyebutkan sumbernya) |
 | Waktu bongkar | 20 menit per stop |
 | Keberangkatan | armada sendiri 08:30, vendor 09:00 |
 | Nilai waktu / harga bayangan emisi | Rp 120.000/jam / Rp 1.500 per kg CO₂e |
@@ -225,7 +231,8 @@ E estimasi emisi, R nilai harapan penalti SLA; semuanya dikonversi ke rupiah-eku
 - Di data contoh, ketiga skenario sering menghasilkan rencana yang sama karena biaya dan emisi sejalan. Layar Rencana menyebutkannya.
 - **Backend belum punya basis data maupun autentikasi.** Data tersimpan di `localStorage` per perusahaan; dispatcher, driver, dan CS harus di **browser yang sama** (tab berbeda). Order, armada, dan vendor yang diimpor kembali ke data contoh saat halaman dimuat ulang.
 - Fitur AI dan lalu lintas butuh backend Express berjalan dengan kunci API di `backend/.env`. Model bahasa dipakai di LAKA, agen tarif, catatan prediksi, dan CCTV AI; **angka tetap dihitung kode**. Penjelasan "Mengapa rencana ini" adalah templat.
-- Jarak dan waktu tempuh memakai garis lurus × 1,3 dan kecepatan rata-rata 28 km/j, bukan jaringan jalan (OSRM belum dipakai).
+- Jarak jalan dari OSRM hanya aktif bila `ROUTING_URL` diisi; tanpa itu jarak memakai garis lurus × 1,3. Waktu tempuh tetap memakai kecepatan rata-rata 28 km/j (durasi dari OSRM adalah kondisi lancar dan terlalu optimistis untuk jam kerja). **Privasi:** koordinat hub dan tujuan dikirim ke mesin rute; server demo publik hanya untuk data contoh, untuk data pelanggan jalankan OSRM sendiri.
+- Asumsi biaya di panel margin juga dipakai solver; mengubahnya menyusun ulang alokasi.
 - Faktor kecepatan cuaca, lalu lintas, dan CCTV, bobot skor vendor, serta ambang tarif adalah **asumsi tim**, belum dikalibrasi.
 - Tidak ada integrasi WhatsApp: pesan ke vendor hanya draf yang dikirim manusia.
 - GPS hanya berasal dari ponsel driver (jika diizinkan) pada browser yang sama dengan konsol; tanpa itu posisi disimulasikan.
@@ -251,6 +258,8 @@ core/                            @lacakin/core: logika dan data murni, tanpa Rea
   companies/a.js, b.js           data demo per perusahaan: hub, zona, klien, armada, vendor, driver, akun demo
   solver.js                      solver alokasi, rencana manual, konstanta asumsi
   validate.js                    parser dan validator CSV order (zona, kode_lokasi, atau lat/lng; batas jam HH:MM)
+  roads.js                       jarak jalan: matriks dari /api/route/table menjadi fungsi km(a, b) untuk solver
+  backtest.js                    uji mundur: riwayat, perbandingan per hari, kalibrasi, putusan hipotesis, riwayat contoh
   importFleet.js                 impor CSV armada dan vendor
   locations.js                   master lokasi pelanggan (kode_lokasi -> koordinat)
   geo.js                         jarak garis lurus antar titik
@@ -295,7 +304,7 @@ frontend/                        @lacakin/frontend: React 18 + Vite
         Resources.jsx            Armada & Vendor
         MarginPanel.jsx, VendorScore.jsx, TarifBook.jsx
                                  panel di Armada & Vendor
-        Shadow.jsx               Mode Bayangan
+        Shadow.jsx, Backtest.jsx Mode Bayangan dan uji mundur dengan riwayat
         Report.jsx               Laporan & Validasi
         DayEnd.jsx, SavingsReport.jsx, AuditTrail.jsx
                                  panel di Laporan & Validasi
@@ -338,6 +347,7 @@ backend/                         @lacakin/backend: Express 5; satu-satunya tempa
     kb.js                        dokumen perusahaan untuk LAKA (knowledge/perusahaan-<id>/ di akar repo), pencarian BM25
     vision.js                    CCTV AI: ambil frame HLS dengan ffmpeg, lalu model penglihatan
     traffic.js                   proksi TomTom Traffic Flow, dengan cache
+    routing.js                   matriks jarak dari mesin rute OSRM (ROUTING_URL), dipecah per blok, dengan cache
 tests/                           uji node --test: logika core/ (menstub localStorage/sessionStorage) dan API backend
 docs/                            panduan backend, fitur baru, alur pengguna
 ```

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { LayoutGrid, SlidersHorizontal, Radar, Database, Truck, FileBarChart, ShieldCheck, FlaskConical, Power, TriangleAlert, Loader, FlaskRound, LogOut, Headset, Smartphone, Menu, MessageCircle, Eye } from 'lucide-react'
+import { LayoutGrid, SlidersHorizontal, Radar, Database, Truck, FileBarChart, ShieldCheck, FlaskConical, Power, TriangleAlert, Loader, FlaskRound, LogOut, Headset, Smartphone, Menu, MessageCircle, Eye, Route } from 'lucide-react'
 import { Ctx, Logo } from '../shared/components/ui.jsx'
 import Login from '../features/auth/Login.jsx'
 import DriverShell from '../features/driver/DriverShell.jsx'
@@ -7,6 +7,7 @@ import CsShell from '../features/customer-service/CsShell.jsx'
 import Tickets from '../features/customer-service/Tickets.jsx'
 import Drivers from '../features/dispatcher/Drivers.jsx'
 import { useWeather } from '../shared/hooks/useWeather.js'
+import { useRoads, roadsLabel } from '../shared/hooks/useRoads.js'
 import { useVision } from '../shared/hooks/useVision.js'
 import { useTraffic } from '../shared/hooks/useTraffic.js'
 import { computeReplan } from '@lacakin/core/replan.js'
@@ -15,6 +16,7 @@ import { postChat } from '@lacakin/core/store.js'
 import { genOrders, VEHICLES, VENDORS, DRIVERS, CS_ACCOUNT, DISPATCHER, COMPANY, activeCompanyId, switchCompany } from '@lacakin/core/data.js'
 import { solve, manualPlan, PRESETS } from '@lacakin/core/solver.js'
 import { validateCsv } from '@lacakin/core/validate.js'
+import { parseLocations } from '@lacakin/core/locations.js'
 import { publishPlan, getSession, setSession, clearSession, persist } from '@lacakin/core/store.js'
 import { useShared } from '../shared/hooks/useShared.js'
 import { parseActual, compareShadow } from '@lacakin/core/shadow.js'
@@ -54,10 +56,11 @@ function useClock() {
 }
 
 // Hitung rencana di luar render utama agar UI tidak membeku (solver ~100–300 ms per skenario).
-function usePlans(orders, broken, custom, scenario, vendors, fleet, relFrac) {
+// ctx.cost: asumsi biaya dispatcher (sama dengan panel margin); ctx.km: jarak jalan bila mesin rute aktif, selain itu garis lurus x 1,3.
+function usePlans(orders, broken, custom, scenario, vendors, fleet, relFrac, cost, km) {
   const [state, setState] = useState({ ready: false, manual: null, scen: {}, custom: null })
   const vehicles = useMemo(() => fleet.filter((v) => !broken.includes(v.id)), [fleet, broken])
-  const ctx = useMemo(() => ({ orders, vehicles, vendors, relFrac }), [orders, vehicles, vendors, relFrac])
+  const ctx = useMemo(() => ({ orders, vehicles, vendors, relFrac, cost, km: km ?? undefined }), [orders, vehicles, vendors, relFrac, cost, km])
   const alive = useRef(0)
   useEffect(() => {
     const run = ++alive.current
@@ -113,7 +116,11 @@ function Console({ onLogout }) {
   const vendorScores = useMemo(() => scoreAll(vendors, events, quotes, scoreWeights), [vendors, events, quotes, scoreWeights])
   const relKey = JSON.stringify(relFracMap(vendorScores)) // kunci isi: solver hanya dihitung ulang bila penalti benar-benar berubah
   const relFrac = useMemo(() => JSON.parse(relKey), [relKey])
-  const P = usePlans(orders, broken, custom, scenario, vendors, fleet, relFrac)
+  const roads = useRoads(orders)
+  // asumsi biaya ikut menyusun alokasi; jeda singkat agar mengetik angka tidak menjalankan solver di setiap ketukan
+  const [planCost, setPlanCost] = useState(assump)
+  useEffect(() => { const t = setTimeout(() => setPlanCost(assump), 600); return () => clearTimeout(t) }, [assump])
+  const P = usePlans(orders, broken, custom, scenario, vendors, fleet, relFrac, planCost, roads.km)
   // rencana ulang: usulan dari prediksi kondisi jalan; baru berlaku (dan sampai ke driver) setelah dispatcher menyetujui
   const [adopted, setAdopted] = useState(null) // { assign, rev, ts, reasons, changes, vehicles }
   const [rev, setRev] = useState(0)
@@ -126,6 +133,15 @@ function Console({ onLogout }) {
   const margins = useMemo(() => (plan ? orderMargins(plan, fleet, tariffs.map, assump) : {}), [plan, fleet, tariffs, assump])
   const marginSum = useMemo(() => marginSummary(margins), [margins])
   useEffect(() => { setAdopted(null); setDismissedSig(null) }, [scenario, orders, broken, vendors, fleet])
+  // master lokasi pelanggan (kode_lokasi -> koordinat), dipakai saat memvalidasi CSV order dan riwayat
+  const [locations, setLocations0] = useState(() => persist.get('locations', { items: {}, name: null, ts: null }))
+  const setLocations = (l) => { setLocations0(l); persist.set('locations', l) }
+  const importLocations = (text, name) => {
+    const r = parseLocations(text)
+    if (!r.fatal && Object.keys(r.items).length) { setLocations({ items: r.items, name, ts: Date.now() }); addLog(`Master lokasi diimpor (${name}): ${Object.keys(r.items).length} lokasi`) }
+    return r
+  }
+  const clearLocations = () => { setLocations({ items: {}, name: null, ts: null }); addLog('Master lokasi dikosongkan') }
   const wx0 = useWeather(), cvs = useVision()
   // useVision membuat larik baru di tiap render; kunci isi menjaga agar solver tidak dijalankan ulang tanpa perubahan nyata
   const cvKey = cvs.items.map((i) => `${i.id}:${i.info.sev}:${i.info.factor}`).join('|')
@@ -134,7 +150,7 @@ function Console({ onLogout }) {
   // pantau kondisi terus-menerus: tiap data cuaca, banjir, atau deteksi CCTV berubah, rencana yang berlaku dievaluasi ulang
   useEffect(() => {
     if (!P.ready || !plan) { setProposal(null); return }
-    const t = setTimeout(() => setProposal(computeReplan({ orders: P.ctx.orders, vehicles: P.ctx.vehicles, vendors: P.ctx.vendors, weights: scenario === 'kustom' ? custom : PRESETS[scenario], plan, wx: wxAll, relFrac })), 500)
+    const t = setTimeout(() => setProposal(computeReplan({ orders: P.ctx.orders, vehicles: P.ctx.vehicles, vendors: P.ctx.vendors, cost: P.ctx.cost, km: P.ctx.km, weights: scenario === 'kustom' ? custom : PRESETS[scenario], plan, wx: wxAll, relFrac })), 500)
     return () => clearTimeout(t)
   }, [P.ready, P.ctx, plan, wxAll, scenario, custom, relFrac]) // eslint-disable-line
   const approved = !!sig && approvedSig === sig
@@ -161,7 +177,7 @@ function Console({ onLogout }) {
   const decide = (id, text, reason) => { setDone((d) => [...d, id]); addLog(text, reason ? { reason } : {}) }
   const saveDecisions = (incoming) => setDecisions((ds) => { const next = mergeRecords(ds, incoming); persist.set('decisions', next); return next })
   const dctx = (extra = {}) => ({ day: dayKey(), scenario: scenLabel, who: DISPATCHER.name, at: Date.now(), approved, mode: shadow ? 'shadow' : 'live', simulated: source.kind === 'contoh', ...extra })
-  const recordActual = (assign, simulated) => { const cmp = plan && compareShadow({ orders, fleet, vendors }, plan.assign, assign); if (cmp) saveDecisions(comparisonRecords(cmp, dctx(), simulated)) }
+  const recordActual = (assign, simulated) => { const cmp = plan && compareShadow({ orders, fleet, vendors, cost: P.ctx.cost, km: P.ctx.km }, plan.assign, assign); if (cmp) saveDecisions(comparisonRecords(cmp, dctx(), simulated)) }
   const makeSampleHistory = () => { if (!plan || !P.manual) return; setDecisions((ds) => { const next = mergeRecords(ds, sampleHistory({ plan, manual: P.manual, scenario: scenLabel, who: DISPATCHER.name })); persist.set('decisions', next); return next }); addLog('Riwayat contoh 4 minggu dibuat (simulasi)') }
   const clearDecisions = () => { setDecisions([]); persist.set('decisions', []); addLog('Riwayat laporan penghematan dihapus') }
   const approvePlan = () => {
@@ -225,7 +241,7 @@ function Console({ onLogout }) {
   const resetFleetVendors = () => { setFleet(VEHICLES.map((v) => ({ ...v }))); setVendors(VENDORS.map((v) => ({ ...v }))); setFleetSrc(null); setVendorSrc(null); setBroken([]); setApprovedSig(null); setDone([]) }
   const toggleBroken = (id) => setBroken((b) => (b.includes(id) ? b.filter((x) => x !== id) : [...b, id]))
   const loadCsv = (text, name) => {
-    const v = validateCsv(text)
+    const v = validateCsv(text, { locations: locations.items })
     if (v.fatal) { setSource({ kind: 'unggahan', name, validation: v }); return v }
     setSource({ kind: 'unggahan', name, validation: v })
     if (v.orders.length) { setOrders(v.orders); saveTariffs({ map: Object.fromEntries(v.orders.filter((o) => o.tariff).map((o) => [o.id, o.tariff])), simulated: false }); setApprovedSig(null); setDone([]) }
@@ -235,7 +251,7 @@ function Console({ onLogout }) {
 
   const cur = NAV.find((n) => n.k === tab)
   const L = cur[lang]
-  const S = { drivers, tickets, lang, orders, source, broken, toggleBroken, scenario, setScenario, custom, setCustom, P, plan, manual: P.manual, approved, approvePlan, log, decide, done, loadCsv, resetSample, demo, go: setTab, vehicles: fleet, fleetSrc, vendorSrc, importFleet, importVendors, resetFleetVendors, shadow, setShadow, decisions, makeSampleHistory, clearDecisions, actual, loadActual, fillActualDemo, clearActual, planReason, setPlanReason, tariffs, setTariff, fillSampleTariffs, clearTariffs, assump, setAssump, resetAssump, margins, marginSum, vendors, vendorScores, scoreWeights, setScoreWeights, updateVendor, recordQuote, quotes, threshold, setThreshold, tarifFlags, laka, replan: { proposal: visibleProposal, accept: acceptReplan, dismiss: dismissReplan, rev, adopted } }
+  const S = { drivers, tickets, lang, orders, source, broken, toggleBroken, scenario, setScenario, custom, setCustom, P, plan, manual: P.manual, approved, approvePlan, log, decide, done, loadCsv, resetSample, demo, go: setTab, vehicles: fleet, fleetSrc, vendorSrc, importFleet, importVendors, resetFleetVendors, shadow, setShadow, decisions, makeSampleHistory, clearDecisions, actual, loadActual, fillActualDemo, clearActual, planReason, setPlanReason, tariffs, setTariff, fillSampleTariffs, clearTariffs, assump, setAssump, resetAssump, margins, marginSum, vendors, vendorScores, scoreWeights, setScoreWeights, updateVendor, recordQuote, quotes, threshold, setThreshold, tarifFlags, laka, roads, locations, importLocations, clearLocations, replan: { proposal: visibleProposal, accept: acceptReplan, dismiss: dismissReplan, rev, adopted } }
   const pendingCount = buildInboxCards(S).length
   const busy = !P.ready || (scenario === 'kustom' && !P.custom)
 
@@ -255,6 +271,7 @@ function Console({ onLogout }) {
           <div className="foot">
             <div className="live-box">
               <div className="r"><span><FlaskRound size={11} style={{ verticalAlign: -1 }} /> {lang === 'id' ? 'Sumber data' : 'Data source'}</span><span style={{ color: 'var(--shell-warn)' }}>● {source.kind === 'contoh' ? (lang === 'id' ? 'Simulasi' : 'Simulated') : (lang === 'id' ? 'Unggahan' : 'Uploaded')}</span></div>
+              <div className="r" title={roads.error ?? (roads.host ? `Mesin rute: ${roads.host}${roads.unreachable ? `; ${roads.unreachable} pasangan titik tidak terjangkau memakai garis lurus × 1,3` : ''}` : 'ROUTING_URL belum diisi di backend/.env')}><span><Route size={11} style={{ verticalAlign: -1 }} /> {lang === 'id' ? 'Jarak' : 'Distance'}</span><span style={{ color: roads.mode === 'jalan' ? 'var(--shell-good)' : 'var(--shell-warn)' }}>● {roadsLabel(roads, lang)}</span></div>
               <div className={`fallback ${demo || !approved ? 'on' : ''}`}>{demo ? <TriangleAlert size={13} /> : <ShieldCheck size={13} />}{demo ? (lang === 'id' ? 'Menghitung ulang: kendaraan rusak' : 'Recomputing: vehicle down') : shadow ? (lang === 'id' ? 'Mode bayangan: tidak ke driver' : 'Shadow mode: not sent to drivers') : (lang === 'id' ? 'Menunggu persetujuan Anda' : 'Awaiting your approval')}</div>
             </div>
             <button className="demo" onClick={onLogout}><LogOut size={14} /> {lang === 'id' ? 'Keluar' : 'Sign out'} · {DISPATCHER.name}</button>

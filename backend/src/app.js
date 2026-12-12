@@ -8,6 +8,7 @@ import { HANDLERS, chat, extractJson } from './agent.js'
 import { listDocs, saveDoc, deleteDoc } from './kb.js'
 import { CAMERAS, scan, cached } from './vision.js'
 import { flow as flowTraffic } from './traffic.js'
+import { routingStatus, table as routeTable } from './routing.js'
 
 const httpError = (status, message) => Object.assign(new Error(message), { status })
 const company = (req) => (typeof req.query.co === 'string' ? req.query.co : undefined) // perusahaan aktif untuk dokumen LAKA
@@ -45,6 +46,10 @@ export function createApp(env, { serveDir = null } = {}) {
 
   // ---- lalu lintas langsung (TomTom) ----
   app.post('/api/traffic/flow', small, ok((req) => flowTraffic(env, req.body?.points)))
+
+  // ---- jarak jalan (mesin rute kompatibel OSRM; ROUTING_URL di backend/.env) ----
+  app.get('/api/route/status', ok(() => routingStatus(env)))
+  app.post('/api/route/table', small, ok((req) => routeTable(env, req.body?.points)))
 
   app.use('/api', (_req, res) => res.status(404).json({ error: 'tidak ditemukan' }))
 

@@ -45,7 +45,7 @@ export default function MarginPanel() {
             <label key={t}>Biaya tetap {t} <small>(Rp/hari)</small><input type="number" min="0" value={assump.fixedPerDay[t]} onChange={(e) => setFixed(t, e.target.value)} /></label>
           ))}
         </div>
-        <p id="mg-def" className="mg-note">Bawaan: solar {fmtRp(def.fuelPrice)}/L, tol dan perawatan {fmtRp(def.maintPerKm)}/km, sopir {fmtRp(def.driverPerHour)}/jam. Angka ini asumsi tim, bukan data perusahaan; ganti dengan biaya nyata. Mengubahnya hanya mengubah hitungan margin, bukan alokasi yang disusun solver.
+        <p id="mg-def" className="mg-note">Bawaan: solar {fmtRp(def.fuelPrice)}/L, tol dan perawatan {fmtRp(def.maintPerKm)}/km, sopir {fmtRp(def.driverPerHour)}/jam. Angka ini asumsi tim, bukan data perusahaan; ganti dengan biaya nyata. Asumsi yang sama dipakai solver: mengubahnya menyusun ulang alokasi dan margin.
           {' '}<button className="btn" onClick={resetAssump}>Kembalikan bawaan</button></p>
         {(() => { const e = plan.routes.filter((r) => r.seq.length); const km = e.reduce((a, r) => a + r.km, 0), em = e.reduce((a, r) => a + r.emptyKm, 0); return km ? <p className="mg-note">Rencana aktif: {fmtN(km)} km armada sendiri, {fmtN(em)} km ({fmtPct((em / km) * 100).replace('+', '')}) di antaranya pulang kosong.</p> : null })()}
       </div>

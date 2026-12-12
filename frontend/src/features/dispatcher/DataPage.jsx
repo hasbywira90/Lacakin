@@ -2,13 +2,16 @@ import { useRef, useState } from 'react'
 import { Database, Truck, FileUp, FileDown, RotateCcw, CheckCircle2, TriangleAlert, XCircle, Clock } from 'lucide-react'
 import { useApp } from '../../shared/components/ui.jsx'
 import { fleetTemplate, vendorTemplate } from '@lacakin/core/importFleet.js'
+import { locationsTemplate } from '@lacakin/core/locations.js'
 import { csvTemplate, HUBS, RATE_STALE_DAYS, fmtN, fmtJam } from '@lacakin/core/data.js'
 import { downloadText } from '../../shared/utils/util.js'
 
 const LV = { ok: ['good', 'Diterima'], warn: ['warn', 'Ditandai'], error: ['crit', 'Ditolak'] }
 
 export default function DataPage() {
-  const { source, loadCsv, resetSample, orders, vendors, vehicles, fleetSrc, vendorSrc, importFleet, importVendors, resetFleetVendors } = useApp()
+  const { source, loadCsv, resetSample, orders, vendors, vehicles, fleetSrc, vendorSrc, importFleet, importVendors, resetFleetVendors, locations, importLocations, clearLocations, roads } = useApp()
+  const [locSrc, setLocSrc] = useState(null)
+  const nLoc = Object.keys(locations.items).length
   const fileRef = useRef(null)
   const [drag, setDrag] = useState(false)
   const v = source.validation
@@ -34,14 +37,14 @@ export default function DataPage() {
               onDrop={(e) => { e.preventDefault(); setDrag(false); onFile(e.dataTransfer.files[0]) }} onClick={() => fileRef.current?.click()}>
               <FileUp size={28} />
               <b>Tarik file CSV ke sini atau klik untuk memilih</b>
-              <span>Kolom wajib: order_id, klien, asal_hub, tujuan, kg, batas_jam · opsional: tarif_klien (Rp)</span>
+              <span>Kolom wajib: order_id, klien, asal_hub, kg, batas_jam, dan tujuan: <code>tujuan_lat</code>+<code>tujuan_lng</code>, <code>kode_lokasi</code> (dari master lokasi), atau nama zona di <code>tujuan</code> · opsional: tarif_klien (Rp)</span>
               <input ref={fileRef} type="file" accept=".csv,text/csv" hidden onChange={(e) => onFile(e.target.files[0])} />
             </div>
             <div className="actions">
               <button className="btn" onClick={() => downloadText('template-order-lacakin.csv', csvTemplate())}><FileDown size={13} /> Unduh template</button>
               <button className="btn" onClick={resetSample}><RotateCcw size={13} /> Pakai data contoh</button>
             </div>
-            <p className="fine">Baris yang tidak layak ditandai dan tidak dioptimasi diam-diam. Hanya baris diterima atau ditandai yang masuk ke solver. Data diproses di browser ini saja dan tidak dikirim ke server.</p>
+            <p className="fine">Baris yang tidak layak ditandai dan tidak dioptimasi diam-diam. Hanya baris diterima atau ditandai yang masuk ke solver. Data diproses di browser ini{roads.mode === 'jalan' || roads.mode === 'memuat' ? <>, kecuali koordinat hub dan tujuan yang dikirim ke mesin rute <b>{roads.host}</b> untuk menghitung jarak jalan</> : ' dan tidak dikirim ke server'}.</p>
           </div>
         </div>
         <div className="card">
@@ -61,7 +64,7 @@ export default function DataPage() {
       </div>
 
       <div className="card">
-        <div className="ch"><Truck size={16} color="#64748B" /><div><div className="eyebrow">Masuk data</div><div className="ttl">Impor armada dan vendor lewat CSV</div></div><span className="mono-sm right">{vehicles.length} kendaraan · {vendors.length} vendor</span></div>
+        <div className="ch"><Truck size={16} color="#64748B" /><div><div className="eyebrow">Masuk data</div><div className="ttl">Impor armada, vendor, dan lokasi pelanggan lewat CSV</div></div><span className="mono-sm right">{vehicles.length} kendaraan · {vendors.length} vendor · {nLoc} lokasi</span></div>
         <div className="pad imp">
           {[['Armada sendiri', fleetTemplate(vehicles), 'template-armada-lacakin.csv', importFleet, fleetSrc, 'kendaraan'], ['Vendor dan kartu tarif', vendorTemplate(vendors), 'template-vendor-lacakin.csv', importVendors, vendorSrc, 'vendor']].map(([title, tpl, file, fn, src, unit]) => (
             <div className="imp-col" key={title}>
@@ -77,6 +80,20 @@ export default function DataPage() {
               )}
             </div>
           ))}
+          <div className="imp-col">
+            <b>Master lokasi pelanggan</b>
+            <div className="imp-act">
+              <label className="btn primary"><FileUp size={13} /> Unggah CSV<input type="file" accept=".csv,text/csv" hidden onChange={(e) => { const f = e.target.files[0]; if (f) { const r = new FileReader(); r.onload = () => setLocSrc({ name: f.name, ...importLocations(String(r.result), f.name) }); r.readAsText(f) } e.target.value = '' }} /></label>
+              <button className="btn" onClick={() => downloadText('template-lokasi-lacakin.csv', locationsTemplate())}><FileDown size={13} /> Template</button>
+              {nLoc > 0 && <button className="btn" onClick={() => { clearLocations(); setLocSrc(null) }}>Kosongkan</button>}
+            </div>
+            <p className="imp-res">{nLoc ? <><b>{locations.name}</b>: {nLoc} lokasi tersimpan. Order dengan <code>kode_lokasi</code> memakai koordinatnya.</> : 'Belum ada. Kolom: kode_lokasi, nama, lat, lng. Isi sekali untuk toko dan gudang pelanggan yang sering dikirimi.'}</p>
+            {locSrc?.fatal && <span className="pill crit"><XCircle size={12} /> {locSrc.fatal}</span>}
+            {locSrc && !locSrc.fatal && locSrc.rows.some((r) => r.issue) && (
+              <p className="imp-res">{locSrc.rows.filter((r) => r.level === 'error').length} baris ditolak.
+                {locSrc.rows.filter((r) => r.issue).slice(0, 3).map((r) => <span key={r.line} className={`imp-i ${r.level}`}>baris {r.line}: {r.issue}</span>)}</p>
+            )}
+          </div>
         </div>
         <div className="pad" style={{ paddingTop: 0 }}>
           <button className="btn" onClick={resetFleetVendors}><RotateCcw size={13} /> Pakai armada dan vendor contoh</button>
