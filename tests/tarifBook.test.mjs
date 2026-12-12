@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { refPrice, median, assess, latestFlags, seedQuotes, makeQuote, MIN_HISTORY, DEFAULT_THRESHOLD } from '../src/core/tarifBook.js'
+import { refPrice, median, assess, latestFlags, seedQuotes, makeQuote, MIN_HISTORY, DEFAULT_THRESHOLD } from '../core/tarifBook.js'
 
 const rates = { base: 100000, perKm: 2000, perKg: 50, min: 150000 }
 const q = (vendorId, price, at = 1) => ({ id: `${vendorId}-${price}-${at}`, vendorId, priceIdr: price, quotedAt: at })
@@ -47,7 +47,7 @@ test('penyimpanan terpisah per perusahaan', async () => {
   globalThis.localStorage = { getItem: (k) => mem[k] ?? null, setItem: (k, v) => { mem[k] = v } }
   globalThis.sessionStorage = { getItem: () => 'b', setItem() {} }
   globalThis.window = { dispatchEvent() {}, addEventListener() {} }
-  const { persist } = await import('../src/core/store.js')
+  const { persist } = await import('../core/store.js')
   persist.set('quotes', [1])
   assert.ok('lacakin.b.quotes' in mem); assert.ok(!('lacakin.a.quotes' in mem))
 })

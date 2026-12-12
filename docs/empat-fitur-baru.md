@@ -7,10 +7,10 @@ Semua data di prototipe ini **simulasi** dan berlabel SIMULASI. Angka dihitung k
 
 | # | Fitur | Di mana di aplikasi | Kode utama | Tes |
 |---|---|---|---|---|
-| 1 | Buku tarif vendor | Armada & Vendor, panel *Buku tarif vendor*; kartu di Pusat Keputusan; alur tarif LAKA | `src/core/tarifBook.js`, `src/features/dispatcher/TarifBook.jsx` | `tests/tarifBook.test.mjs` (9) |
-| 2 | Skor keandalan vendor | Armada & Vendor, panel *Skor keandalan vendor*; daftar alokasi di Pusat Keputusan; Rencana & Skenario | `src/core/vendorScore.js`, `src/features/dispatcher/VendorScore.jsx` | `tests/vendorScore.test.mjs` (11) |
-| 3 | Margin per order | Pusat Keputusan (kolom *Margin*); Armada & Vendor, panel *Margin per order dan asumsi biaya* | `src/core/margin.js`, `src/features/dispatcher/MarginPanel.jsx` | `tests/margin.test.mjs` (13) |
-| 4 | Laporan penghematan | Laporan & Validasi, panel *Laporan penghematan*; patokan dari Mode Bayangan | `src/core/savings.js`, `src/features/dispatcher/SavingsReport.jsx` | `tests/savings.test.mjs` (8) |
+| 1 | Buku tarif vendor | Armada & Vendor, panel *Buku tarif vendor*; kartu di Pusat Keputusan; alur tarif LAKA | `core/tarifBook.js`, `frontend/src/features/dispatcher/TarifBook.jsx` | `tests/tarifBook.test.mjs` (9) |
+| 2 | Skor keandalan vendor | Armada & Vendor, panel *Skor keandalan vendor*; daftar alokasi di Pusat Keputusan; Rencana & Skenario | `core/vendorScore.js`, `frontend/src/features/dispatcher/VendorScore.jsx` | `tests/vendorScore.test.mjs` (11) |
+| 3 | Margin per order | Pusat Keputusan (kolom *Margin*); Armada & Vendor, panel *Margin per order dan asumsi biaya* | `core/margin.js`, `frontend/src/features/dispatcher/MarginPanel.jsx` | `tests/margin.test.mjs` (13) |
+| 4 | Laporan penghematan | Laporan & Validasi, panel *Laporan penghematan*; patokan dari Mode Bayangan | `core/savings.js`, `frontend/src/features/dispatcher/SavingsReport.jsx` | `tests/savings.test.mjs` (8) |
 
 Jalankan semua tes: `npm test`. Fitur ini dicakup 41 tes; seluruh tes proyek ada di `tests/`. Penomoran mengikuti brief; urutan pengerjaannya 1 → 4 → 2 → 3.
 
@@ -92,16 +92,16 @@ Dikerjakan bersama fitur pendukung yang juga ditambahkan: **Mode Bayangan**, **j
 
 | Fitur | Isi | Di mana | Kode |
 |---|---|---|---|
-| Mode Bayangan | Usulan dihitung tapi tidak dikirim ke driver. Dispatcher mengunggah keputusan nyata (CSV `order_id,pelaksana`); Lacakin membandingkan biaya, order telat, pemakaian vendor, dan km kosong dengan model biaya yang sama | Tab *Mode Bayangan* | `src/core/shadow.js`, `Shadow.jsx` |
+| Mode Bayangan | Usulan dihitung tapi tidak dikirim ke driver. Dispatcher mengunggah keputusan nyata (CSV `order_id,pelaksana`); Lacakin membandingkan biaya, order telat, pemakaian vendor, dan km kosong dengan model biaya yang sama | Tab *Mode Bayangan* | `core/shadow.js`, `Shadow.jsx` |
 | Jejak keputusan | Siapa memutuskan apa, di skenario mana, dengan alasan; disimpan per perusahaan, bisa diekspor | Laporan & Validasi; kolom alasan di Rencana & Skenario | `AuditTrail.jsx`, `App.jsx` |
-| Impor CSV armada dan vendor | Mengganti daftar armada dan vendor dari CSV, dengan validasi per baris | Data & Validasi | `src/core/importFleet.js`, `DataPage.jsx` |
+| Impor CSV armada dan vendor | Mengganti daftar armada dan vendor dari CSV, dengan validasi per baris | Data & Validasi | `core/importFleet.js`, `DataPage.jsx` |
 
 ## Cakupan data dan batas umum
 
 - Data tersimpan **di browser** per perusahaan (`lacakin.<perusahaan>.*`). Tidak berpindah antarperangkat, dan data perusahaan A tidak tampil di perusahaan B (diuji).
 - Semua angka biaya, tarif, riwayat, dan kejadian pengiriman adalah simulasi sampai diganti data pilot.
 - Di luar cakupan: TMS lengkap, kirim pesan otomatis ke vendor, integrasi API pihak ketiga (impor CSV diperbolehkan), model harga atau penagihan, klaim penghematan nyata.
-- Fitur AI (LAKA, RAG, vision, cuaca) hanya jalan di lokal lewat server Vite; di Vercel perlu Vercel Functions dan kunci API di environment variable.
+- Fitur AI (LAKA, RAG, vision) dan proksi BMKG butuh backend Express berjalan (`npm run dev` atau `npm start`) dengan kunci API di `backend/.env`.
 
 ## Pertanyaan terbuka
 

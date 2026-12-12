@@ -3,10 +3,10 @@ import assert from 'node:assert/strict'
 const store = () => { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) } }
 globalThis.sessionStorage = store(); globalThis.localStorage = store(); globalThis.location = { search: '' }; globalThis.window = globalThis
 
-const { solve, replay, manualPlan, PRESETS, K, costOf, legKm } = await import('../src/core/solver.js')
-const { genOrders, VEHICLES, VENDORS, ZONES, HUBS, orderPos, fmtJam } = await import('../src/core/data.js')
-const { validateCsv, parseHour, checkCoord } = await import('../src/core/validate.js')
-const { parseLocations } = await import('../src/core/locations.js')
+const { solve, replay, manualPlan, PRESETS, K, costOf, legKm } = await import('../core/solver.js')
+const { genOrders, VEHICLES, VENDORS, ZONES, HUBS, orderPos, fmtJam } = await import('../core/data.js')
+const { validateCsv, parseHour, checkCoord } = await import('../core/validate.js')
+const { parseLocations } = await import('../core/locations.js')
 
 const base = { orders: genOrders(), vehicles: VEHICLES, vendors: VENDORS }
 

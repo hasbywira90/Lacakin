@@ -2,9 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 globalThis.sessionStorage = { getItem: () => null, setItem() {} }; globalThis.localStorage = globalThis.sessionStorage
 globalThis.location = { search: '' }; globalThis.window = { dispatchEvent() {}, addEventListener() {} }
-const { scoreVendor, relFracMap, seedEvents, DEFAULT_WEIGHTS, MIN_DELIVERIES } = await import('../src/core/vendorScore.js')
-const D = await import('../src/core/data.js')
-const S = await import('../src/core/solver.js')
+const { scoreVendor, relFracMap, seedEvents, DEFAULT_WEIGHTS, MIN_DELIVERIES } = await import('../core/vendorScore.js')
+const D = await import('../core/data.js')
+const S = await import('../core/solver.js')
 
 const MIN = 60000
 const del = (v, k, late) => ({ id: `d${v}${k}`, vendorId: v, promisedAt: 1000 + k, deliveredAt: late ? 1000 + k + 5 : 1000 + k - 5, quoteRequestedAt: null, quoteRepliedAt: null })

@@ -2,8 +2,8 @@
 
 Untuk pengembang yang akan menambahkan backend ke prototipe Lacakin. Dokumen ini menjelaskan apa yang ada sekarang, alur data, stack, titik di kode yang harus diganti, dan usulan API serta skema database.
 
-> **Status saat ini:** prototipe front-end dengan data simulasi, tanpa database dan tanpa autentikasi sungguhan.
-> Semua yang "tersimpan" ada di `localStorage` peramban. Satu-satunya kode server adalah plugin Vite tipis (`server/`) yang hanya jalan di mesin lokal.
+> **Status saat ini:** frontend (React + Vite) dan backend (Express) sudah terpisah dalam satu repo (npm workspaces `frontend/`, `backend/`, `core/`), dengan data simulasi, tanpa database dan tanpa autentikasi sungguhan.
+> Semua yang "tersimpan" ada di `localStorage` peramban. Backend Express saat ini hanya memegang kunci API dan melayani `/api/*` (AI, dokumen, CCTV, BMKG, lalu lintas); bawaannya mendengar di 127.0.0.1.
 > Bagian yang bertanda **Usulan** adalah rancangan, bukan kode yang sudah ada.
 
 ## 1. Gambaran sistem
@@ -19,7 +19,7 @@ flowchart LR
     R <--> S
     C <--> S
   end
-  subgraph V["Server tipis (plugin Vite, hanya lokal)"]
+  subgraph V["Backend Express (backend/, bawaan 127.0.0.1:8787)"]
     A["/api/agent/*<br/>LAKA, draf tarif, prediksi"]
     K["/api/kb/*<br/>dokumen perusahaan, BM25"]
     VI["/api/vision/*<br/>CCTV: ffmpeg + model visual"]
@@ -37,9 +37,9 @@ flowchart LR
 
 Poin penting:
 - **Dispatcher, driver, dan CS bertukar data lewat `localStorage`** di browser yang sama. Karena itu demo harus dibuka di tab berbeda pada browser yang sama. Ini yang pertama kali diganti oleh backend.
-- **Hitungan (solver, margin, skor, penghematan) berjalan di browser**, di modul murni `src/core/`. Hasilnya tidak disimpan ke server.
-- **Server tipis** hanya memegang rahasia (kunci LLM dan lalu lintas), membaca dokumen perusahaan, mengambil frame CCTV, dan meneruskan BMKG yang tidak mengizinkan CORS.
-- Di Vercel hanya front-end statis yang jalan; semua `/api/*` belum ada di sana.
+- **Hitungan (solver, margin, skor, penghematan) berjalan di browser**, di modul murni `core/`. Hasilnya tidak disimpan ke server.
+- **Backend Express** saat ini hanya memegang rahasia (kunci LLM dan lalu lintas), membaca dokumen perusahaan, mengambil frame CCTV, dan meneruskan BMKG yang tidak mengizinkan CORS. Saat dev, Vite meneruskan `/api/*` ke backend; di produksi `npm start` membuat backend menyajikan `frontend/dist` sekaligus.
+- Hosting statis saja (mis. Vercel tanpa server) tidak cukup: `/api/*` butuh proses Node yang menjalankan backend.
 
 ### Alur satu hari kerja (yang ditiru backend)
 
@@ -70,38 +70,40 @@ sequenceDiagram
 | Peta | MapLibre GL | Ubin OpenFreeMap/OSM |
 | Video | hls.js | Memutar stream CCTV |
 | Ikon | lucide-react | |
-| Server (lokal) | Plugin Vite (`server/agent-plugin.js`), Node ESM | Middleware biasa, bukan Express |
+| Backend | Express 5 (`backend/src/app.js`), Node ESM, Node 20.12+ | Rute `/api/*`, batas badan permintaan 20 KB (3 MB unggah dokumen), galat selalu JSON `{ error }` |
+| Struktur repo | npm workspaces: `core/` (`@lacakin/core`), `frontend/`, `backend/` | Frontend dan backend mengimpor `@lacakin/core/<berkas>.js` |
 | CCTV | `ffmpeg-static` | Mengambil frame dari segmen HLS |
 | LLM | API kompatibel OpenAI (`/chat/completions`), saat ini Netra | Kunci hanya di server |
 | Pengujian | `node --test` bawaan, tanpa pustaka tambahan | `npm test` (seluruh berkas di `tests/`) |
 | Penyimpanan | `localStorage` dan `sessionStorage` | Belum ada database |
 
-Tanpa dependensi baru untuk backend: pilih sendiri runtime dan framework. Kode `src/core/` adalah JavaScript ESM murni sehingga bisa dipakai ulang di Node.
+Backend memakai Express. Kode `core/` adalah JavaScript ESM murni (tanpa React dan Express) sehingga dipakai ulang di backend tanpa salinan.
 
-### Variabel lingkungan (`.env`, tidak di-commit; contoh di `.env.example`)
+### Variabel lingkungan (`backend/.env`, tidak di-commit; contoh di `backend/.env.example`)
 
 | Nama | Fungsi |
 |---|---|
 | `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY` | LLM untuk LAKA, draf tarif, pembacaan balasan vendor, prediksi, dan CCTV AI |
 | `TRAFFIC_API_KEY` | TomTom Traffic Flow. Kosong berarti lapisan lalu lintas "belum aktif" |
+| `PORT`, `HOST` | Alamat backend (bawaan `8787`, `127.0.0.1`). Jangan buka ke jaringan publik sebelum ada autentikasi |
 
 ## 3. Peta kode
 
 | Lokasi | Isi | Tergantung browser? |
 |---|---|---|
-| `src/core/solver.js` | Solver alokasi (greedy + local search), biaya, penalti, `replay`, `manualPlan` | Tidak (tapi impor `data.js`, lihat 6.3) |
-| `src/core/margin.js`, `savings.js`, `shadow.js`, `tarifBook.js`, `vendorScore.js`, `predict.js`, `replan.js`, `dayEnd.js`, `importFleet.js`, `validate.js` | Logika murni fitur | Tidak |
-| `src/core/store.js` | **Satu-satunya lapisan penyimpanan**; `readShared`/`subscribeShared` untuk data lintas peran | Ya (`localStorage`, event `window`), tanpa React |
-| `src/core/data.js` + `companies/a.js`, `b.js` | Data demo per perusahaan, akun demo | Ya (perusahaan aktif dari `sessionStorage`) |
-| `src/core/weather.js`, `traffic.js`, `vision.js` | Klien sumber kondisi jalan: pengambilan, cache, langganan (`subscribe*`) | Ya (`fetch`), tanpa React |
-| `src/core/cctv/` | Katalog kamera publik dan kamera per hub (juga dipakai `server/vision.js`) | Tidak |
-| `src/shared/hooks/` | Hook React tipis (`useShared`, `useWeather`, `useTraffic`, `useVision`) di atas langganan `core/` | Ya |
-| `src/app/App.jsx` | State utama konsol, turunan (rencana, skor, margin), semua aksi (`approvePlan`, `decide`, `importFleet`, ...) | Ya |
-| `src/features/*` | Layar: dispatcher, driver, customer-service, laka, cctv, auth | Ya |
-| `server/` | Plugin Vite: `agent-plugin.js` (router), `kb.js`, `vision.js`, `traffic.js` | Tidak (Node) |
-| `tests/` | Uji logika murni; menstub `localStorage`/`sessionStorage` | Tidak |
+| `core/solver.js` | Solver alokasi (greedy + local search), biaya, penalti, `replay`, `manualPlan` | Tidak (tapi impor `data.js`, lihat 6.3) |
+| `core/margin.js`, `savings.js`, `shadow.js`, `tarifBook.js`, `vendorScore.js`, `predict.js`, `replan.js`, `dayEnd.js`, `importFleet.js`, `validate.js` | Logika murni fitur | Tidak |
+| `core/store.js` | **Satu-satunya lapisan penyimpanan**; `readShared`/`subscribeShared` untuk data lintas peran | Ya (`localStorage`, event `window`), tanpa React |
+| `core/data.js` + `companies/a.js`, `b.js` | Data demo per perusahaan, akun demo | Ya (perusahaan aktif dari `sessionStorage`) |
+| `core/weather.js`, `traffic.js`, `vision.js` | Klien sumber kondisi jalan: pengambilan, cache, langganan (`subscribe*`) | Ya (`fetch`), tanpa React |
+| `core/cctv/` | Katalog kamera publik dan kamera per hub (juga dipakai `backend/src/vision.js`) | Tidak |
+| `frontend/src/shared/hooks/` | Hook React tipis (`useShared`, `useWeather`, `useTraffic`, `useVision`) di atas langganan `core/` | Ya |
+| `frontend/src/app/App.jsx` | State utama konsol, turunan (rencana, skor, margin), semua aksi (`approvePlan`, `decide`, `importFleet`, ...) | Ya |
+| `frontend/src/features/*` | Layar: dispatcher, driver, customer-service, laka, cctv, auth | Ya |
+| `backend/src/` | Express: `index.js` (titik masuk), `app.js` (rute), `env.js`, `agent.js` (LLM), `kb.js`, `vision.js`, `traffic.js` | Tidak (Node) |
+| `tests/` | Uji logika murni (menstub `localStorage`/`sessionStorage`) dan uji API backend (server Express di port acak) | Tidak |
 
-Aturan yang membuat migrasi mudah: **UI hanya memanggil fungsi di `store.js` dan `persist`, dan menerima data lewat `useApp()`/`useShared()`.** Jangan menyebar `fetch` ke komponen. `src/core/` tidak boleh mengimpor React (dijaga `tests/core-murni.test.mjs`), supaya logikanya bisa dijalankan di Node.
+Aturan yang membuat migrasi mudah: **UI hanya memanggil fungsi di `store.js` dan `persist`, dan menerima data lewat `useApp()`/`useShared()`.** Jangan menyebar `fetch` ke komponen. `core/` tidak boleh mengimpor React (dijaga `tests/core-murni.test.mjs`), supaya logikanya bisa dijalankan di Node.
 
 ## 4. Titik penggantian: dari browser ke backend
 
@@ -119,7 +121,7 @@ Ini daftar lengkap apa yang sekarang di `localStorage` dan padanannya di backend
 | `getAck`, `setAck` | `ack.<driver>` | Driver | Kolom `plan_rev_ack` di driver |
 | sesi login | `sessionStorage` `lacakin.session` | Per tab | Token sesi (cookie httpOnly atau JWT) |
 
-`useShared` (`src/shared/hooks/useShared.js`) hanya membungkus `readShared(name)` dan `subscribeShared(name, onChange)` di `store.js`, yang sekarang memakai event `storage` supaya tab lain ikut menyegarkan. Backend cukup menyediakan dua fungsi itu dengan bentuk yang sama (ambil awal lewat REST, lalu perubahan lewat kanal waktu nyata); hook dan layar tidak perlu berubah. **Penggantinya perlu kanal waktu nyata** (SSE atau WebSocket) untuk `plan`, `drivers`, `chats`, dan `tickets`; `FRESH_MS = 15000` (posisi dianggap basi bila lebih tua dari 15 detik) boleh dipertahankan.
+`useShared` (`frontend/src/shared/hooks/useShared.js`) hanya membungkus `readShared(name)` dan `subscribeShared(name, onChange)` di `store.js`, yang sekarang memakai event `storage` supaya tab lain ikut menyegarkan. Backend cukup menyediakan dua fungsi itu dengan bentuk yang sama (ambil awal lewat REST, lalu perubahan lewat kanal waktu nyata); hook dan layar tidak perlu berubah. **Penggantinya perlu kanal waktu nyata** (SSE atau WebSocket) untuk `plan`, `drivers`, `chats`, dan `tickets`; `FRESH_MS = 15000` (posisi dianggap basi bila lebih tua dari 15 detik) boleh dipertahankan.
 
 ### 4.2 Data konsol dispatcher (`persist`)
 
@@ -221,7 +223,7 @@ Semua tabel memuat `company_id` (indeks dan kebijakan akses per perusahaan). Uan
 Sekarang solver jalan di browser (±100–300 ms per skenario, tiga skenario + satu pembanding). Dua pilihan:
 
 1. **Tetap di browser (paling sedikit perubahan).** Backend hanya menyuplai data masuk dan menyimpan hasil. Cocok untuk pilot kecil.
-2. **Pindah ke server.** Modul `src/core/` bisa dijalankan di Node apa adanya, **dengan satu pekerjaan**: `solver.js` mengimpor `HUBS`, `ZONES`, `CLIENTS` dari `data.js`, yang memilih perusahaan dari `sessionStorage`. Refaktor agar data itu masuk lewat argumen `ctx` (sudah ada `ctx.orders/vehicles/vendors`), lalu hapus pembacaan `sessionStorage` dari jalur server. Hasil harus tetap deterministik agar tes (`tests/`) bisa dipakai sebagai kontrak.
+2. **Pindah ke server.** Modul `core/` bisa dijalankan di Node apa adanya, **dengan satu pekerjaan**: `solver.js` mengimpor `HUBS`, `ZONES`, `CLIENTS` dari `data.js`, yang memilih perusahaan dari `sessionStorage`. Refaktor agar data itu masuk lewat argumen `ctx` (sudah ada `ctx.orders/vehicles/vendors`), lalu hapus pembacaan `sessionStorage` dari jalur server. Hasil harus tetap deterministik agar tes (`tests/`) bisa dipakai sebagai kontrak.
 
 Angka biaya di `K` (`solver.js`) adalah asumsi tim dan harus diganti data perusahaan lewat pengaturan, bukan konstanta.
 
@@ -249,20 +251,21 @@ Angka biaya di `K` (`solver.js`) adalah asumsi tim dan harus diganti data perusa
 3. **Ganti `persist` dengan API** (`audit`, `decisions`, `quotes`, `vendorEvents`, `clientTariffs`, pengaturan). Cukup ubah isi `persist` dan state awal di `App.jsx`; tes logika murni tidak berubah.
 4. **Ganti `store.js` dengan klien API + waktu nyata** untuk `plan`, `drivers`, `chats`, `tickets`. Pertahankan nama fungsi agar layar tidak berubah.
 5. **Jalur masuk data nyata**: `POST /vendor-events` (pengiriman dan balasan vendor) menggantikan data simulasi yang membuat skor keandalan bisa dipercaya.
-6. **Pindahkan `/api/*`** dari plugin Vite ke layanan produksi (server Node atau fungsi serverless). `ffmpeg` perlu lingkungan yang menyediakannya; `knowledge/` pindah ke penyimpanan objek.
+6. **Siapkan backend untuk produksi**: `/api/*` sudah ada di Express; tambahkan autentikasi sebelum dibuka ke jaringan, siapkan `ffmpeg` di lingkungan hosting, dan pindahkan `knowledge/` ke penyimpanan objek.
 7. **Opsional**: solver ke server (6.3), kalibrasi faktor kecepatan lalu lintas dan bobot skor dengan data pilot.
 
 ## 10. Menjalankan dan menguji
 
 ```bash
-npm install
-cp .env.example .env     # isi LLM_API_KEY (dan TRAFFIC_API_KEY bila ada)
-npm run dev              # http://localhost:5173, termasuk /api/*
-npm test                 # uji logika murni
-npm run build            # hasil di dist/
+npm install                            # ketiga workspace
+cp backend/.env.example backend/.env   # isi LLM_API_KEY (dan TRAFFIC_API_KEY bila ada)
+npm run dev                            # backend :8787 + frontend :5173 (proksi /api)
+npm test                               # uji logika core dan API backend
+npm run build                          # hasil di frontend/dist/
+npm start                              # backend menyajikan API + frontend/dist
 ```
 
-- Demo tiga peran: login di tiga tab pada browser yang sama (dispatcher, driver, CS). Akun demo ada di `src/core/companies/README.md`.
+- Demo tiga peran: login di tiga tab pada browser yang sama (dispatcher, driver, CS). Akun demo ada di `core/companies/README.md`.
 - Pengujian menstub `localStorage`, `sessionStorage`, `location`, dan `window` di awal berkas tes; bila `store.js` berganti ke API, stub inilah yang diganti dengan tiruan klien.
 
 ## 11. Pertanyaan terbuka untuk tim backend
@@ -271,4 +274,4 @@ npm run build            # hasil di dist/
 - Waktu nyata lewat SSE (cukup untuk dorongan satu arah) atau WebSocket (dua arah, mis. posisi driver)?
 - Solver tetap di browser atau pindah ke server (6.3)?
 - Ke mana saluran data vendor nyata masuk: formulir tautan, impor CSV, atau WhatsApp Business API?
-- Hosting: Vercel (butuh fungsi serverless dan solusi `ffmpeg`) atau server Node sendiri?
+- Hosting backend Express: server Node sendiri (VPS/container) atau platform yang mendukung proses Node dan `ffmpeg`?

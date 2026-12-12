@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { summarize, buckets, mergeRecords, weekKey, monthKey, recordId } from '../src/core/savings.js'
+import { summarize, buckets, mergeRecords, weekKey, monthKey, recordId } from '../core/savings.js'
 
 const r = (day, orderId, rec, bas, approved = true) => ({ id: recordId(day, orderId), day, orderId, recommendedCostIdr: rec, baselineCostIdr: bas, approved, chosenAt: 1, recommendedScenario: 'Seimbang' })
 

@@ -7,16 +7,16 @@ const mem = () => { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.
 globalThis.sessionStorage = mem(); globalThis.localStorage = mem(); globalThis.location = { search: '' }; globalThis.window = new EventTarget()
 globalThis.CustomEvent ??= class extends Event { constructor(t, o) { super(t); this.detail = o?.detail } }
 
-const coreDir = new URL('../src/core/', import.meta.url)
+const coreDir = new URL('../core/', import.meta.url)
 const coreFiles = readdirSync(coreDir, { recursive: true }).filter((f) => String(f).endsWith('.js'))
 
-test('src/core tidak mengimpor React maupun features/ (logika murni, bisa dipakai di server)', () => {
-  const bad = coreFiles.filter((f) => /from\s+['"](react|react-dom)['"]|from\s+['"][^'"]*features\//.test(readFileSync(new URL(String(f), coreDir), 'utf8')))
+test('core/ tidak mengimpor React, Express, frontend, maupun backend (logika murni, dipakai keduanya)', () => {
+  const bad = coreFiles.filter((f) => /from\s+['"](react|react-dom|express)['"]|from\s+['"][^'"]*(features|frontend|backend)\//.test(readFileSync(new URL(String(f), coreDir), 'utf8')))
   assert.deepEqual(bad, [])
 })
 
 test('readShared memberi nilai bawaan, subscribeShared menerima perubahan, dan bisa dihentikan', async () => {
-  const { readShared, subscribeShared, createTicket } = await import('../src/core/store.js')
+  const { readShared, subscribeShared, createTicket } = await import('../core/store.js')
   assert.deepEqual(readShared('tickets'), [])
   assert.equal(readShared('plan'), null)
   const seen = []

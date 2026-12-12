@@ -102,7 +102,7 @@ Usulan untuk besok **bukan keputusan mutlak**: besok pagi solver dihitung ulang 
 | Lapisan | Isi |
 |---|---|
 | Peramban | React 18 dan Vite. Solver, prediksi, rencana ulang, dan penutup hari berjalan di sini. Peta memakai MapLibre dan tile OpenFreeMap |
-| Server tipis | Plugin Vite dengan jalur `/api/agent`, `/api/kb`, `/api/vision`, `/api/wx`. Memegang kunci API model, membaca dokumen perusahaan, mengambil frame CCTV (ffmpeg), dan meneruskan peringatan BMKG |
+| Backend | Express (`backend/`) dengan jalur `/api/agent`, `/api/kb`, `/api/vision`, `/api/wx`, `/api/traffic`. Memegang kunci API model, membaca dokumen perusahaan, mengambil frame CCTV (ffmpeg), dan meneruskan peringatan BMKG. Frontend dan backend terpisah; logika murni bersama ada di `core/` |
 | Model bahasa | API kompatibel OpenAI (Netra); mendukung gambar. Tidak dipakai untuk embedding |
 | Dokumen LAKA | Folder `knowledge/perusahaan-a` atau `perusahaan-b`, dicari dengan BM25 di server |
 | Penyimpanan | `localStorage` per tab dan per perusahaan (termasuk keputusan nyata, mode bayangan, dan jejak keputusan) (awalan `lacakin.a.` atau `lacakin.b.`). Belum ada backend permanen |
@@ -121,7 +121,7 @@ Untuk memeriksa bahwa konsol tidak terikat satu perusahaan, ada dua perusahaan d
 | Dokumen LAKA | `knowledge/perusahaan-a/` | `knowledge/perusahaan-b/` |
 | CCTV publik | Ada (katalog Jabodetabek) | **Belum ada** untuk Bandung Raya; mode demo CCTV AI tetap bisa dicoba |
 
-Data tiap perusahaan ada di satu berkas sendiri (`src/core/companies/a.js` dan `b.js`) sehingga perubahan satu perusahaan tidak memengaruhi yang lain.
+Data tiap perusahaan ada di satu berkas sendiri (`core/companies/a.js` dan `b.js`) sehingga perubahan satu perusahaan tidak memengaruhi yang lain.
 
 ## Batas prototipe
 

@@ -1,0 +1,10 @@
+{
+  "name": "@lacakin/core",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Logika murni Lacakin (solver, validasi, data, katalog CCTV), dipakai frontend dan backend. Tidak boleh mengimpor React.",
+  "exports": {
+    "./*": "./*"
+  }
+}

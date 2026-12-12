@@ -3,11 +3,11 @@ import assert from 'node:assert/strict'
 const store = () => { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) } }
 globalThis.sessionStorage = store(); globalThis.localStorage = store(); globalThis.location = { search: '' }; globalThis.window = globalThis
 
-const { classify, buildItems, MIN_CONFIDENCE } = await import('../src/core/traffic.js')
-const { parseFlow, flow, _clearCache } = await import('../server/traffic.js')
-const { speedFactorFn, describeConditions } = await import('../src/core/predict.js')
-const { WX_POINTS } = await import('../src/core/weather.js')
-const { K } = await import('../src/core/solver.js')
+const { classify, buildItems, MIN_CONFIDENCE } = await import('../core/traffic.js')
+const { parseFlow, flow, _clearCache } = await import('../backend/src/traffic.js')
+const { speedFactorFn, describeConditions } = await import('../core/predict.js')
+const { WX_POINTS } = await import('../core/weather.js')
+const { K } = await import('../core/solver.js')
 
 test('rasio kecepatan menentukan tingkat: lancar, padat, macet, macet parah', () => {
   const lv = (cur) => classify({ currentSpeed: cur, freeFlowSpeed: 40, confidence: 0.9 }).level

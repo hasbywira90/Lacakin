@@ -33,7 +33,7 @@ Keputusan sendiri atau vendor sebagai inti produk, bukan sekadar optimasi rute. 
 
 - Hard constraint solver: kapasitas muatan, jam kerja sopir 9 jam, jendela waktu klien. Order tanpa opsi layak ditandai, tidak dihitung diam-diam.
 - Agen tidak boleh menawar harga, memesan kendaraan, mengubah rute tanpa persetujuan, atau mengarang angka. Hasil AI berstatus dugaan sampai manusia memutuskan.
-- Aplikasi sepenuhnya berjalan di peramban (React 18, Vite) dengan lapisan server tipis untuk agen LLM; kunci API hanya di server.
+- Frontend (React 18, Vite) dan backend (Express) terpisah. Perhitungan berjalan di peramban; backend memegang kunci API dan melayani agen LLM, dokumen, CCTV, BMKG, dan lalu lintas.
 - Belum diputuskan: sumber data perbaikan jalan dan demonstrasi, backend permanen, dan model prediksi terlatih (menunggu data pengiriman nyata).
 
 ## Brand Commitments
