@@ -2,7 +2,7 @@
 
 **Akun:** `dispatcher` / `0000` (perusahaan A) atau `dispatcher-b` / `1111` (perusahaan B). **Tujuan:** memutuskan armada sendiri atau vendor untuk setiap order, menyetujui rencana, lalu memantau pelaksanaannya.
 
-Ada tiga belas alur. Alur A sampai C membentuk jalur utama harian; H dan I adalah bantuan agen di atasnya; J adalah cara membuktikan nilai Lacakin tanpa risiko.
+Ada lima belas alur. Alur A sampai C membentuk jalur utama harian; H dan I adalah bantuan agen di atasnya; J adalah cara membuktikan nilai Lacakin tanpa risiko.
 
 | Alur | Nama | Layar |
 |---|---|---|
@@ -358,3 +358,30 @@ Halaman **Armada & Vendor**, panel *Skor keandalan vendor*; ringkasannya juga ta
 | Dipakai solver | Skenario **Seimbang** dan **Emisi & SLA ketat**: penalti = biaya tarif vendor × (100 − skor) ÷ 100 × bobot skenario (0,5 dan 1). Skenario **Biaya terendah** tidak berubah. Penalti hanya memengaruhi pilihan; biaya yang dilaporkan tetap tarif sebenarnya |
 | Penjelasan | Panel *Mengapa rencana ini* menyebut penalti yang aktif dan skor tiap vendor |
 | Demo | Catatan pengiriman dan permintaan tarif adalah simulasi; vendor ke-3 sengaja punya sedikit pengiriman agar "data belum cukup" terlihat. Belum ada saluran masuk untuk data pengiriman nyata |
+
+## N. Margin per order
+
+Kolom **Margin** di daftar alokasi Pusat Keputusan, ringkasan *Margin negatif* di baris atas, satu baris *Margin* di kartu "Rencana alokasi harian", dan panel *Margin per order dan asumsi biaya* di halaman **Armada & Vendor**.
+
+| Hal | Perilaku |
+|---|---|
+| Rumus | Margin = tarif klien − biaya. Persen terhadap tarif klien. Dihitung kode, bukan model bahasa |
+| Tarif klien | Kolom opsional `tarif_klien` di CSV order (format `1250000`, `1.250.000`, atau `Rp 1250000`), atau diketik langsung di kolom Margin. **Kosong = "tarif klien belum diisi"**: tidak ditebak, tidak ikut jumlah margin |
+| Biaya armada sendiri | Liter solar × harga solar + km × tol dan perawatan + jam × sopir + biaya tetap per hari (penyusutan, gaji, asuransi per tipe). Km sudah memuat pulang kosong ke hub; porsinya tampil di panel. Biaya rute dibagi ke order menurut kg |
+| Biaya vendor | Tarif vendor terpilih untuk order itu (tanpa penalti keandalan) |
+| Asumsi | Bisa diubah di panel; angka bawaan sama dengan solver, jadi hasil awal identik. Mengubahnya hanya mengubah hitungan margin, **bukan** alokasi |
+| Margin negatif | Ditandai merah (▼ dan teks "negatif") di daftar, di ringkasan, dan di kartu rekomendasi |
+| Demo | Tombol *Isi tarif klien contoh (simulasi)* mengisi tarif tetap per order, sebagian sengaja di bawah biaya. Ekspor rencana (CSV) memuat `tarif_klien_rp` dan `margin_rp` |
+
+## O. Lalu lintas langsung (API resmi)
+
+Tab **Cuaca & lalu lintas** di panel kiri Pelacakan Armada. Menggantikan gagasan scraping kemacetan peta: Lacakin memakai API lalu lintas resmi (TomTom Traffic Flow), dipanggil dari server dengan kunci rahasia.
+
+| Hal | Perilaku |
+|---|---|
+| Aktivasi | Isi `TRAFFIC_API_KEY` di file `.env` lalu jalankan ulang server. Tanpa kunci, panel menulis "Belum aktif" dan **tidak ada angka dikarang**; prediksi memakai cuaca dan CCTV seperti sebelumnya |
+| Titik | Hub dan zona tujuan (titik yang sama dengan cuaca). Diperbarui tiap 15 menit; server menyimpan hasil 10 menit untuk menghemat kuota |
+| Tingkat | Rasio kecepatan sekarang ÷ kecepatan lancar: ≥ 0,75 lancar, 0,5–0,75 padat, 0,25–0,5 macet, < 0,25 macet parah; ruas tertutup ditandai terpisah. Data berkeyakinan di bawah 0,6 dibuang |
+| Dampak ke rencana | Hanya **macet, macet parah, dan jalan tertutup** memperlambat prediksi dan memicu usulan rencana ulang. Faktor = kecepatan sekarang ÷ kecepatan dasar solver (28 km/jam), dibatasi 0,3–1. "Padat" hanya informasi, agar tidak menghitung ganda |
+| Peran CCTV | Tetap dipakai sebagai bukti visual dan penjelas penyebab. Bila keduanya melaporkan masalah di satu titik, faktor terburuk yang dipakai |
+| Batas | Faktor di atas asumsi tim, belum dikalibrasi. Satu titik mewakili jalan dalam radius 3 km. Belum diuji terhadap API langsung karena kunci belum diisi; yang diuji adalah penguraian respons, klasifikasi, dan integrasi ke prediksi |

@@ -20,7 +20,7 @@ Isinya menjelaskan apa yang dilakukan setiap peran, layar mana yang dibuka, dan 
 |---|---|---|
 | 0 | [00-peta-alur.md](00-peta-alur.md) | Peta besar: peran, layar tiap peran, dan alur lintas peran dari awal hari sampai laporan ditutup |
 | 1 | [01-login.md](01-login.md) | Masuk dan keluar, akun demo |
-| 2 | [02-dispatcher.md](02-dispatcher.md) | Tiga belas alur dispatcher: data, rencana, persetujuan, pelacakan (cuaca dan CCTV AI), CCTV hub, pengemudi, kendaraan rusak, laporan akhir hari, rencana ulang, LAKA |
+| 2 | [02-dispatcher.md](02-dispatcher.md) | Lima belas alur dispatcher: data, rencana, persetujuan, pelacakan (cuaca dan CCTV AI), CCTV hub, pengemudi, kendaraan rusak, laporan akhir hari, rencana ulang, LAKA |
 | 3 | [03-driver.md](03-driver.md) | Alur driver di halaman Tugas Saya: tugas, berbagi lokasi, pindai, pesan, laporan, menerima rencana baru |
 | 4 | [04-customer-service.md](04-customer-service.md) | Siklus hidup tiket laporan driver |
 | 5 | [05-kasus-khusus.md](05-kasus-khusus.md) | Kesalahan dan kondisi tak biasa, serta respons sistem |
