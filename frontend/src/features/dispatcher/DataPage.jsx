@@ -44,7 +44,7 @@ export default function DataPage() {
               <button className="btn" onClick={() => downloadText('template-order-lacakin.csv', csvTemplate())}><FileDown size={13} /> Unduh template</button>
               <button className="btn" onClick={resetSample}><RotateCcw size={13} /> Pakai data contoh</button>
             </div>
-            <p className="fine">Baris yang tidak layak ditandai dan tidak dioptimasi diam-diam. Hanya baris diterima atau ditandai yang masuk ke solver. Data diproses di browser ini{roads.mode === 'jalan' || roads.mode === 'memuat' ? <>, kecuali koordinat hub dan tujuan yang dikirim ke mesin rute <b>{roads.host}</b> untuk menghitung jarak jalan</> : ' dan tidak dikirim ke server'}.</p>
+            <p className="fine">Baris yang tidak layak ditandai dan tidak dioptimasi diam-diam. Hanya baris diterima atau ditandai yang masuk ke solver. Order yang diterima disimpan di server perusahaan Anda (setiap unggahan disimpan, yang terakhir berlaku untuk hari ini){roads.mode === 'jalan' || roads.mode === 'memuat' ? <>; koordinat hub dan tujuan juga dikirim ke mesin rute <b>{roads.host}</b> untuk menghitung jarak jalan</> : ''}.</p>
           </div>
         </div>
         <div className="card">
@@ -102,10 +102,12 @@ export default function DataPage() {
       </div>
 
       <div className="card" style={{ flex: 1 }}>
-        <div className="ch"><Database size={16} color="#64748B" /><div><div className="eyebrow">Hasil validasi</div><div className="ttl">{v ? source.name : 'Belum ada unggahan'}</div></div>
+        <div className="ch"><Database size={16} color="#64748B" /><div><div className="eyebrow">Hasil validasi</div><div className="ttl">{v || source.savedAt ? source.name : 'Belum ada unggahan'}</div></div>
           {v && !v.fatal && <span className="mono-sm right">{okN} diterima · {warnN} ditandai · {errN} ditolak</span>}</div>
         {v?.fatal && <div className="pad"><span className="pill crit"><XCircle size={12} /> {v.fatal}</span></div>}
-        {!v && <div className="pad" style={{ color: 'var(--muted)', fontSize: 13 }}>Unggah CSV untuk melihat hasil validasi per baris. Saat ini solver memakai {orders.length} order data contoh.</div>}
+        {!v && <div className="pad" style={{ color: 'var(--muted)', fontSize: 13 }}>{source.savedAt
+          ? <>Tersimpan di server: {orders.length} order{source.kind === 'contoh' ? ' (simulasi)' : ''}, diunggah {source.by ? `oleh ${source.by} ` : ''}pukul {new Date(source.savedAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}. Unggah lagi untuk melihat hasil validasi per baris.</>
+          : <>Unggah CSV untuk melihat hasil validasi per baris. Saat ini solver memakai {orders.length} order data contoh (simulasi, belum disimpan).</>}</div>}
         {v && !v.fatal && (
           <div className="ctbl">
             <div className="gr h" style={{ gridTemplateColumns: '60px 110px 1fr 120px 80px 80px 120px 1.4fr' }}><span>Baris</span><span>Order</span><span>Klien</span><span>Tujuan</span><span>kg</span><span>Batas</span><span>Status</span><span>Catatan</span></div>

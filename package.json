@@ -17,6 +17,9 @@
     "dev:backend": "npm run dev -w @lacakin/backend",
     "build": "npm run build -w @lacakin/frontend",
     "start": "npm run start -w @lacakin/backend",
-    "test": "node --test tests/"
+    "test": "node --test tests/",
+    "admin": "npm run admin -w @lacakin/backend --",
+    "db:start": "node scripts/pg-local.mjs start",
+    "db:stop": "node scripts/pg-local.mjs stop"
   }
 }

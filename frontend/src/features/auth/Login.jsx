@@ -2,12 +2,12 @@ import { useState } from 'react'
 import { KeyRound, ShieldCheck, ChevronDown, Scale, Radar, UserCheck } from 'lucide-react'
 import { Logo } from '../../shared/components/ui.jsx'
 import { COMPANIES } from '@lacakin/core/data.js'
+import { login as serverLogin } from '../../shared/server/api.js'
 
-// akun semua perusahaan demo; perusahaan ditentukan oleh akun yang dipakai masuk
+// akun demo driver dan CS (PIN di kode) per perusahaan; dispatcher memakai akun di server
 const GROUPS = Object.entries(COMPANIES).map(([co, c]) => ({
   co, name: c.meta.name, region: c.meta.region,
   accounts: [
-    { ...c.DISPATCHER, role: 'dispatcher', label: 'Dispatcher', sub: 'Konsol keputusan' },
     { ...c.CS_ACCOUNT, role: 'cs', label: 'Customer Service', sub: 'Tiket laporan driver' },
     ...c.DRIVERS.map((d) => ({ ...d, role: 'driver', label: d.name, sub: `Driver · ${d.vehicle}` })),
   ].map((a) => ({ ...a, co })),
@@ -20,16 +20,22 @@ const POINTS = [
   [UserCheck, 'Manusia tetap memutuskan', 'Tidak ada dispatch otomatis; semua rencana menunggu persetujuan.'],
 ]
 
-// Login demo: akun dan PIN ada di kode, bukan autentikasi yang aman.
-export default function Login({ onLogin }) {
+// Dispatcher: akun di server (kata sandi). Driver dan CS: akun demo dengan PIN di kode (bukan autentikasi yang aman)
+// sampai data mereka pindah ke server.
+export default function Login({ onLogin, onServerLogin }) {
   const [user, setUser] = useState('')
   const [pin, setPin] = useState('')
   const [err, setErr] = useState('')
-  const submit = (e) => {
+  const [busy, setBusy] = useState(false)
+  const submit = async (e) => {
     e.preventDefault()
-    const a = ACCOUNTS.find((x) => x.id === user.trim().toLowerCase() && x.pin === pin)
-    if (!a) { setErr('Nama pengguna atau PIN salah.'); return }
-    onLogin({ role: a.role, id: a.id, co: a.co })
+    const id = user.trim().toLowerCase()
+    const demo = ACCOUNTS.find((x) => x.id === id)
+    if (demo) { if (demo.pin === pin) onLogin({ role: demo.role, id: demo.id, co: demo.co }); else setErr('Nama pengguna atau PIN salah.'); return }
+    setBusy(true)
+    try { onServerLogin(await serverLogin(id, pin)) } catch (x) {
+      setErr(x.status === 401 ? 'Nama pengguna atau kata sandi salah.' : x.status === 429 ? x.message : x.status ? `Server: ${x.message}` : 'Server tidak bisa dihubungi.')
+    } finally { setBusy(false) }
   }
   return (
     <div className="auth">
@@ -50,19 +56,19 @@ export default function Login({ onLogin }) {
       <section className="auth-form">
         <div className="auth-center">
         <form className="auth-card" onSubmit={submit}>
-          <div className="auth-title"><h2>Masuk</h2><p>Gunakan akun dispatcher, customer service, atau driver.</p></div>
+          <div className="auth-title"><h2>Masuk</h2><p>Dispatcher: akun dari admin. Driver dan CS: akun demo.</p></div>
           <label>Nama pengguna
             <input value={user} onChange={(e) => { setUser(e.target.value); setErr('') }} autoCapitalize="none" autoComplete="username" autoFocus placeholder="mis. dispatcher" />
           </label>
-          <label>PIN
-            <input value={pin} onChange={(e) => { setPin(e.target.value); setErr('') }} type="password" inputMode="numeric" autoComplete="current-password" placeholder="4 digit" />
+          <label>Kata sandi atau PIN
+            <input value={pin} onChange={(e) => { setPin(e.target.value); setErr('') }} type="password" autoComplete="current-password" placeholder="kata sandi (dispatcher) atau PIN (driver, CS)" />
           </label>
           {err && <div className="auth-err" role="alert">{err}</div>}
-          <button className="auth-btn" type="submit"><KeyRound size={16} /> Masuk</button>
+          <button className="auth-btn" type="submit" disabled={busy}><KeyRound size={16} /> {busy ? 'Memeriksa…' : 'Masuk'}</button>
 
           <details className="auth-demo">
-            <summary>Akun demo <ChevronDown size={14} /></summary>
-            <div className="auth-note"><ShieldCheck size={14} /><span><b>Hanya untuk demo, bukan autentikasi yang aman.</b> PIN tersimpan di kode aplikasi.</span></div>
+            <summary>Akun demo driver dan CS <ChevronDown size={14} /></summary>
+            <div className="auth-note"><ShieldCheck size={14} /><span><b>Hanya untuk demo, bukan autentikasi yang aman.</b> PIN tersimpan di kode aplikasi. Akun dispatcher dibuat admin di server.</span></div>
             <div className="auth-accts">
               {GROUPS.map((g) => (
                 <div className="auth-grp" key={g.co} role="group" aria-label={g.name}>

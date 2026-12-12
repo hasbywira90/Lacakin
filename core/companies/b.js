@@ -60,7 +60,6 @@ export default {
     petaAdmin: 'ID-JB', provinces: /Jawa Barat/i, cctvFallback: false,
   },
   HUBS, ZONES, CLIENTS, VEHICLES, VENDORS, DRIVERS,
-  DISPATCHER: { id: 'dispatcher-b', name: 'Dispatcher Demo B', pin: '1111' },
   CS_ACCOUNT: { id: 'cs-b', name: 'Customer Service B', pin: '6060' },
   orders: { n: 28, seed: 29, prefix: 'BDG-', start: 5200 },
   csvSample: ['BDG-9001,Klien P (Pangan olahan),Gedebage,Dago,850,15', 'BDG-9002,Klien S (Alat kesehatan),Cimahi,Lembang,600,17'],

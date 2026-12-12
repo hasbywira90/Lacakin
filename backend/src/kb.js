@@ -6,8 +6,8 @@ import { REPO_ROOT } from './env.js'
 
 const ROOT = REPO_ROOT // knowledge/, docs/, dan README.md ada di akar repo (bukan folder kerja proses)
 const KNOWLEDGE = path.join(ROOT, 'knowledge') // diabaikan git; tiap perusahaan punya foldernya sendiri
-const COMPANY_IDS = new Set(['a', 'b'])
-const coId = (co) => (COMPANY_IDS.has(co) ? co : 'a')
+// perusahaan berasal dari sesi login (server), bukan dari browser; id yang tidak sah ditolak, bukan diganti perusahaan lain
+const coId = (co) => { if (typeof co !== 'string' || !/^[a-z0-9-]{1,32}$/.test(co)) throw Object.assign(new Error('perusahaan tidak sah'), { status: 400 }); return co }
 export const uploadDir = (co) => path.join(KNOWLEDGE, `perusahaan-${coId(co)}`) // dokumen perusahaan; perusahaan lain tidak ikut dibaca
 const sources = (co) => [{ dir: uploadDir(co), tag: 'knowledge', deletable: true }, { dir: path.join(ROOT, 'docs'), tag: 'docs' }, { file: path.join(ROOT, 'README.md'), tag: 'README' }]
 export const EXTS = new Set(['.md', '.txt', '.csv', '.json', '.html', '.htm'])

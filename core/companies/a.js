@@ -57,7 +57,6 @@ export default {
     petaAdmin: 'ID-JK', provinces: /Jakarta|Jawa Barat|Banten/i, cctvFallback: true,
   },
   HUBS, ZONES, CLIENTS, VEHICLES, VENDORS, DRIVERS,
-  DISPATCHER: { id: 'dispatcher', name: 'Dispatcher Demo', pin: '0000' },
   CS_ACCOUNT: { id: 'cs', name: 'Customer Service', pin: '5050' },
   orders: { n: 30, seed: 11, prefix: 'ORD-', start: 3100 },
   csvSample: ['ORD-9001,Klien A (FMCG),Cakung,Menteng,850,15', 'ORD-9002,Klien B (Elektronik),Cengkareng,BSD,1200,17'],

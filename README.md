@@ -14,23 +14,30 @@ memantau pelaksanaannya di peta, dan **selalu menunggu persetujuan manusia** seb
 
 ```bash
 npm install                            # memasang ketiga workspace sekaligus
-cp backend/.env.example backend/.env   # opsional: LLM_API_KEY (fitur AI), TRAFFIC_API_KEY (lalu lintas), ROUTING_URL (jarak jalan)
+npm run db:start                       # PostgreSQL lokal di .pgdata/ (127.0.0.1:54329), memakai binary PostgreSQL di mesin ini
+cp backend/.env.example backend/.env   # DATABASE_URL dan TEST_DATABASE_URL sudah menunjuk ke PostgreSQL lokal itu;
+                                       # opsional: LLM_API_KEY (fitur AI), TRAFFIC_API_KEY (lalu lintas), ROUTING_URL (jarak jalan)
+npm run admin -- seed-demo             # perusahaan demo a dan b + akun dispatcher, dispatcher-b (kata sandi tampil sekali)
 npm run dev                            # backend http://127.0.0.1:8787 + frontend http://localhost:5173 (proksi /api ke backend)
-npm test                               # uji logika core dan API backend (node --test)
+npm test                               # uji logika core dan API backend (API dilewati bila TEST_DATABASE_URL kosong)
 npm run build                          # hasil frontend di frontend/dist/
 npm start                              # backend menyajikan API dan frontend/dist di http://127.0.0.1:8787
+npm run db:stop                        # hentikan PostgreSQL lokal
 ```
 
-Butuh Node 20.12 atau lebih baru, dan koneksi internet untuk font (Google Fonts), tile peta (OpenFreeMap), video CCTV, dan data cuaca.
-Bagian bisa dijalankan sendiri-sendiri: `npm run dev:backend` dan `npm run dev:frontend`.
+Butuh Node 20.12 atau lebih baru, PostgreSQL (binary `initdb`/`pg_ctl` untuk `db:start`, atau server PostgreSQL sendiri lewat
+`DATABASE_URL`), dan koneksi internet untuk font, tile peta, video CCTV, dan data cuaca. Akun dispatcher dikelola lewat CLI:
+`npm run admin -- user add <perusahaan> <username> "<nama>"`, `user password <username>`, `user disable <username>`, `user list`.
+Deploy ke VPS dengan Docker: [docs/deploy.md](docs/deploy.md).
 
-**Frontend dan backend terpisah.** Frontend (React + Vite) menjalankan semua perhitungan (solver, margin, skor vendor,
-penghematan, prediksi) di browser dan menyimpan data di `localStorage` per perusahaan. Backend (Express) memegang kunci API dan
-melayani fitur AI (LAKA, agen tarif, catatan prediksi, CCTV AI), proksi BMKG, dan lalu lintas TomTom. Tanpa kunci API, fitur itu
-menampilkan "belum aktif" atau galat; solver dan fitur lain tetap jalan. **Backend belum punya autentikasi maupun basis data**,
-jadi bawaannya hanya mendengar di 127.0.0.1. Rencana backend permanen: [docs/panduan-backend.md](docs/panduan-backend.md).
+**Frontend, backend, dan database.** Frontend (React + Vite) menjalankan perhitungan (solver, margin, skor vendor, penghematan,
+prediksi) di browser. Backend (Express + PostgreSQL) memegang login dispatcher, menyimpan data konsol per perusahaan (order
+harian, armada, vendor, tarif, asumsi biaya, keputusan nyata, `decision_record`, dan jejak keputusan yang hanya bisa ditambah),
+dan melayani fitur AI, proksi BMKG, lalu lintas, dan jarak jalan. Semua `/api` kecuali login butuh sesi, dan data selalu dibatasi
+pada perusahaan akun yang login. Tanpa kunci API, fitur AI dan lalu lintas menampilkan "belum aktif"; solver tetap jalan.
+Driver dan CS masih akun demo (PIN di kode) dan bertukar data antar-tab di browser yang sama; ini pindah ke server di Tahap 4.
 
-CCTV AI butuh `ffmpeg` dari paket `ffmpeg-static`. Bila npm memblokir skrip instalasinya, jalankan `npm install-scripts approve ffmpeg-static` lalu `npm install` lagi.
+CCTV AI butuh `ffmpeg`: dari sistem lewat `FFMPEG_PATH`, atau dari paket `ffmpeg-static` (bila npm memblokir skrip instalasinya, jalankan `npm install-scripts approve ffmpeg-static` lalu `npm install` lagi).
 
 ---
 
@@ -59,7 +66,7 @@ yang mengeluarkan kendaraan GO-CDD-01 dari armada dan memaksa solver menghitung 
 ## Fitur per halaman
 
 ### Layar login
-Halaman pertama: masuk dengan akun dispatcher atau driver (lihat bagian 7).
+Halaman pertama. **Dispatcher** masuk dengan akun dari server (nama pengguna dan kata sandi, dibuat admin lewat CLI; lima kali salah dalam 15 menit dikunci sementara). **Driver dan CS** masuk dengan akun demo ber-PIN (lihat bagian 7).
 
 ### 1. Pusat Keputusan
 Halaman kerja utama dispatcher.
@@ -147,7 +154,7 @@ Menjamin hanya data yang layak yang dihitung solver.
 ### 7. Login dan halaman Tugas Saya (driver)
 Lacakin satu situs dengan **login**; peran menentukan halaman yang dibuka. Tidak ada aplikasi terpisah.
 
-- **Layar login** (nama pengguna dan PIN). Akun demo tertera di daftar *Akun demo* pada layar login: satu akun **dispatcher**, satu akun **Customer Service** (`cs` / `5050`), dan enam akun **driver** (satu per armada sendiri). **Ini akun demo dan bukan autentikasi yang aman**: PIN tersimpan di kode. Sistem sungguhan memakai server, kata sandi ter-hash, dan token.
+- **Layar login** (nama pengguna dan PIN). Akun demo driver dan CS tertera di daftar *Akun demo driver dan CS* pada layar login: satu akun **Customer Service** (`cs` / `5050`) dan enam akun **driver** (satu per armada sendiri). **Ini akun demo dan bukan autentikasi yang aman**: PIN tersimpan di kode. Dispatcher sudah memakai akun server dengan kata sandi ter-hash; driver dan CS menyusul di Tahap 4.
 - **Dispatcher** masuk ke konsol (halaman 1 sampai 6 di atas). Tombol **Keluar** ada di sidebar.
 - **Driver** masuk ke halaman **Tugas Saya** dalam shell yang sama:
   - Tiga ringkasan: status tugas, stop selesai, dan status berbagi lokasi.
@@ -229,14 +236,14 @@ E estimasi emisi, R nilai harapan penalti SLA; semuanya dikonversi ke rupiah-eku
 
 - Data, tarif, dan posisi kendaraan **simulasi**. Angka selisih biaya (puluhan persen) adalah hasil asumsi pada data contoh, **bukan klaim penghematan**.
 - Di data contoh, ketiga skenario sering menghasilkan rencana yang sama karena biaya dan emisi sejalan. Layar Rencana menyebutkannya.
-- **Backend belum punya basis data maupun autentikasi.** Data tersimpan di `localStorage` per perusahaan; dispatcher, driver, dan CS harus di **browser yang sama** (tab berbeda). Order, armada, dan vendor yang diimpor kembali ke data contoh saat halaman dimuat ulang.
+- **Data konsol dispatcher tersimpan di PostgreSQL**, tetapi rencana untuk driver, posisi, tiket, dan pesan masih bertukar lewat `localStorage` antar-tab, jadi dispatcher, driver, dan CS harus di **browser yang sama** (tab berbeda). Solver tetap berjalan di browser.
 - Fitur AI dan lalu lintas butuh backend Express berjalan dengan kunci API di `backend/.env`. Model bahasa dipakai di LAKA, agen tarif, catatan prediksi, dan CCTV AI; **angka tetap dihitung kode**. Penjelasan "Mengapa rencana ini" adalah templat.
 - Jarak jalan dari OSRM hanya aktif bila `ROUTING_URL` diisi; tanpa itu jarak memakai garis lurus × 1,3. Waktu tempuh tetap memakai kecepatan rata-rata 28 km/j (durasi dari OSRM adalah kondisi lancar dan terlalu optimistis untuk jam kerja). **Privasi:** koordinat hub dan tujuan dikirim ke mesin rute; server demo publik hanya untuk data contoh, untuk data pelanggan jalankan OSRM sendiri.
 - Asumsi biaya di panel margin juga dipakai solver; mengubahnya menyusun ulang alokasi.
 - Faktor kecepatan cuaca, lalu lintas, dan CCTV, bobot skor vendor, serta ambang tarif adalah **asumsi tim**, belum dikalibrasi.
 - Tidak ada integrasi WhatsApp: pesan ke vendor hanya draf yang dikirim manusia.
 - GPS hanya berasal dari ponsel driver (jika diizinkan) pada browser yang sama dengan konsol; tanpa itu posisi disimulasikan.
-- Login (dispatcher, Customer Service, driver) adalah demo di sisi klien (PIN di kode, sesi per tab), bukan keamanan sungguhan.
+- Login driver dan Customer Service masih demo di sisi klien (PIN di kode, sesi per tab). Login dispatcher memakai server (scrypt, sesi cookie httpOnly 12 jam tanpa aktivitas, paling lama 7 hari). Belum ada pemulihan kata sandi mandiri: admin menggantinya lewat CLI.
 - Terjemahan EN hanya mencakup navigasi, judul, dan status.
 - Peta mengambil tile dari OpenFreeMap; video CCTV bergantung pada server operator. Katalog CCTV hanya mencakup Jabodetabek.
 
@@ -328,6 +335,9 @@ frontend/                        @lacakin/frontend: React 18 + Vite
         Thread.jsx               percakapan (tiket dan jalur pesan)
       hooks/
         useShared.js             data bersama antar-tab (dari core/store.js)
+      server/
+        api.js                   klien /api: cookie sesi, login, keluar, kembali ke login saat 401
+        serverState.js           data konsol dari server: muat sekali, simpan dokumen dengan jeda, jejak hanya tambah
         useWeather.js, useTraffic.js, useVision.js
                                  hook React di atas langganan core/weather.js, traffic.js, vision.js
       map/
@@ -348,7 +358,14 @@ backend/                         @lacakin/backend: Express 5; satu-satunya tempa
     vision.js                    CCTV AI: ambil frame HLS dengan ffmpeg, lalu model penglihatan
     traffic.js                   proksi TomTom Traffic Flow, dengan cache
     routing.js                   matriks jarak dari mesin rute OSRM (ROUTING_URL), dipecah per blok, dengan cache
-tests/                           uji node --test: logika core/ (menstub localStorage/sessionStorage) dan API backend
+    db.js                        koneksi PostgreSQL, migrasi berurutan, transaksi
+    auth.js                      login dispatcher: scrypt, sesi di database (hash token), batas percobaan, cek asal permintaan
+    data.js                      /api/state, dokumen per perusahaan, order harian, jejak keputusan, decision_record
+  migrations/001_init.sql        skema: company, app_user, user_session, company_doc, order_upload, decision_record, audit_log
+  scripts/admin.js               CLI: migrate, company add, user add|password|disable|enable|list, seed-demo
+scripts/pg-local.mjs             PostgreSQL lokal untuk pengembangan (npm run db:start / db:stop)
+Dockerfile, docker-compose.yml   image aplikasi dan compose untuk VPS (PostgreSQL, aplikasi, OSRM opsional)
+tests/                           uji node --test: logika core/ (menstub localStorage/sessionStorage) dan API backend (PostgreSQL)
 docs/                            panduan backend, fitur baru, alur pengguna
 ```
 

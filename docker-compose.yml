@@ -1,0 +1,54 @@
+# Lacakin di VPS: PostgreSQL + aplikasi (+ OSRM opsional). Panduan lengkap: docs/deploy.md
+#   1. .env di folder ini:   POSTGRES_PASSWORD=<acak, huruf dan angka saja>
+#   2. backend/.env:         kunci API (LLM_API_KEY, TRAFFIC_API_KEY, ROUTING_URL) dari backend/.env.example
+#   3. docker compose up -d --build
+#   4. docker compose exec app node backend/scripts/admin.js company add <id> "<nama>"   (lalu: user add ...)
+# Aplikasi hanya mendengar di 127.0.0.1:8787 pada host; pasang Caddy/nginx dengan HTTPS di depannya.
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: lacakin
+      POSTGRES_USER: lacakin
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?isi POSTGRES_PASSWORD di .env sebelah docker-compose.yml}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lacakin -d lacakin"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file:
+      - path: backend/.env
+        required: false
+    environment:
+      DATABASE_URL: postgres://lacakin:${POSTGRES_PASSWORD}@db:5432/lacakin
+      HOST: 0.0.0.0
+      TRUST_PROXY: "1"        # satu reverse proxy (Caddy/nginx) di depan: IP klien dan https asli dipakai
+      COOKIE_SECURE: "1"      # cookie sesi hanya lewat HTTPS
+    ports:
+      - "127.0.0.1:8787:8787"
+    volumes:
+      - ./knowledge:/app/knowledge   # dokumen perusahaan untuk LAKA (tidak masuk image)
+
+  # Jarak jalan untuk data pelanggan tanpa mengirim koordinat ke pihak ketiga. Siapkan data di ./osrm (docs/deploy.md),
+  # jalankan dengan: docker compose --profile osrm up -d, lalu ROUTING_URL=http://osrm:5000 di backend/.env
+  osrm:
+    profiles: ["osrm"]
+    image: ghcr.io/project-osrm/osrm-backend
+    restart: unless-stopped
+    command: osrm-routed --algorithm mld --max-table-size 200 /data/java-latest.osrm
+    volumes:
+      - ./osrm:/data
+
+volumes:
+  pgdata:

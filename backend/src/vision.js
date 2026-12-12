@@ -6,8 +6,10 @@ import { promisify } from 'node:util'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import ffmpegPath from 'ffmpeg-static'
+import ffmpegStatic from 'ffmpeg-static'
 import { CCTV_BY_HUB } from '@lacakin/core/cctv/cctv.js'
+// ffmpeg dari sistem (FFMPEG_PATH, mis. di Docker lewat apt) atau dari paket ffmpeg-static
+const ffmpegBin = () => { const b = process.env.FFMPEG_PATH || ffmpegStatic; if (!b) throw Object.assign(new Error('ffmpeg tidak tersedia (isi FFMPEG_PATH atau setujui skrip instal ffmpeg-static)'), { status: 503 }); return b }
 
 const run = promisify(execFile)
 const get = async (url, ms = 9000) => { const r = await fetch(url, { signal: AbortSignal.timeout(ms) }); if (!r.ok) throw new Error(`HTTP ${r.status}`); return r }
@@ -45,7 +47,7 @@ async function grabFrames(cam) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lacakin-cv-'))
   try {
     fs.writeFileSync(path.join(dir, 'in.ts'), Buffer.concat(bufs))
-    await run(ffmpegPath, ['-y', '-loglevel', 'error', '-i', path.join(dir, 'in.ts'), '-vf', 'fps=1/3,scale=640:-2', '-frames:v', '3', path.join(dir, 'f_%d.jpg')], { timeout: 20000 })
+    await run(ffmpegBin(), ['-y', '-loglevel', 'error', '-i', path.join(dir, 'in.ts'), '-vf', 'fps=1/3,scale=640:-2', '-frames:v', '3', path.join(dir, 'f_%d.jpg')], { timeout: 20000 })
     const frames = fs.readdirSync(dir).filter((f) => f.endsWith('.jpg')).sort().map((f) => fs.readFileSync(path.join(dir, f)))
     if (!frames.length) throw new Error('tidak ada frame')
     return frames

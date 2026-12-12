@@ -1,6 +1,6 @@
 // Aplikasi Express Lacakin. Semua rute di bawah /api; frontend (React + Vite) memanggilnya lewat proksi Vite saat
 // pengembangan, atau dari asal yang sama bila backend menyajikan hasil build frontend (npm start).
-// Belum ada autentikasi: jangan buka server ini ke jaringan publik (bawaan hanya 127.0.0.1).
+// Semua /api kecuali /api/auth/login dan /api/health butuh sesi dispatcher; data selalu dibatasi pada perusahaan sesi.
 import fs from 'node:fs'
 import path from 'node:path'
 import express from 'express'
@@ -9,22 +9,38 @@ import { listDocs, saveDoc, deleteDoc } from './kb.js'
 import { CAMERAS, scan, cached } from './vision.js'
 import { flow as flowTraffic } from './traffic.js'
 import { routingStatus, table as routeTable } from './routing.js'
+import { authRoutes, sameOrigin } from './auth.js'
+import { dataRoutes } from './data.js'
 
 const httpError = (status, message) => Object.assign(new Error(message), { status })
-const company = (req) => (typeof req.query.co === 'string' ? req.query.co : undefined) // perusahaan aktif untuk dokumen LAKA
+const company = (req) => req.user.companyId // perusahaan dari sesi login, tidak pernah dari browser
 
-// env: variabel lingkungan (kunci API dll.). opts.serveDir: folder hasil build frontend yang ikut disajikan (opsional).
-export function createApp(env, { serveDir = null } = {}) {
+// env: variabel lingkungan (kunci API dll.). opts.db: pg.Pool (wajib). opts.serveDir: folder hasil build frontend (opsional).
+export function createApp(env, { db, serveDir = null } = {}) {
+  if (!db) throw new Error('createApp butuh koneksi database (opts.db)')
   const app = express()
   app.disable('x-powered-by')
-  const small = express.json({ limit: '20kb' }), big = express.json({ limit: '3mb' })
+  if (env.TRUST_PROXY) app.set('trust proxy', /^\d+$/.test(env.TRUST_PROXY) ? Number(env.TRUST_PROXY) : env.TRUST_PROXY) // di belakang Caddy/nginx: IP dan https asli
+  app.use((_req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff')
+    res.setHeader('X-Frame-Options', 'DENY')
+    res.setHeader('Referrer-Policy', 'same-origin')
+    next()
+  })
+  const small = express.json({ limit: '20kb' }), big = express.json({ limit: '3mb' }), json = express.json({ limit: '2mb' })
   const ok = (fn) => async (req, res) => res.json(await fn(req)) // Express 5 meneruskan galat async ke penangan galat
+
+  app.use('/api', (_req, res, next) => { res.setHeader('Cache-Control', 'no-store'); next() })
+  app.use('/api', sameOrigin(env))
+  app.get('/api/health', ok(async () => { await db.query('SELECT 1'); return { ok: true } }))
+  authRoutes(app, db, env, { json: small }) // setelah ini, semua /api butuh sesi
+  dataRoutes(app, db, { json, small })
 
   // ---- agen LLM: LAKA, draf tarif, pembacaan balasan vendor, catatan prediksi ----
   app.post('/api/agent/:fn', small, ok((req) => {
     const h = Object.hasOwn(HANDLERS, req.params.fn) ? HANDLERS[req.params.fn] : null
     if (!h) throw httpError(404, 'tidak ditemukan')
-    return h(env, req.body ?? {})
+    return h(env, { ...(req.body ?? {}), company: company(req) })
   }))
 
   // ---- dokumen perusahaan untuk LAKA ----

@@ -9,7 +9,7 @@ export default function AuditTrail() {
     <section className="card audit" aria-labelledby="audit-t">
       <div className="ch"><ScrollText size={16} color="#64748B" /><div><div className="eyebrow">Audit</div><div id="audit-t" className="ttl">Jejak keputusan</div></div>
         <button className="btn right" disabled={!log.length} onClick={() => download(`jejak-keputusan-${dayStamp()}.csv`, auditCsv(log))}><Download size={14} /> Unduh CSV</button></div>
-      <p className="au-note">Siapa menyetujui apa, di skenario mana, dan alasannya. Tersimpan di peramban ini per perusahaan (500 catatan terakhir). Bila AI keliru, di sini terlihat siapa yang memutuskan.</p>
+      <p className="au-note">Siapa menyetujui apa, di skenario mana, dan alasannya. Tersimpan di server per perusahaan dan hanya bisa ditambah, tidak bisa diubah atau dihapus (tampil 500 catatan terakhir). Bila AI keliru, di sini terlihat siapa yang memutuskan.</p>
       <div className="au-table" role="table" aria-label="Jejak keputusan">
         <div className="au-row h" role="row"><span role="columnheader">Waktu</span><span role="columnheader">Oleh · skenario</span><span role="columnheader">Keputusan</span></div>
         {log.slice(0, 30).map((l, i) => (

@@ -67,7 +67,7 @@ export default function SavingsReport() {
         )}
         <div className="sv-foot">
           <button className="btn" onClick={makeSampleHistory} disabled={!plan}>Tambah riwayat contoh (simulasi)</button>
-          <button className="btn" onClick={clearDecisions}><Trash2 size={13} /> Hapus riwayat</button>
+          <button className="btn" onClick={clearDecisions}><Trash2 size={13} /> Hapus riwayat simulasi</button>
         </div>
       </>}
     </section>

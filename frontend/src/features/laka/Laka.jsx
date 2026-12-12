@@ -4,7 +4,7 @@ import { useApp } from '../../shared/components/ui.jsx'
 import { useWeather } from '../../shared/hooks/useWeather.js'
 import { useVision } from '../../shared/hooks/useVision.js'
 import { predictRoutes, toBrief } from '@lacakin/core/predict.js'
-import { COMPANY, activeCompanyId } from '@lacakin/core/data.js'
+import { COMPANY } from '@lacakin/core/data.js'
 import { daySummary } from '@lacakin/core/dayEnd.js'
 import { PRESETS } from '@lacakin/core/solver.js'
 import { buildInboxCards } from './inboxCards.js'
@@ -38,9 +38,9 @@ function Sources({ items }) {
 function DocsPanel({ onClose }) {
   const [docs, setDocs] = useState(null)
   const [err, setErr] = useState(null)
-  const load = () => fetch(`/api/kb/list?co=${activeCompanyId()}`).then((r) => r.json()).then((j) => setDocs(j.docs ?? [])).catch((e) => setErr(e.message))
+  const load = () => fetch('/api/kb/list').then((r) => r.json()).then((j) => setDocs(j.docs ?? [])).catch((e) => setErr(e.message))
   useEffect(() => { load() }, [])
-  const call = async (path, body) => { const r = await fetch(`/api/kb/${path}?co=${activeCompanyId()}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || `Gagal (${r.status})`) }
+  const call = async (path, body) => { const r = await fetch(`/api/kb/${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || `Gagal (${r.status})`) }
   const upload = async (e) => {
     setErr(null)
     for (const f of [...e.target.files]) { try { await call('upload', { name: f.name, text: await f.text() }) } catch (x) { setErr(`${f.name}: ${x.message}`) } }

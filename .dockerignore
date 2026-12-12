@@ -1,0 +1,15 @@
+.git
+node_modules
+**/node_modules
+.pgdata
+.env
+.env.*
+**/.env
+**/.env.*
+!**/.env.example
+knowledge
+osrm
+frontend/dist
+tests
+logo
+*.log

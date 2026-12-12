@@ -42,7 +42,6 @@ export function genOrders(n = CO.orders.n, seed = CO.orders.seed) {
 // Akun DEMO. PIN disimpan di kode dan hanya untuk demo: ini BUKAN autentikasi yang aman.
 // Satu driver per armada sendiri; truk vendor dikemudikan driver vendor dan tidak punya akun.
 export const DRIVERS = CO.DRIVERS
-export const DISPATCHER = CO.DISPATCHER
 export const CS_ACCOUNT = CO.CS_ACCOUNT
 export const driverOf = (vehicleId) => DRIVERS.find((d) => d.vehicle === vehicleId) ?? null
 

@@ -4,8 +4,8 @@ Satu berkas per perusahaan. Ubah data satu perusahaan hanya di berkasnya sendiri
 
 | Berkas | Perusahaan | Wilayah | Akun demo | Dokumen LAKA |
 |---|---|---|---|---|
-| `a.js` | PT Nusantara Lintas Logistik | Jabodetabek | dispatcher / cs / driver (budi, siti, ...) | `knowledge/perusahaan-a/` |
-| `b.js` | PT Parahyangan Kargo Mandiri | Bandung Raya | dispatcher-b / cs-b / driver (asep, ujang, ...) | `knowledge/perusahaan-b/` |
+| `a.js` | PT Nusantara Lintas Logistik | Jabodetabek | cs / driver (budi, siti, ...) | `knowledge/perusahaan-a/` |
+| `b.js` | PT Parahyangan Kargo Mandiri | Bandung Raya | cs-b / driver (asep, ujang, ...) | `knowledge/perusahaan-b/` |
 
 Tiap berkas memuat: meta (nama, pusat peta, provinsi BMKG, kode PetaBencana), hub, zona, klien, armada, vendor, driver, akun,
 pembuat order, titik demo CCTV AI (`cvDemo`), titik demo hujan dan banjir (`wxDemo`), dan kamera CCTV per hub (`cctvByHub`).
