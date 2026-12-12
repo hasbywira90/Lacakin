@@ -2,6 +2,7 @@
 // sebagai USULAN AWAL untuk besok. Pendapatan per order belum ada di data, jadi ukuran "untung/rugi" di sini
 // adalah selisih biaya terhadap rencana manual, bukan margin.
 import { K, PRESETS } from './solver.js'
+import { fmtJam } from './data.js'
 import { slowFactor } from './tracking.js'
 
 // Realisasi simulasi: tiap kendaraan sendiri berjalan slowFactor× lebih lambat dari rencana (sama dengan peta pelacakan).
@@ -43,7 +44,7 @@ export function ordersCsv({ plan, vendors }, sum) {
     const o = r.order
     const who = r.own ? r.resId : vendors.find((v) => v.id === r.resId)?.name ?? r.resId
     const hasil = r.status === 'tidak-layak' ? 'tidak layak (tidak dihitung)' : late.has(o.id) ? 'terlambat' : 'tepat waktu'
-    return [o.id, o.client, o.hub, o.dest, o.kg, o.deadline + ':00', who, r.own ? 'armada sendiri' : 'vendor', r.km != null ? r.km.toFixed(1) : '', Math.round(r.cost ?? 0), r.slack.toFixed(2), r.status, hasil]
+    return [o.id, o.client, o.hub, o.dest, o.kg, fmtJam(o.deadline), who, r.own ? 'armada sendiri' : 'vendor', r.km != null ? r.km.toFixed(1) : '', Math.round(r.cost ?? 0), r.slack.toFixed(2), r.status, hasil]
   })
   return toCsv([head, ...rows])
 }

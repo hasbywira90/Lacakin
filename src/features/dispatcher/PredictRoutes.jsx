@@ -5,6 +5,7 @@ import { useWeather } from '../../shared/hooks/useWeather.js'
 import { useVision } from '../../shared/hooks/useVision.js'
 import { useTraffic } from '../../shared/hooks/useTraffic.js'
 import { predictRoutes, toBrief, fmtH } from '../../core/predict.js'
+import { fmtJam } from '../../core/data.js'
 import { analyseRoutes } from '../../core/predictAgent.js'
 
 const RISK = { tinggi: ['Tinggi', '#DC2626'], sedang: ['Mepet', '#B45309'], rendah: ['Aman', '#15803D'] }
@@ -73,7 +74,7 @@ export default function PredictRoutes() {
                   <td><span className="rk" style={{ color: rc }}><i style={{ background: rc }} />{rl}</span></td>
                 </tr>,
                 isOpen && <tr key={p.key + 'd'} className="pd"><td colSpan={4}>
-                  {p.stops.map((s, i) => <div className="pst" key={s.order.id}><span>{i + 1}. {s.order.dest}</span><span className="mono">{fmtH(s.arriveBase)}{s.delayMin >= 1 ? ` → ${fmtH(s.arriveWx)}` : ''} / batas {s.order.deadline}:00</span>{(s.cond.rain || s.cond.flood || s.cond.cctv || s.cond.traffic) && <em>{[s.cond.flood ? 'banjir dilaporkan' : s.cond.rain?.label, s.cond.traffic ? `Lalu lintas: ${s.cond.traffic.label}` : null, s.cond.cctv ? `CCTV: ${s.cond.cctv.label}${s.cond.cctv.simulated ? ' (simulasi)' : ''}` : null].filter(Boolean).join(' · ')}</em>}</div>)}
+                  {p.stops.map((s, i) => <div className="pst" key={s.order.id}><span>{i + 1}. {s.order.dest}</span><span className="mono">{fmtH(s.arriveBase)}{s.delayMin >= 1 ? ` → ${fmtH(s.arriveWx)}` : ''} / batas {fmtJam(s.order.deadline)}</span>{(s.cond.rain || s.cond.flood || s.cond.cctv || s.cond.traffic) && <em>{[s.cond.flood ? 'banjir dilaporkan' : s.cond.rain?.label, s.cond.traffic ? `Lalu lintas: ${s.cond.traffic.label}` : null, s.cond.cctv ? `CCTV: ${s.cond.cctv.label}${s.cond.cctv.simulated ? ' (simulasi)' : ''}` : null].filter(Boolean).join(' · ')}</em>}</div>)}
                   <div className="pnote">{n?.note ? <><Sparkles size={11} /> {n.note}{n.action && <b> Usulan: {n.action}</b>}</> : ai.state === 'loading' ? <span className="faint">Agen sedang menulis catatan…</span> : <span className="faint">{n?.dropped ? 'Catatan AI dibuang karena memuat angka di luar data.' : 'Tidak ada catatan AI untuk rute ini.'}</span>}</div>
                 </td></tr>,
               ]

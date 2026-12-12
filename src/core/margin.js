@@ -8,7 +8,7 @@
 // Dengan asumsi bawaan, biaya ini sama persis dengan biaya di solver. Mengubah asumsi hanya mengubah hitungan margin,
 // bukan alokasi yang sudah disusun solver.
 import { K, legKm } from './solver.js'
-import { HUBS, ZONES } from './data.js'
+import { HUBS, orderPos } from './data.js'
 
 export const defaultAssumptions = () => ({
   fuelPrice: K.fuelPrice, maintPerKm: K.maintPerKm, driverPerHour: K.driverPerHour, fixedPerDay: { ...K.fixedPerDay },
@@ -90,7 +90,7 @@ export const parseTariff = (text) => {
 export function sampleTariffs(orders, vendors) {
   const out = {}
   for (const o of orders) {
-    const d = legKm(HUBS.find((h) => h.id === o.hub).pos, ZONES[o.dest])
+    const d = legKm(HUBS.find((h) => h.id === o.hub).pos, orderPos(o))
     const ref = Math.min(...vendors.map((v) => Math.max(v.min, v.base + v.perKm * d + v.perKg * o.kg)))
     let h = 0; for (const ch of o.id) h = (h * 31 + ch.charCodeAt(0)) % 1000
     out[o.id] = Math.round((ref * (0.85 + (h / 1000) * 0.55)) / 1000) * 1000

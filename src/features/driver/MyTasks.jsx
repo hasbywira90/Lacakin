@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ScanLine, MessageSquare, Check, Send, Headset, Route, Play, CircleStop, MapPin, Package, CheckCircle2, TriangleAlert, Satellite, Navigation, Radio, Clock, Gauge, X } from 'lucide-react'
-import { COMPANY, ISSUE_TYPES, fmtN } from '../../core/data.js'
+import { COMPANY, ISSUE_TYPES, fmtN, fmtJam } from '../../core/data.js'
 import { K } from '../../core/solver.js'
 import { buildTrack, trackAt, fmtClock } from '../../core/tracking.js'
 import { getAck, setAck, postDriver, clearDriver, createTicket, addMessage, postScan, postChat } from '../../core/store.js'
@@ -217,7 +217,7 @@ export default function MyTasks({ me, onStatus }) {
                   <span><span className="code">{o.id}</span><div className="sm">{o.client}</div></span>
                   <span className="mono" style={{ textAlign: 'right' }}>{fmtN(o.kg)} kg</span>
                   <span className="mono">{planned[i] ? fmtClock(planned[i].plan) : '—'}</span>
-                  <span className="mono">{o.deadline}:00</span>
+                  <span className="mono">{fmtJam(o.deadline)}</span>
                 </div>
               )
             })}

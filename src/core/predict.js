@@ -1,6 +1,6 @@
 // Prediksi rute: ETA tiap stop dengan penundaan cuaca. DIHITUNG KODE (deterministik), bukan ditebak LLM.
 // Faktor kecepatan di bawah adalah ASUMSI tim, belum dikalibrasi dengan data pengiriman nyata.
-import { HUBS, ZONES } from './data.js'
+import { HUBS, orderPos } from './data.js'
 import { K, legKm } from './solver.js'
 import { WX_POINTS } from './weather.js'
 import { LEVELS } from './traffic.js'
@@ -58,7 +58,7 @@ function simulate(start, departH, orders, wx) {
   let cur = start, tBase = departH, tWx = departH
   const out = []
   for (const o of orders) {
-    const dest = ZONES[o.dest], d = legKm(cur, dest)
+    const dest = orderPos(o), d = legKm(cur, dest)
     const c = conditionAt(wx, dest), c0 = conditionAt(wx, cur)
     const f = Math.min(c.factor, c0.factor) // leg dipengaruhi kondisi terburuk di ujung mana pun
     tBase += d / K.speedKmh; tWx += d / (K.speedKmh * f)

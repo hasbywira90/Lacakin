@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { Database, Truck, FileUp, FileDown, RotateCcw, CheckCircle2, TriangleAlert, XCircle, Clock } from 'lucide-react'
 import { useApp } from '../../shared/components/ui.jsx'
 import { fleetTemplate, vendorTemplate } from '../../core/importFleet.js'
-import { csvTemplate, HUBS, RATE_STALE_DAYS, fmtN } from '../../core/data.js'
+import { csvTemplate, HUBS, RATE_STALE_DAYS, fmtN, fmtJam } from '../../core/data.js'
 import { downloadText } from '../../shared/utils/util.js'
 
 const LV = { ok: ['good', 'Diterima'], warn: ['warn', 'Ditandai'], error: ['crit', 'Ditolak'] }
@@ -103,7 +103,7 @@ export default function DataPage() {
         {!v && (
           <div className="ctbl">
             <div className="gr h" style={{ gridTemplateColumns: '110px 1fr 110px 120px 90px 90px' }}><span>Order</span><span>Klien</span><span>Asal</span><span>Tujuan</span><span>kg</span><span>Batas</span></div>
-            {orders.map((o) => <div className="gr" key={o.id} style={{ gridTemplateColumns: '110px 1fr 110px 120px 90px 90px' }}><span className="code">{o.id}</span><span>{o.client}</span><span>{HUBS.find((h) => h.id === o.hub)?.short ?? o.hub}</span><span>{o.dest}</span><span className="mono">{fmtN(o.kg)}</span><span className="mono">{o.deadline}:00</span></div>)}
+            {orders.map((o) => <div className="gr" key={o.id} style={{ gridTemplateColumns: '110px 1fr 110px 120px 90px 90px' }}><span className="code">{o.id}</span><span>{o.client}</span><span>{HUBS.find((h) => h.id === o.hub)?.short ?? o.hub}</span><span>{o.dest}</span><span className="mono">{fmtN(o.kg)}</span><span className="mono">{fmtJam(o.deadline)}</span></div>)}
           </div>
         )}
       </div>

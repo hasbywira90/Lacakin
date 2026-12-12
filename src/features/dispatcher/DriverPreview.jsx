@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { ClipboardList, Map, Activity, Bell, Moon, Sun, X, Check, ScanLine } from 'lucide-react'
-import { fmtN } from '../../core/data.js'
+import { fmtN, fmtJam } from '../../core/data.js'
 import { fmtClock } from '../../core/tracking.js'
 import { stepList } from '../../core/steps.js'
 import Thread from '../../shared/components/Thread.jsx'
@@ -41,7 +41,7 @@ export default function DriverPreview({ d, onClose }) {
                   <h3>{stop.order.dest}</h3>
                   <p>dari {hubName}</p>
                   <div className="dp-kv">
-                    <div><small>Batas tiba</small><b>sebelum {stop.order.deadline}:00 WIB</b></div>
+                    <div><small>Batas tiba</small><b>sebelum {fmtJam(stop.order.deadline)} WIB</b></div>
                     <div><small>Muatan</small><b>{fmtN(stop.order.kg)} kg</b></div>
                     <div><small>Perkiraan tiba</small><b>{fmtClock(stop.arrive)} WIB</b></div>
                     <div><small>Order</small><b>{stop.order.id}</b></div>
@@ -65,7 +65,7 @@ export default function DriverPreview({ d, onClose }) {
                   return (
                     <div key={st.order.id} className={`dp-stop ${done ? 'done' : i === cur ? 'now' : ''}`}>
                       <span>{done ? <Check size={12} /> : i + 1}</span>
-                      <div><b>{st.order.dest}</b><small>Tiba {fmtClock(st.arrive)} · batas {st.order.deadline}:00 · {fmtN(st.order.kg)} kg</small></div>
+                      <div><b>{st.order.dest}</b><small>Tiba {fmtClock(st.arrive)} · batas {fmtJam(st.order.deadline)} · {fmtN(st.order.kg)} kg</small></div>
                       {st.slack < 0 && <em>telat</em>}
                     </div>
                   )

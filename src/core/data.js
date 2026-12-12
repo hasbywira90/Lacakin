@@ -18,6 +18,8 @@ export const ZONES = CO.ZONES          // zona tujuan (kamus untuk validasi CSV)
 export const CLIENTS = CO.CLIENTS      // klien shipper -> penalti SLA per jam keterlambatan (Rp)
 export const VEHICLES = CO.VEHICLES    // armada sendiri; lPerKm = konsumsi solar (L/km), asumsi kasar
 export const VENDORS = CO.VENDORS      // harga per order = max(min, base + perKm*km + perKg*kg)
+// posisi tujuan satu order [lat, lng]: koordinat order (dari kolom lat/lng atau master lokasi) bila ada, selain itu titik zona
+export const orderPos = (o) => o.pos ?? ZONES[o.dest]
 export const RATE_STALE_DAYS = 14
 export const CV_DEMO = CO.cvDemo
 export const CCTV_HUB_CAMS = CO.cctvByHub
@@ -53,6 +55,8 @@ export const CSV_HEADER = 'order_id,klien,asal_hub,tujuan,kg,batas_jam'
 export const csvTemplate = () =>
   [CSV_HEADER + ',tarif_klien', ...CO.csvSample.map((l) => l + ',')].join(String.fromCharCode(10)) // tarif_klien opsional; kosong = belum diisi
 
+// jam desimal -> "HH:MM" (14.5 -> 14:30); batas jam bisa berupa jam bulat atau jam dan menit
+export const fmtJam = (h) => { const m = Math.round(h * 60); return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}` }
 export const fmtRp = (n) => 'Rp ' + new Intl.NumberFormat('id-ID').format(Math.round(n))
 export const fmtJt = (n) => (n >= 1e5 ? `Rp ${(n / 1e6).toFixed(2).replace('.', ',')} jt` : fmtRp(n))
 export const fmtN = (n, d = 0) => new Intl.NumberFormat('id-ID', { maximumFractionDigits: d, minimumFractionDigits: d }).format(n)

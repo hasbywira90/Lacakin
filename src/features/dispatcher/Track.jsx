@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { Play, Pause, Truck, Warehouse, Search, ChevronLeft, ChevronRight, Plus, Minus, Navigation, Layers, Eye, EyeOff, Box, LocateFixed, Video, CloudRain, CloudLightning, Waves, Route, LayoutGrid, TriangleAlert, Siren, Users, Construction, Car, PersonStanding, ScanEye, Check, X, Loader } from 'lucide-react'
 import { useApp } from '../../shared/components/ui.jsx'
-import { COMPANY, HUBS, fmtN, driverOf } from '../../core/data.js'
+import { COMPANY, HUBS, fmtN, fmtJam, driverOf } from '../../core/data.js'
 import { isFresh } from '../../core/store.js'
 import { buildTrack, trackAt, fmtClock } from '../../core/tracking.js'
 import { useBasemap, maplibregl } from '../../shared/map/useBasemap.js'
@@ -356,7 +356,7 @@ export default function Track() {
                             <tr key={st.order.id} className={st.status === 'now' ? 'me' : ''}>
                               <td>{i + 1}</td><td>{st.order.dest}</td><td>{fmtClock(st.plan)}</td>
                               <td style={{ color: st.slack < 0 ? RISK : undefined }}>{fmtClock(st.arrive)}{st.lateMin >= 1 && <small> +{Math.round(st.lateMin)}m</small>}{st.status === 'done' && ' ✓'}</td>
-                              <td>{st.order.deadline}:00</td>
+                              <td>{fmtJam(st.order.deadline)}</td>
                             </tr>
                           ))}
                         </tbody>

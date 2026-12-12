@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { Scale, Lock, CheckCircle2, Info, Plus, Minus, Navigation, Box, Layers, Warehouse, ChevronLeft, ChevronRight, ChevronDown, ChevronUp } from 'lucide-react'
 import { useApp, Logo } from '../../shared/components/ui.jsx'
-import { COMPANY, HUBS, ZONES, fmtJt, fmtN } from '../../core/data.js'
+import { COMPANY, HUBS, orderPos, fmtJt, fmtN, fmtJam } from '../../core/data.js'
 import { PRESETS } from '../../core/solver.js'
 import { fmtPct, pct } from '../../shared/utils/util.js'
 import { useBasemap, maplibregl } from '../../shared/map/useBasemap.js'
@@ -68,8 +68,8 @@ export default function Plan() {
         Object.assign(el.style, { width: '26px', height: '26px', display: 'grid', placeItems: 'center', color: '#fff', font: '700 13px/1 "IBM Plex Sans",sans-serif', zIndex: 2 })
       }
       el.style.setProperty('--c', r.status === 'tidak-layak' ? '#DC2626' : r.own ? vehColor[r.resId] || '#0072BC' : '#B45309')
-      el.title = `${r.order.id} · ${r.order.dest}\n${fmtN(r.order.kg)} kg · batas ${r.order.deadline}:00\n${r.own ? r.resId : S.vendors.find((v) => v.id === r.resId)?.name}\nmargin ${r.slack.toFixed(1)} jam`
-      markers.current.push(new maplibregl.Marker({ element: el }).setLngLat(lnglat(ZONES[r.order.dest])).addTo(mapRef.current))
+      el.title = `${r.order.id} · ${r.order.dest}\n${fmtN(r.order.kg)} kg · batas ${fmtJam(r.order.deadline)}\n${r.own ? r.resId : S.vendors.find((v) => v.id === r.resId)?.name}\nmargin ${r.slack.toFixed(1)} jam`
+      markers.current.push(new maplibregl.Marker({ element: el }).setLngLat(lnglat(orderPos(r.order))).addTo(mapRef.current))
     }
   }, [ready, cur, vehColor, selRoute, mapRef])
 
@@ -78,7 +78,7 @@ export default function Plan() {
     if (!ready || fitted.current) return
     const b = new maplibregl.LngLatBounds()
     HUBS.forEach((h) => b.extend(lnglat(h.pos)))
-    Object.values(ZONES).forEach((z) => b.extend(lnglat(z)))
+    S.orders.forEach((o) => { const p = orderPos(o); if (p) b.extend(lnglat(p)) })
     mapRef.current.fitBounds(b, { padding: { top: 60, bottom: 70, left: 410, right: 450 }, duration: 0, maxZoom: 11.5 })
     fitted.current = true
   }, [ready, mapRef])

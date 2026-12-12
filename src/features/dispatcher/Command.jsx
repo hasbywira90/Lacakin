@@ -3,7 +3,7 @@ import { CheckCircle2, Search, FileDown } from 'lucide-react'
 import { useApp, StatusPill } from '../../shared/components/ui.jsx'
 import { buildInboxCards } from '../laka/inboxCards.js'
 import DecisionCard from '../laka/DecisionCard.jsx'
-import { fmtJt, fmtRp, fmtN } from '../../core/data.js'
+import { fmtJt, fmtRp, fmtN, fmtJam } from '../../core/data.js'
 import { PRESETS, K } from '../../core/solver.js'
 import { COMPONENT_LABEL } from '../../core/vendorScore.js'
 import { downloadText, pct, fmtPct } from '../../shared/utils/util.js'
@@ -83,7 +83,7 @@ export default function Command() {
               {rows.map((r) => (
                 <div className={`gr ${r.status === 'tidak-layak' ? 'bad' : ''}`} key={r.order.id} style={{ gridTemplateColumns: COLS }}>
                   <div><div className="id">{r.order.id}</div><div className="sm">{r.order.client} · {fmtN(r.order.kg)} kg</div></div>
-                  <div>{r.order.dest}<div className="sm">batas {r.order.deadline}:00</div></div>
+                  <div>{r.order.dest}<div className="sm">batas {fmtJam(r.order.deadline)}</div></div>
                   <div className="alloc"><i className={`adot ${r.own ? 'own' : 'vendor'}`} /><div><div className={r.own ? 'code' : 'aname'}>{r.own ? r.resId : vendorName(r.resId).replace(/^Vendor /, '')}</div><div className="sm">{r.own ? 'Armada sendiri' : 'Vendor'}{!r.own && (vendorScores[r.resId]?.score != null ? <span> · skor {vendorScores[r.resId].score}, terlemah: {COMPONENT_LABEL[vendorScores[r.resId].weakest]}</span> : <span> · skor: data belum cukup</span>)}{r.vendorStale && <span className="stale"> · tarif usang</span>}{!r.own && tarifFlags[r.resId]?.status === 'high' && <span className="stale"> · tarif +{Math.round(tarifFlags[r.resId].pct * 100)}% dari biasanya</span>}</div></div></div>
                   <div className="mono" style={{ textAlign: 'right' }}>{fmtRp(margins[r.order.id]?.cost ?? r.cost)}</div>
                   <MarginCell m={margins[r.order.id]} id={r.order.id} onSet={setTariff} />
