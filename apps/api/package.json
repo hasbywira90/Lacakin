@@ -1,0 +1,20 @@
+{
+  "name": "@lacakin/api",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "node --watch src/server.js",
+    "start": "node src/server.js --serve-frontend",
+    "admin": "node scripts/admin.js",
+    "test": "node --test test/"
+  },
+  "dependencies": {
+    "@lacakin/core": "*",
+    "express": "^5.3.0",
+    "ffmpeg-static": "^5.3.0",
+    "pg": "^8.23.1"
+  },
+  "description": "API Lacakin (Express + PostgreSQL): login dispatcher, data per perusahaan, AI, proksi data luar.",
+  "main": "src/server.js"
+}

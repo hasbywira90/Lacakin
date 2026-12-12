@@ -1,9 +1,9 @@
-// npm run dev: menjalankan backend (Express) dan frontend (Vite) bersamaan. Ctrl+C menghentikan keduanya.
+// npm run dev: menjalankan API (Express) dan web (Vite) bersamaan. Ctrl+C menghentikan keduanya.
 import { spawn } from 'node:child_process'
 
 const procs = [
-  ['backend', 'npm run dev -w @lacakin/backend'],
-  ['frontend', 'npm run dev -w @lacakin/frontend'],
+  ['api', 'npm run dev -w @lacakin/api'],
+  ['web', 'npm run dev -w @lacakin/web'],
 ].map(([name, cmd]) => {
   // perintah tetap (bukan masukan pengguna); shell diperlukan untuk menjalankan npm.cmd di Windows
   const p = spawn(cmd, { stdio: 'inherit', shell: true })

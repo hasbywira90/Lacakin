@@ -11,3 +11,6 @@ knowledge/
 
 # PostgreSQL lokal untuk pengembangan (scripts/pg-local.mjs)
 .pgdata/
+
+# data jalan OSRM yang disiapkan untuk deploy (besar, diunduh dari Geofabrik)
+deploy/osrm/

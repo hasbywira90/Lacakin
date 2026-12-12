@@ -40,7 +40,7 @@ Keputusan sendiri atau vendor sebagai inti produk, bukan sekadar optimasi rute. 
 
 Mengikat (dikonfirmasi pengguna): maskot burung hantu LAKA (burung hantu biru, rompi oranye, papan klip dengan tanda centang), dan Bahasa Indonesia yang ringkas.
 
-Tidak ditandai mengikat: logo pin hijau Lacakin yang sudah ada (logo/lacakin-ikon.svg) dan nama produk "Lacakin" ada di kode, tetapi pengguna tidak memilihnya sebagai batasan visual.
+Tidak ditandai mengikat: logo pin hijau Lacakin yang sudah ada (assets/lacakin-ikon.svg) dan nama produk "Lacakin" ada di kode, tetapi pengguna tidak memilihnya sebagai batasan visual.
 
 ## Evidence on Hand
 

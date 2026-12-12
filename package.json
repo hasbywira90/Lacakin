@@ -4,21 +4,22 @@
   "version": "0.1.0",
   "type": "module",
   "workspaces": [
-    "core",
-    "frontend",
-    "backend"
+    "packages/*",
+    "apps/*"
   ],
   "engines": {
     "node": ">=20.12"
   },
   "scripts": {
     "dev": "node scripts/dev.mjs",
-    "dev:frontend": "npm run dev -w @lacakin/frontend",
-    "dev:backend": "npm run dev -w @lacakin/backend",
-    "build": "npm run build -w @lacakin/frontend",
-    "start": "npm run start -w @lacakin/backend",
-    "test": "node --test tests/",
-    "admin": "npm run admin -w @lacakin/backend --",
+    "dev:web": "npm run dev -w @lacakin/web",
+    "dev:api": "npm run dev -w @lacakin/api",
+    "build": "npm run build -w @lacakin/web",
+    "start": "npm run start -w @lacakin/api",
+    "test": "node --test packages/core/test/ apps/api/test/",
+    "test:core": "npm test -w @lacakin/core",
+    "test:api": "npm test -w @lacakin/api",
+    "admin": "npm run admin -w @lacakin/api --",
     "db:start": "node scripts/pg-local.mjs start",
     "db:stop": "node scripts/pg-local.mjs stop"
   }

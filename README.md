@@ -13,16 +13,16 @@ memantau pelaksanaannya di peta, dan **selalu menunggu persetujuan manusia** seb
 ## Menjalankan
 
 ```bash
-npm install                            # memasang ketiga workspace sekaligus
-npm run db:start                       # PostgreSQL lokal di .pgdata/ (127.0.0.1:54329), memakai binary PostgreSQL di mesin ini
-cp backend/.env.example backend/.env   # DATABASE_URL dan TEST_DATABASE_URL sudah menunjuk ke PostgreSQL lokal itu;
-                                       # opsional: LLM_API_KEY (fitur AI), TRAFFIC_API_KEY (lalu lintas), ROUTING_URL (jarak jalan)
-npm run admin -- seed-demo             # perusahaan demo a dan b + akun dispatcher, dispatcher-b (kata sandi tampil sekali)
-npm run dev                            # backend http://127.0.0.1:8787 + frontend http://localhost:5173 (proksi /api ke backend)
-npm test                               # uji logika core dan API backend (API dilewati bila TEST_DATABASE_URL kosong)
-npm run build                          # hasil frontend di frontend/dist/
-npm start                              # backend menyajikan API dan frontend/dist di http://127.0.0.1:8787
-npm run db:stop                        # hentikan PostgreSQL lokal
+npm install                              # memasang semua workspace (apps/*, packages/*) sekaligus
+npm run db:start                         # PostgreSQL lokal di .pgdata/ (127.0.0.1:54329), memakai binary PostgreSQL di mesin ini
+cp apps/api/.env.example apps/api/.env   # DATABASE_URL dan TEST_DATABASE_URL sudah menunjuk ke PostgreSQL lokal itu;
+                                         # opsional: LLM_API_KEY (fitur AI), TRAFFIC_API_KEY (lalu lintas), ROUTING_URL (jarak jalan)
+npm run admin -- seed-demo               # perusahaan demo a dan b + akun dispatcher, dispatcher-b (kata sandi tampil sekali)
+npm run dev                              # API http://127.0.0.1:8787 + web http://localhost:5173 (proksi /api ke API)
+npm test                                 # uji core dan API (API dilewati bila TEST_DATABASE_URL kosong); test:core, test:api
+npm run build                            # hasil web di apps/web/dist/
+npm start                                # API menyajikan /api dan apps/web/dist di http://127.0.0.1:8787
+npm run db:stop                          # hentikan PostgreSQL lokal
 ```
 
 Butuh Node 20.12 atau lebih baru, PostgreSQL (binary `initdb`/`pg_ctl` untuk `db:start`, atau server PostgreSQL sendiri lewat
@@ -30,8 +30,8 @@ Butuh Node 20.12 atau lebih baru, PostgreSQL (binary `initdb`/`pg_ctl` untuk `db
 `npm run admin -- user add <perusahaan> <username> "<nama>"`, `user password <username>`, `user disable <username>`, `user list`.
 Deploy ke VPS dengan Docker: [docs/deploy.md](docs/deploy.md).
 
-**Frontend, backend, dan database.** Frontend (React + Vite) menjalankan perhitungan (solver, margin, skor vendor, penghematan,
-prediksi) di browser. Backend (Express + PostgreSQL) memegang login dispatcher, menyimpan data konsol per perusahaan (order
+**Web, API, dan database.** Web (`apps/web`, React + Vite) menjalankan perhitungan (solver, margin, skor vendor, penghematan,
+prediksi) di browser memakai `packages/core`. API (`apps/api`, Express + PostgreSQL) memegang login dispatcher, menyimpan data konsol per perusahaan (order
 harian, armada, vendor, tarif, asumsi biaya, keputusan nyata, `decision_record`, dan jejak keputusan yang hanya bisa ditambah),
 dan melayani fitur AI, proksi BMKG, lalu lintas, dan jarak jalan. Semua `/api` kecuali login butuh sesi, dan data selalu dibatasi
 pada perusahaan akun yang login. Tanpa kunci API, fitur AI dan lalu lintas menampilkan "belum aktif"; solver tetap jalan.
@@ -52,7 +52,7 @@ CCTV AI butuh `ffmpeg`: dari sistem lewat `FFMPEG_PATH`, atau dari paket `ffmpeg
 
 Konsol dispatcher punya 10 halaman: Pusat Keputusan, LAKA, Rencana & Skenario, Pelacakan Armada, Pengemudi, Data & Validasi,
 Armada & Vendor, Mode Bayangan, Layanan Pelanggan, dan Laporan & Validasi. Ada dua perusahaan demo dengan data terpisah
-(A: Jabodetabek, B: Bandung Raya); perusahaan ditentukan akun yang dipakai masuk (lihat `core/companies/README.md`).
+(A: Jabodetabek, B: Bandung Raya); perusahaan ditentukan akun yang dipakai masuk (lihat `packages/core/src/data/companies/README.md`).
 
 Rincian fitur tambahan (buku tarif, skor keandalan vendor, margin per order, laporan penghematan, mode bayangan, jejak keputusan,
 impor armada/vendor) ada di [docs/empat-fitur-baru.md](docs/empat-fitur-baru.md). Alur per peran ada di [docs/user-flow/](docs/user-flow/).
@@ -145,7 +145,7 @@ Menjamin hanya data yang layak yang dihitung solver.
 - Dispatcher mengunggah keputusan nyata (CSV `order_id,pelaksana`). Lacakin membandingkan biaya, order telat, pemakaian vendor, dan km kosong dengan model biaya yang sama. Ini alat utama untuk menguji hipotesis hemat pada pilot.
 - Tombol *Isi contoh simulasi* memakai rencana manual sebagai keputusan nyata palsu, berlabel SIMULASI, bukan bukti.
 - **Uji mundur dengan riwayat** (di halaman yang sama): unggah riwayat beberapa minggu (`tanggal`, kolom order, `pelaksana`, `biaya_aktual`). Per hari, Lacakin menyusun usulan (skenario Biaya terendah) dan menghitung keputusan nyata dengan model biaya yang sama. Hasilnya:
-  - **Putusan hipotesis**: *lolos* bila biaya per order turun ≥ 5%, *belum meyakinkan* 2–5%, *gagal* < 2%; *tidak sah* bila usulan menambah order telat atau pelanggaran dibanding keputusan nyata; *belum bisa dipercaya* bila kurang dari 30 order punya biaya aktual atau model biaya meleset lebih dari ±10% dari biaya aktual; *data belum cukup* bila kurang dari 10 hari atau 200 order. Ambang ada di `BT` (`core/backtest.js`) dan merupakan keputusan tim.
+  - **Putusan hipotesis**: *lolos* bila biaya per order turun ≥ 5%, *belum meyakinkan* 2–5%, *gagal* < 2%; *tidak sah* bila usulan menambah order telat atau pelanggaran dibanding keputusan nyata; *belum bisa dipercaya* bila kurang dari 30 order punya biaya aktual atau model biaya meleset lebih dari ±10% dari biaya aktual; *data belum cukup* bila kurang dari 10 hari atau 200 order. Ambang ada di `BT` (`packages/core/src/pilot/backtest.js`) dan merupakan keputusan tim.
   - **Kalibrasi**: biaya model vs biaya aktual (selisih total dan galat per order), dipisah armada sendiri dan vendor.
   - Tabel per hari dan CSV per order. *Isi riwayat contoh* membuat 20 hari kerja SIMULASI; kalibrasinya pasti terlihat cocok karena biaya aktualnya dibuat dari model, jadi hanya menguji alatnya.
 
@@ -163,7 +163,7 @@ Lacakin satu situs dengan **login**; peran menentukan halaman yang dibuka. Tidak
   - Pada mode GPS driver menekan **Tiba di stop**, **Selesai bongkar**, dan **Akhiri tugas**; mode simulasi berjalan otomatis.
   - **Laporkan masalah**: pilih kategori (macet parah, jalan tertutup, kendaraan mogok, ban bocor, penerima tidak ada, muatan bermasalah, kecelakaan, lainnya), stop terkait, keterangan, dan tanda *mendesak*. Laporan menjadi **tiket** yang ditangani Layanan Pelanggan (bagian 8). Di kartu **Laporan saya** driver melihat status tiket dan membalas percakapan.
 - **Di konsol dispatcher**: *Pelacakan Armada* menampilkan nama driver di tiap kendaraan, penanda online atau belum login, dan memakai **posisi driver** (GPS atau simulasi driver) menggantikan posisi simulasi jadwal selama driver online. Ada filter *Driver online*. Tab *Pengemudi* (bagian 9) memantau semua driver dan menyediakan jalur pesan. Laporan driver **tidak** masuk ke inbox dispatcher: semuanya diarahkan ke Layanan Pelanggan, dan *Pusat Keputusan* hanya menampilkan pengingat bila ada tiket berprioritas tinggi yang masih terbuka. Driver dianggap **terputus** jika tidak ada pembaruan lebih dari 15 detik.
-- **Cara data berpindah**: dispatcher dan driver masuk di **tab berbeda pada browser yang sama** dan bertukar data lewat penyimpanan browser (`localStorage` dan event `storage`, lihat `core/store.js`). Sesi login berlaku per tab. Untuk ponsel dan layar dispatcher di perangkat berbeda, modul itu perlu diganti dengan backend (REST/WebSocket) dan autentikasi sungguhan.
+- **Cara data berpindah**: dispatcher dan driver masuk di **tab berbeda pada browser yang sama** dan bertukar data lewat penyimpanan browser (`localStorage` dan event `storage`, lihat `packages/core/src/store/store.js`). Sesi login berlaku per tab. Untuk ponsel dan layar dispatcher di perangkat berbeda, modul itu perlu diganti dengan backend (REST/WebSocket) dan autentikasi sungguhan.
 - Truk vendor tidak punya akun driver.
 
 ### 8. Layanan Pelanggan (tiket laporan)
@@ -194,7 +194,7 @@ Klik **ikon hub** di peta (bertanda titik merah) atau tombol hub di panel kiri u
 - Titik status per kamera: hijau (manifest terbaca), merah (tidak aktif atau diblokir browser), biru (portal resmi DKI).
 - Hanya **satu stream diputar** pada satu waktu. Jika stream gagal, pemutar otomatis pindah ke kamera berikutnya yang aktif. Tersedia tombol *Coba kamera berikutnya* dan *Muat ulang*.
 - Jika tidak ada kamera dekat yang bisa diputar (kasus **Cikarang** saat ini), panel memakai **kamera cadangan portal CCTV Publik DKI Jakarta** dan menuliskan bahwa lokasinya pusat kota.
-- **Bukan CCTV gudang.** Ini kamera jalan umum. Untuk pelanggan nyata, ganti isi `CCTV_BY_HUB` di `core/cctv/cctv.js` dengan URL HLS CCTV gudang mereka.
+- **Bukan CCTV gudang.** Ini kamera jalan umum. Untuk pelanggan nyata, ganti isi `CCTV_BY_HUB` di `packages/core/src/conditions/cctv.js` dengan URL HLS CCTV gudang mereka.
 - Sumber: [BPJT (Kementerian PU)](https://bpjt.pu.go.id/cctv/) dan [CCTV Publik DKI Jakarta](https://jakcctv.jakarta.go.id/publik). Hak tayang tetap milik operator (JTD, JLB, Jasa Marga, Pemprov DKI); periksa syarat penggunaan sebelum dipakai di luar demo.
 - Ketersediaan stream publik berubah-ubah. Stream Jasa Marga saat pengujian kosong atau diblokir CORS dari browser.
 
@@ -202,7 +202,7 @@ Klik **ikon hub** di peta (bertanda titik merah) atau tombol hub di panel kiri u
 
 ## Cara solver bekerja
 
-Solver (`core/solver.js`) menempatkan tiap order ke satu armada sendiri atau satu vendor untuk meminimalkan
+Solver (`packages/core/src/planning/solver.js`) menempatkan tiap order ke satu armada sendiri atau satu vendor untuk meminimalkan
 
 ```
 Z = α·C + β·T + γ·E + δ·R
@@ -216,7 +216,7 @@ E estimasi emisi, R nilai harapan penalti SLA; semuanya dikonversi ke rupiah-eku
 - **Algoritma**: penempatan greedy dari dua urutan awal, dilanjutkan local search (pindah satu order dan tukar dua order), plus rencana awal dari skenario lain. Ini heuristik dan **bukan optimum terjamin**; OR-Tools belum dipakai.
 - **Rencana manual (pembanding)** adalah *asumsi* dispatcher berpengalaman: tiap order ke armada sendiri di hub asalnya selama masih muat dan tepat waktu (rute per kendaraan sudah dirapikan), sisanya ke vendor layak termurah. Tidak ada pooling lintas hub dan tidak ada perbandingan skenario. Selisih terhadap pembanding ini sangat bergantung pada asumsi tersebut.
 
-### Asumsi utama (semua di `core/solver.js` dan `core/data.js`; ganti dengan data pelanggan)
+### Asumsi utama (semua di `packages/core/src/planning/solver.js` dan `packages/core/src/data/data.js`; ganti dengan data pelanggan)
 | Asumsi | Nilai |
 |---|---|
 | Harga solar | Rp 6.800/L |
@@ -237,7 +237,7 @@ E estimasi emisi, R nilai harapan penalti SLA; semuanya dikonversi ke rupiah-eku
 - Data, tarif, dan posisi kendaraan **simulasi**. Angka selisih biaya (puluhan persen) adalah hasil asumsi pada data contoh, **bukan klaim penghematan**.
 - Di data contoh, ketiga skenario sering menghasilkan rencana yang sama karena biaya dan emisi sejalan. Layar Rencana menyebutkannya.
 - **Data konsol dispatcher tersimpan di PostgreSQL**, tetapi rencana untuk driver, posisi, tiket, dan pesan masih bertukar lewat `localStorage` antar-tab, jadi dispatcher, driver, dan CS harus di **browser yang sama** (tab berbeda). Solver tetap berjalan di browser.
-- Fitur AI dan lalu lintas butuh backend Express berjalan dengan kunci API di `backend/.env`. Model bahasa dipakai di LAKA, agen tarif, catatan prediksi, dan CCTV AI; **angka tetap dihitung kode**. Penjelasan "Mengapa rencana ini" adalah templat.
+- Fitur AI dan lalu lintas butuh API Express berjalan dengan kunci API di `apps/api/.env`. Model bahasa dipakai di LAKA, agen tarif, catatan prediksi, dan CCTV AI; **angka tetap dihitung kode**. Penjelasan "Mengapa rencana ini" adalah templat.
 - Jarak jalan dari OSRM hanya aktif bila `ROUTING_URL` diisi; tanpa itu jarak memakai garis lurus × 1,3. Waktu tempuh tetap memakai kecepatan rata-rata 28 km/j (durasi dari OSRM adalah kondisi lancar dan terlalu optimistis untuk jam kerja). **Privasi:** koordinat hub dan tujuan dikirim ke mesin rute; server demo publik hanya untuk data contoh, untuk data pelanggan jalankan OSRM sendiri.
 - Asumsi biaya di panel margin juga dipakai solver; mengubahnya menyusun ulang alokasi.
 - Faktor kecepatan cuaca, lalu lintas, dan CCTV, bobot skor vendor, serta ambang tarif adalah **asumsi tim**, belum dikalibrasi.
@@ -251,123 +251,114 @@ E estimasi emisi, R nilai harapan penalti SLA; semuanya dikonversi ke rupiah-eku
 
 ## Struktur proyek
 
-Tiga bagian dalam satu repo (npm workspaces): **frontend** (React + Vite), **backend** (Express), dan **core** (logika murni
-bersama). Frontend dan backend mengimpor core sebagai paket `@lacakin/core`. Aturan impor: **`core/` tidak mengimpor React,
-Express, frontend, maupun backend** (dijaga `tests/core-murni.test.mjs`); di frontend, `features/*` boleh memakai `core` dan
-`shared/`, `shared/` boleh memakai `core`, dan `shared/` tidak mengimpor dari `features/`.
+Monorepo npm workspaces: **aplikasi** di `apps/` (yang dijalankan), **paket bersama** di `packages/` (yang dipakai aplikasi).
+
+| Folder | Paket | Isi |
+|---|---|---|
+| `apps/web` | `@lacakin/web` | Konsol di browser (React + Vite): dispatcher, driver, layanan pelanggan |
+| `apps/api` | `@lacakin/api` | API (Express + PostgreSQL): login, data per perusahaan, AI, proksi data luar |
+| `packages/core` | `@lacakin/core` | Logika murni per domain (solver, margin, validasi, ...), dipakai web dan API |
+| `deploy/` | | Dockerfile dan Docker Compose untuk VPS |
+| `scripts/` | | Alat pengembangan: `dev.mjs` (API + web sekaligus), `pg-local.mjs` (PostgreSQL lokal) |
+| `docs/`, `assets/` | | Dokumentasi, logo asli (SVG) |
+
+Aturan impor:
+- `packages/core` tidak mengimpor React, Express, maupun `apps/*` (dijaga `packages/core/test/core-murni.test.mjs`).
+- Web mengimpor core per domain: `import { solve } from '@lacakin/core/planning'`. API dan berkas di dalam core mengimpor berkasnya
+  langsung (`@lacakin/core/pricing/savings.js`, `../data/data.js`) agar tidak memuat modul browser dan tidak ada impor melingkar.
+- API: satu folder per fitur di `src/modules/<fitur>/`. `<fitur>.routes.js` hanya urusan HTTP (baca permintaan, panggil service),
+  `<fitur>.service.js` berisi logika dan query. Perusahaan selalu dari sesi (`companyOf(req)`), tidak pernah dari isi permintaan.
+- Web: `features/*` boleh memakai core dan `shared/`; `shared/` tidak mengimpor dari `features/`.
 
 ```
-package.json                     npm workspaces (core, frontend, backend) dan skrip gabungan
-scripts/dev.mjs                  npm run dev: menjalankan backend dan frontend bersamaan
-logo/                            berkas logo asli (ikon dan logo lengkap, SVG)
-core/                            @lacakin/core: logika dan data murni, tanpa React dan Express; dipakai frontend dan backend
-  data.js                        data perusahaan aktif (dari companies/), pembangkit order simulasi
-  companies/a.js, b.js           data demo per perusahaan: hub, zona, klien, armada, vendor, driver, akun demo
-  solver.js                      solver alokasi, rencana manual, konstanta asumsi
-  validate.js                    parser dan validator CSV order (zona, kode_lokasi, atau lat/lng; batas jam HH:MM)
-  roads.js                       jarak jalan: matriks dari /api/route/table menjadi fungsi km(a, b) untuk solver
-  backtest.js                    uji mundur: riwayat, perbandingan per hari, kalibrasi, putusan hipotesis, riwayat contoh
-  importFleet.js                 impor CSV armada dan vendor
-  locations.js                   master lokasi pelanggan (kode_lokasi -> koordinat)
-  geo.js                         jarak garis lurus antar titik
-  tracking.js                    telemetri simulasi (posisi, status, ETA per stop)
-  steps.js                       urutan langkah pindai status
-  store.js                       pertukaran data antar-tab (rencana, posisi driver, tiket, pindaian, pesan, sesi) dan persist per perusahaan;
-                                 readShared/subscribeShared adalah titik yang diganti backend
-  predict.js, replan.js          prediksi ETA dari kondisi jalan dan usulan rencana ulang (dihitung kode)
-  dayEnd.js                      penutup hari
-  margin.js                      margin per order
-  savings.js                     laporan penghematan (decision record)
-  shadow.js                      mode bayangan: perbandingan dengan keputusan nyata
-  tarifBook.js                   buku tarif vendor
-  vendorScore.js                 skor keandalan vendor
-  lakaAgent.js, tarifAgent.js, predictAgent.js
-                                 klien /api/agent/* dengan validasi hasil model (daftar putih aksi, cek angka)
-  weather.js                     hujan (Open-Meteo), banjir (PetaBencana), peringatan BMKG, mode demo; cache dan langganan
-  traffic.js                     lalu lintas langsung: klasifikasi, faktor kecepatan, cache dan langganan
-  vision.js                      hasil CCTV AI: penyimpanan bersama, mode demo, turunan tingkat risiko
-  cctv/
-    cctv.js                      kamera per hub, cadangan portal DKI, pencarian kamera sepanjang rute
-    cctv-catalog.js              katalog kamera BPJT Jabodetabek
-frontend/                        @lacakin/frontend: React 18 + Vite
-  index.html                     halaman induk
-  vite.config.js                 meneruskan /api/* ke backend (proksi) saat dev dan preview
-  public/                        favicon dan salinan logo untuk web (metadata C2PA dibuang)
-  src/
-    main.jsx                     titik masuk, memuat semua gaya
-    app/
-      App.jsx                    peran dan login, shell dispatcher, navigasi, state global, pemanggilan solver
-    features/
-      auth/
-        Login.jsx                layar login dan akun demo
-      dispatcher/                konsol dispatcher
-        Command.jsx              Pusat Keputusan
-        Plan.jsx                 Rencana & Skenario
-        PredictRoutes.jsx        prediksi rute dan catatan AI (di Rencana & Skenario)
-        Track.jsx                Pelacakan Armada (cuaca, lalu lintas, CCTV hub dan sepanjang rute)
-        Drivers.jsx              Pengemudi: tabel, pratinjau, jalur pesan
-        DriverPreview.jsx        pratinjau tampilan aplikasi driver
-        DataPage.jsx             Data & Validasi (order, armada, vendor)
-        Resources.jsx            Armada & Vendor
-        MarginPanel.jsx, VendorScore.jsx, TarifBook.jsx
-                                 panel di Armada & Vendor
-        Shadow.jsx, Backtest.jsx Mode Bayangan dan uji mundur dengan riwayat
-        Report.jsx               Laporan & Validasi
-        DayEnd.jsx, SavingsReport.jsx, AuditTrail.jsx
-                                 panel di Laporan & Validasi
-      laka/
-        Laka.jsx                 halaman LAKA: kotak masuk dan tanya-jawab
-        useLaka.js               state percakapan dan alur tarif
-        TarifFlow.jsx            alur permintaan tarif vendor di percakapan
-        inboxCards.js            kartu kotak masuk (satu sumber untuk Pusat Keputusan dan LAKA)
-        DecisionCard.jsx         tampilan satu kartu keputusan
-      driver/
-        DriverShell.jsx          shell halaman driver
-        MyTasks.jsx              Tugas Saya: stop, berbagi lokasi, laporan masalah
-      customer-service/
-        CsShell.jsx              shell akun Customer Service
-        Tickets.jsx              daftar dan detail tiket, percakapan
-      cctv/
-        CctvPanel.jsx            panel pemantauan CCTV (pemutar HLS), mode hub dan mode rute
-    shared/
-      components/
-        ui.jsx                   komponen bersama (logo, status, gauge, perbandingan)
-        Thread.jsx               percakapan (tiket dan jalur pesan)
-      hooks/
-        useShared.js             data bersama antar-tab (dari core/store.js)
-      server/
-        api.js                   klien /api: cookie sesi, login, keluar, kembali ke login saat 401
-        serverState.js           data konsol dari server: muat sekali, simpan dokumen dengan jeda, jejak hanya tambah
-        useWeather.js, useTraffic.js, useVision.js
-                                 hook React di atas langganan core/weather.js, traffic.js, vision.js
-      map/
-        useBasemap.js            peta vektor MapLibre + gedung 3D
-      utils/
-        util.js                  helper umum (unduh, persen)
-    styles/
-      base.css, polish.css, lacakin.css, calm.css, track.css, type.css, account.css, refine.css, responsive.css
-                                 type.css memuat skala tipografi tunggal; responsive.css memuat gaya ponsel dan dimuat paling akhir
-backend/                         @lacakin/backend: Express 5; satu-satunya tempat kunci API
-  .env.example                   contoh variabel lingkungan (salin ke backend/.env)
-  src/
-    index.js                     titik masuk; bawaan http://127.0.0.1:8787 (npm start: ikut menyajikan frontend/dist)
-    app.js                       rute /api/*, batas ukuran permintaan, galat JSON
-    env.js                       pemuatan .env dan lokasi folder
-    agent.js                     agen LLM: LAKA, draf dan pembacaan tarif, catatan prediksi
-    kb.js                        dokumen perusahaan untuk LAKA (knowledge/perusahaan-<id>/ di akar repo), pencarian BM25
-    vision.js                    CCTV AI: ambil frame HLS dengan ffmpeg, lalu model penglihatan
-    traffic.js                   proksi TomTom Traffic Flow, dengan cache
-    routing.js                   matriks jarak dari mesin rute OSRM (ROUTING_URL), dipecah per blok, dengan cache
-    db.js                        koneksi PostgreSQL, migrasi berurutan, transaksi
-    auth.js                      login dispatcher: scrypt, sesi di database (hash token), batas percobaan, cek asal permintaan
-    data.js                      /api/state, dokumen per perusahaan, order harian, jejak keputusan, decision_record
-  migrations/001_init.sql        skema: company, app_user, user_session, company_doc, order_upload, decision_record, audit_log
-  scripts/admin.js               CLI: migrate, company add, user add|password|disable|enable|list, seed-demo
-scripts/pg-local.mjs             PostgreSQL lokal untuk pengembangan (npm run db:start / db:stop)
-Dockerfile, docker-compose.yml   image aplikasi dan compose untuk VPS (PostgreSQL, aplikasi, OSRM opsional)
-tests/                           uji node --test: logika core/ (menstub localStorage/sessionStorage) dan API backend (PostgreSQL)
-docs/                            panduan backend, fitur baru, alur pengguna
+package.json                     workspaces (packages/*, apps/*) dan skrip gabungan: dev, build, start, test, admin, db:*
+apps/
+  api/                           @lacakin/api: Express 5 + PostgreSQL; satu-satunya tempat kunci API
+    .env.example                 contoh variabel lingkungan (salin ke apps/api/.env)
+    scripts/admin.js             CLI: migrate, company add, user add|password|disable|enable|list, seed-demo
+    src/
+      server.js                  titik masuk: .env, database + migrasi, listen (npm start: ikut menyajikan apps/web/dist)
+      app.js                     merangkai middleware dan modul; urutan: publik -> requireSession -> modul lain
+      config/env.js              lokasi folder dan pemuatan .env
+      db/index.js                pool PostgreSQL, migrasi berurutan, transaksi
+      db/migrations/             skema SQL (001_init.sql: company, app_user, user_session, company_doc, order_upload,
+                                 decision_record, audit_log hanya tambah)
+      lib/                       http.js (httpError, handle, companyOf), validate.js (pemeriksa bentuk data)
+      middleware/                security.js (header, no-store, cek asal), body.js (batas ukuran JSON), errors.js
+      modules/
+        auth/                    login dispatcher: scrypt, sesi di database (hash token), batas percobaan, requireSession
+        health/                  GET /api/health (publik)
+        state/                   GET /api/state: semua data awal konsol untuk satu hari
+        settings/                PUT /api/docs/:key: pengaturan dan data induk perusahaan (company_doc)
+        orders/                  POST /api/orders: order harian (setiap unggahan disimpan)
+        audit/                   POST /api/audit: jejak keputusan, pelaku dari sesi
+        decisions/               POST/DELETE /api/decisions: decision_record (mergeRecords dari core)
+        agent/                   /api/agent/*: LLM untuk LAKA, draf dan pembacaan tarif, catatan prediksi
+        knowledge/               /api/kb/*: dokumen perusahaan (knowledge/perusahaan-<id>/ di akar repo), pencarian BM25
+        vision/                  /api/vision/*: CCTV AI, frame HLS dengan ffmpeg lalu model penglihatan
+        weather/                 /api/wx/alerts: proksi peringatan dini BMKG
+        traffic/                 /api/traffic/flow: proksi TomTom Traffic Flow, dengan cache
+        routing/                 /api/route/*: matriks jarak dari OSRM (ROUTING_URL), dipecah per blok, dengan cache
+    test/                        uji API terhadap PostgreSQL sungguhan (TEST_DATABASE_URL), routing, lalu lintas
+  web/                           @lacakin/web: React 18 + Vite
+    index.html, vite.config.js   halaman induk; proksi /api/* ke API saat dev dan preview
+    public/                      favicon dan salinan logo untuk web (metadata C2PA dibuang)
+    src/
+      main.jsx                   titik masuk, memuat semua gaya
+      app/App.jsx                peran dan login, shell dispatcher, navigasi, state global, pemanggilan solver
+      features/
+        auth/Login.jsx           layar login (dispatcher lewat server; driver dan CS akun demo)
+        dispatcher/              konsol dispatcher
+          Command.jsx            Pusat Keputusan
+          Plan.jsx, PredictRoutes.jsx
+                                 Rencana & Skenario, prediksi rute dan catatan AI
+          Track.jsx              Pelacakan Armada (cuaca, lalu lintas, CCTV hub dan sepanjang rute)
+          Drivers.jsx, DriverPreview.jsx
+                                 Pengemudi: tabel, pratinjau aplikasi driver, jalur pesan
+          DataPage.jsx           Data & Validasi (order, armada, vendor, master lokasi)
+          Resources.jsx          Armada & Vendor, dengan panel MarginPanel.jsx, VendorScore.jsx, TarifBook.jsx
+          Shadow.jsx, Backtest.jsx
+                                 Mode Bayangan dan uji mundur dengan riwayat
+          Report.jsx             Laporan & Validasi, dengan panel DayEnd.jsx, SavingsReport.jsx, AuditTrail.jsx
+        laka/                    LAKA: Laka.jsx (halaman), useLaka.js (state), TarifFlow.jsx, inboxCards.js, DecisionCard.jsx
+        driver/                  DriverShell.jsx, MyTasks.jsx (stop, berbagi lokasi, laporan masalah)
+        customer-service/        CsShell.jsx, Tickets.jsx (tiket dan percakapan)
+        cctv/CctvPanel.jsx       pemantauan CCTV (pemutar HLS), mode hub dan mode rute
+      shared/
+        components/              ui.jsx (logo, status, gauge, perbandingan), Thread.jsx (percakapan)
+        hooks/                   useShared.js (data antar-tab), useWeather.js, useTraffic.js, useVision.js, useRoads.js
+        server/                  api.js (klien /api, sesi, kembali ke login saat 401),
+                                 serverState.js (data konsol dari server: muat sekali, simpan dengan jeda, jejak hanya tambah)
+        map/useBasemap.js        peta vektor MapLibre + gedung 3D
+        utils/util.js            helper umum (unduh, persen)
+      styles/                    base, polish, lacakin, calm, track, type (skala tipografi), account, refine,
+                                 responsive (gaya ponsel, dimuat paling akhir)
+packages/
+  core/                          @lacakin/core: logika dan data murni, tanpa React dan Express
+    src/
+      data/                      data.js (perusahaan aktif, order simulasi), geo.js (jarak garis lurus),
+                                 companies/a.js, b.js (hub, zona, klien, armada, vendor, driver, akun demo driver/CS)
+      planning/                  solver.js (alokasi, rencana manual, asumsi), replan.js, predict.js (ETA dari kondisi jalan),
+                                 roads.js (matriks jarak -> km(a, b)), tracking.js (telemetri simulasi), steps.js (langkah pindai)
+      pricing/                   margin.js, tarifBook.js (buku tarif vendor), vendorScore.js (skor keandalan),
+                                 savings.js (laporan penghematan, decision_record)
+      pilot/                     shadow.js (mode bayangan), backtest.js (uji mundur), dayEnd.js (penutup hari)
+      ingest/                    validate.js (CSV order), importFleet.js (CSV armada dan vendor), locations.js (master lokasi)
+      conditions/                weather.js (Open-Meteo, PetaBencana, BMKG), traffic.js, vision.js (hasil CCTV AI),
+                                 cctv.js, cctv-catalog.js (kamera per hub, katalog BPJT Jabodetabek)
+      agents/                    lakaAgent.js, tarifAgent.js, predictAgent.js: klien /api/agent/* dengan validasi hasil model
+      store/                     store.js: data antar-tab (rencana, posisi driver, tiket, pesan, sesi) lewat localStorage
+      <domain>/index.js          titik masuk domain untuk web (@lacakin/core/<domain>)
+    test/                        uji node --test logika murni (menstub localStorage/sessionStorage)
+deploy/
+  Dockerfile                     image: build web, lalu API + dist (ffmpeg dari apt, tanpa skrip instal)
+  docker-compose.yml             PostgreSQL, aplikasi di 127.0.0.1:8787, OSRM opsional (jalankan dari deploy/)
+scripts/
+  dev.mjs                        npm run dev: API dan web bersamaan
+  pg-local.mjs                   PostgreSQL lokal untuk pengembangan (npm run db:start / db:stop)
+assets/                          logo asli (ikon dan logo lengkap, SVG)
+docs/                            panduan backend, deploy, fitur baru, alur pengguna
 ```
 
-**Teknologi:** frontend React 18, Vite, MapLibre GL (peta vektor OpenFreeMap), hls.js (video CCTV), lucide-react; backend Node, Express 5, ffmpeg-static (CCTV AI).
+**Teknologi:** web React 18, Vite, MapLibre GL (peta vektor OpenFreeMap), hls.js (video CCTV), lucide-react; API Node, Express 5, PostgreSQL (pg), ffmpeg (CCTV AI).
 Font IBM Plex Sans (teks dan angka) dan IBM Plex Mono (hanya kode/ID).

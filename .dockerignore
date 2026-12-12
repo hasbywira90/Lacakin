@@ -8,8 +8,9 @@ node_modules
 **/.env.*
 !**/.env.example
 knowledge
-osrm
-frontend/dist
+apps/web/dist
+deploy/.env
+deploy/osrm
 tests
 logo
 *.log

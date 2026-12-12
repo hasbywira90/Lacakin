@@ -13,17 +13,18 @@ Data pelanggan (order, keputusan, biaya) tetap di server Anda.
 
 ```bash
 git clone https://github.com/hasbywira90/Lacakin.git && cd Lacakin
-echo "POSTGRES_PASSWORD=$(openssl rand -hex 24)" > .env      # huruf dan angka saja (dipakai di URL koneksi)
-cp backend/.env.example backend/.env
-nano backend/.env    # isi LLM_API_KEY, TRAFFIC_API_KEY, ROUTING_URL bila dipakai; DATABASE_URL di sini diabaikan Compose
-chmod 600 .env backend/.env
+echo "POSTGRES_PASSWORD=$(openssl rand -hex 24)" > deploy/.env   # huruf dan angka saja (dipakai di URL koneksi)
+cp apps/api/.env.example apps/api/.env
+nano apps/api/.env    # isi LLM_API_KEY, TRAFFIC_API_KEY, ROUTING_URL bila dipakai; DATABASE_URL di sini diabaikan Compose
+chmod 600 deploy/.env apps/api/.env
 ```
 
 ## 2. Jalankan
 
 ```bash
+cd deploy                           # semua perintah docker compose di panduan ini dijalankan dari folder deploy/
 docker compose up -d --build
-docker compose logs -f app          # tunggu "Lacakin backend: http://0.0.0.0:8787/api"
+docker compose logs -f app          # tunggu "Lacakin API: http://0.0.0.0:8787/api"
 ```
 
 Migrasi database berjalan otomatis setiap aplikasi mulai. Aplikasi hanya mendengar di `127.0.0.1:8787` pada host.
@@ -33,15 +34,15 @@ Migrasi database berjalan otomatis setiap aplikasi mulai. Aplikasi hanya mendeng
 Tidak ada pendaftaran mandiri. Admin membuat akun di server:
 
 ```bash
-docker compose exec app node backend/scripts/admin.js company add a "PT Nusantara Lintas Logistik"
-docker compose exec app node backend/scripts/admin.js user add a budi.s "Budi Santoso"
+docker compose exec app node apps/api/scripts/admin.js company add a "PT Nusantara Lintas Logistik"
+docker compose exec app node apps/api/scripts/admin.js user add a budi.s "Budi Santoso"
 # kata sandi acak 20 karakter tampil sekali: simpan di pengelola kata sandi dan berikan lewat jalur yang aman
-docker compose exec app node backend/scripts/admin.js user list
-docker compose exec app node backend/scripts/admin.js user password budi.s     # ganti kata sandi; sesi lama dicabut
-docker compose exec app node backend/scripts/admin.js user disable budi.s      # menonaktifkan dan mencabut sesi
+docker compose exec app node apps/api/scripts/admin.js user list
+docker compose exec app node apps/api/scripts/admin.js user password budi.s     # ganti kata sandi; sesi lama dicabut
+docker compose exec app node apps/api/scripts/admin.js user disable budi.s      # menonaktifkan dan mencabut sesi
 ```
 
-ID perusahaan harus sama dengan berkas data di `core/companies/` (`a`, `b`, atau perusahaan baru yang ditambahkan di sana),
+ID perusahaan harus sama dengan berkas data di `packages/core/src/data/companies/` (`a`, `b`, atau perusahaan baru yang ditambahkan di sana),
 karena hub, zona, dan klien masih dibaca dari berkas itu.
 
 ## 4. HTTPS dengan Caddy
@@ -55,7 +56,7 @@ lacakin.perusahaan.co.id {
 }
 ```
 
-`docker-compose.yml` sudah mengisi `TRUST_PROXY=1` (satu proxy di depan) dan `COOKIE_SECURE=1` (cookie sesi hanya lewat HTTPS).
+`deploy/docker-compose.yml` sudah mengisi `TRUST_PROXY=1` (satu proxy di depan) dan `COOKIE_SECURE=1` (cookie sesi hanya lewat HTTPS).
 Tanpa HTTPS, login tidak akan bertahan karena browser tidak menyimpan cookie `Secure` di HTTP.
 
 ## 5. Cadangan database
@@ -72,7 +73,8 @@ Simpan cadangan di luar VPS. Jejak keputusan (`audit_log`) tidak bisa diubah ata
 
 ## 6. Jarak jalan tanpa pihak ketiga (OSRM sendiri, opsional)
 
-Koordinat tujuan pelanggan sebaiknya tidak dikirim ke server demo publik. Siapkan data jalan Jawa sekali (±30–60 menit):
+Koordinat tujuan pelanggan sebaiknya tidak dikirim ke server demo publik. Siapkan data jalan Jawa sekali (±30–60 menit),
+dari folder `deploy/` (datanya masuk `deploy/osrm/`, diabaikan git):
 
 ```bash
 mkdir -p osrm && cd osrm
@@ -83,12 +85,12 @@ docker run --rm -t -v "$PWD:/data" ghcr.io/project-osrm/osrm-backend osrm-custom
 cd .. && docker compose --profile osrm up -d
 ```
 
-Lalu `ROUTING_URL=http://osrm:5000` di `backend/.env` dan `docker compose up -d app`.
+Lalu `ROUTING_URL=http://osrm:5000` di `apps/api/.env` dan `docker compose up -d app`.
 
 ## 7. Memperbarui
 
 ```bash
-git pull && docker compose up -d --build
+git pull && docker compose up -d --build      # dari folder deploy/
 ```
 
 ## Yang belum ada (sengaja)

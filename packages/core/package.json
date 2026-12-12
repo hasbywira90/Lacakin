@@ -1,0 +1,21 @@
+{
+  "name": "@lacakin/core",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Logika murni Lacakin per domain (src/<domain>/), dipakai aplikasi web dan API. Tidak boleh mengimpor React.",
+  "exports": {
+    "./data": "./src/data/index.js",
+    "./planning": "./src/planning/index.js",
+    "./pricing": "./src/pricing/index.js",
+    "./pilot": "./src/pilot/index.js",
+    "./ingest": "./src/ingest/index.js",
+    "./conditions": "./src/conditions/index.js",
+    "./agents": "./src/agents/index.js",
+    "./store": "./src/store/index.js",
+    "./*": "./src/*"
+  },
+  "scripts": {
+    "test": "node --test test/"
+  }
+}

@@ -7,12 +7,12 @@ Semua data di prototipe ini **simulasi** dan berlabel SIMULASI. Angka dihitung k
 
 | # | Fitur | Di mana di aplikasi | Kode utama | Tes |
 |---|---|---|---|---|
-| 1 | Buku tarif vendor | Armada & Vendor, panel *Buku tarif vendor*; kartu di Pusat Keputusan; alur tarif LAKA | `core/tarifBook.js`, `frontend/src/features/dispatcher/TarifBook.jsx` | `tests/tarifBook.test.mjs` (9) |
-| 2 | Skor keandalan vendor | Armada & Vendor, panel *Skor keandalan vendor*; daftar alokasi di Pusat Keputusan; Rencana & Skenario | `core/vendorScore.js`, `frontend/src/features/dispatcher/VendorScore.jsx` | `tests/vendorScore.test.mjs` (11) |
-| 3 | Margin per order | Pusat Keputusan (kolom *Margin*); Armada & Vendor, panel *Margin per order dan asumsi biaya* | `core/margin.js`, `frontend/src/features/dispatcher/MarginPanel.jsx` | `tests/margin.test.mjs` (13) |
-| 4 | Laporan penghematan | Laporan & Validasi, panel *Laporan penghematan*; patokan dari Mode Bayangan | `core/savings.js`, `frontend/src/features/dispatcher/SavingsReport.jsx` | `tests/savings.test.mjs` (8) |
+| 1 | Buku tarif vendor | Armada & Vendor, panel *Buku tarif vendor*; kartu di Pusat Keputusan; alur tarif LAKA | `packages/core/src/pricing/tarifBook.js`, `apps/web/src/features/dispatcher/TarifBook.jsx` | `packages/core/test/tarifBook.test.mjs` (9) |
+| 2 | Skor keandalan vendor | Armada & Vendor, panel *Skor keandalan vendor*; daftar alokasi di Pusat Keputusan; Rencana & Skenario | `packages/core/src/pricing/vendorScore.js`, `apps/web/src/features/dispatcher/VendorScore.jsx` | `packages/core/test/vendorScore.test.mjs` (11) |
+| 3 | Margin per order | Pusat Keputusan (kolom *Margin*); Armada & Vendor, panel *Margin per order dan asumsi biaya* | `packages/core/src/pricing/margin.js`, `apps/web/src/features/dispatcher/MarginPanel.jsx` | `packages/core/test/margin.test.mjs` (13) |
+| 4 | Laporan penghematan | Laporan & Validasi, panel *Laporan penghematan*; patokan dari Mode Bayangan | `packages/core/src/pricing/savings.js`, `apps/web/src/features/dispatcher/SavingsReport.jsx` | `packages/core/test/savings.test.mjs` (8) |
 
-Jalankan semua tes: `npm test`. Fitur ini dicakup 41 tes; seluruh tes proyek ada di `tests/`. Penomoran mengikuti brief; urutan pengerjaannya 1 → 4 → 2 → 3.
+Jalankan semua tes: `npm test`. Fitur ini dicakup 41 tes; tes logika ada di `packages/core/test/`, tes API di `apps/api/test/`. Penomoran mengikuti brief; urutan pengerjaannya 1 → 4 → 2 → 3.
 
 Dikerjakan bersama fitur pendukung yang juga ditambahkan: **Mode Bayangan**, **jejak keputusan**, dan **impor CSV armada dan vendor**. Ketiganya dijelaskan di bagian "Fitur pendukung".
 
@@ -92,19 +92,19 @@ Dikerjakan bersama fitur pendukung yang juga ditambahkan: **Mode Bayangan**, **j
 
 | Fitur | Isi | Di mana | Kode |
 |---|---|---|---|
-| Mode Bayangan | Usulan dihitung tapi tidak dikirim ke driver. Dispatcher mengunggah keputusan nyata (CSV `order_id,pelaksana`); Lacakin membandingkan biaya, order telat, pemakaian vendor, dan km kosong dengan model biaya yang sama | Tab *Mode Bayangan* | `core/shadow.js`, `Shadow.jsx` |
-| Uji mundur dengan riwayat | Riwayat beberapa minggu (`tanggal`, order, `pelaksana`, `biaya_aktual`): usulan vs keputusan nyata per hari, kalibrasi model biaya terhadap biaya aktual, putusan hipotesis dengan ambang terbuka | Tab *Mode Bayangan*, panel *Uji mundur dengan riwayat* | `core/backtest.js`, `Backtest.jsx` |
-| Jarak jalan (OSRM) | Matriks jarak jalan lewat backend (`ROUTING_URL`); tanpa itu garis lurus × 1,3 dengan label | Sidebar, label *Jarak* | `backend/src/routing.js`, `core/roads.js`, `useRoads.js` |
-| Tujuan koordinat dan master lokasi | Order boleh memakai `tujuan_lat`/`tujuan_lng` atau `kode_lokasi`; master lokasi diunggah sekali | Data & Validasi | `core/validate.js`, `core/locations.js` |
+| Mode Bayangan | Usulan dihitung tapi tidak dikirim ke driver. Dispatcher mengunggah keputusan nyata (CSV `order_id,pelaksana`); Lacakin membandingkan biaya, order telat, pemakaian vendor, dan km kosong dengan model biaya yang sama | Tab *Mode Bayangan* | `packages/core/src/pilot/shadow.js`, `Shadow.jsx` |
+| Uji mundur dengan riwayat | Riwayat beberapa minggu (`tanggal`, order, `pelaksana`, `biaya_aktual`): usulan vs keputusan nyata per hari, kalibrasi model biaya terhadap biaya aktual, putusan hipotesis dengan ambang terbuka | Tab *Mode Bayangan*, panel *Uji mundur dengan riwayat* | `packages/core/src/pilot/backtest.js`, `Backtest.jsx` |
+| Jarak jalan (OSRM) | Matriks jarak jalan lewat backend (`ROUTING_URL`); tanpa itu garis lurus × 1,3 dengan label | Sidebar, label *Jarak* | `apps/api/src/modules/routing/routing.service.js`, `packages/core/src/planning/roads.js`, `useRoads.js` |
+| Tujuan koordinat dan master lokasi | Order boleh memakai `tujuan_lat`/`tujuan_lng` atau `kode_lokasi`; master lokasi diunggah sekali | Data & Validasi | `packages/core/src/ingest/validate.js`, `packages/core/src/ingest/locations.js` |
 | Jejak keputusan | Siapa memutuskan apa, di skenario mana, dengan alasan; disimpan per perusahaan, bisa diekspor | Laporan & Validasi; kolom alasan di Rencana & Skenario | `AuditTrail.jsx`, `App.jsx` |
-| Impor CSV armada dan vendor | Mengganti daftar armada dan vendor dari CSV, dengan validasi per baris | Data & Validasi | `core/importFleet.js`, `DataPage.jsx` |
+| Impor CSV armada dan vendor | Mengganti daftar armada dan vendor dari CSV, dengan validasi per baris | Data & Validasi | `packages/core/src/ingest/importFleet.js`, `DataPage.jsx` |
 
 ## Cakupan data dan batas umum
 
 - Data tersimpan **di browser** per perusahaan (`lacakin.<perusahaan>.*`). Tidak berpindah antarperangkat, dan data perusahaan A tidak tampil di perusahaan B (diuji).
 - Semua angka biaya, tarif, riwayat, dan kejadian pengiriman adalah simulasi sampai diganti data pilot.
 - Di luar cakupan: TMS lengkap, kirim pesan otomatis ke vendor, integrasi API pihak ketiga (impor CSV diperbolehkan), model harga atau penagihan, klaim penghematan nyata.
-- Fitur AI (LAKA, RAG, vision) dan proksi BMKG butuh backend Express berjalan (`npm run dev` atau `npm start`) dengan kunci API di `backend/.env`.
+- Fitur AI (LAKA, RAG, vision) dan proksi BMKG butuh backend Express berjalan (`npm run dev` atau `npm start`) dengan kunci API di `apps/api/.env`.
 
 ## Pertanyaan terbuka
 

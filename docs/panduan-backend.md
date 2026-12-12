@@ -3,7 +3,7 @@
 Untuk pengembang yang akan menambahkan backend ke prototipe Lacakin. Dokumen ini menjelaskan apa yang ada sekarang, alur data, stack, titik di kode yang harus diganti, dan usulan API serta skema database.
 
 > **Status saat ini (Tahap 2 selesai):** frontend (React + Vite), backend (Express), dan PostgreSQL. Dispatcher login lewat server (scrypt, sesi cookie httpOnly) dan semua data konsol dispatcher tersimpan di PostgreSQL per perusahaan (lihat 4.2). Jejak keputusan hanya bisa ditambah (trigger database).
-> Yang **belum** pindah: rencana untuk driver, posisi, pindaian, tiket, dan pesan (`core/store.js`, `localStorage` antar-tab), serta login driver dan CS (PIN demo). Ini Tahap 4. Deploy: [deploy.md](deploy.md).
+> Yang **belum** pindah: rencana untuk driver, posisi, pindaian, tiket, dan pesan (`packages/core/src/store/store.js`, `localStorage` antar-tab), serta login driver dan CS (PIN demo). Ini Tahap 4. Deploy: [deploy.md](deploy.md).
 > Bagian yang bertanda **Usulan** adalah rancangan, bukan kode yang sudah ada.
 
 ## 1. Gambaran sistem
@@ -14,12 +14,12 @@ flowchart LR
     D["Konsol Dispatcher<br/>App.jsx + fitur dispatcher"]
     R["Aplikasi Driver<br/>features/driver"]
     C["Layanan Pelanggan<br/>features/customer-service"]
-    S[("localStorage<br/>core/store.js")]
+    S[("localStorage<br/>packages/core/src/store/store.js")]
     D <--> S
     R <--> S
     C <--> S
   end
-  subgraph V["Backend Express (backend/, bawaan 127.0.0.1:8787)"]
+  subgraph V["API Express (apps/api, bawaan 127.0.0.1:8787)"]
     AU["/api/auth/*<br/>login dispatcher, sesi"]
     DT["/api/state, /api/docs, /api/orders,<br/>/api/audit, /api/decisions"]
     A["/api/agent/*<br/>LAKA, draf tarif, prediksi"]
@@ -40,10 +40,10 @@ flowchart LR
 ```
 
 Poin penting:
-- **Data konsol dispatcher ada di PostgreSQL**: dimuat sekali lewat `GET /api/state` sebelum konsol tampil, lalu disimpan per perubahan (`frontend/src/shared/server/serverState.js`).
+- **Data konsol dispatcher ada di PostgreSQL**: dimuat sekali lewat `GET /api/state` sebelum konsol tampil, lalu disimpan per perubahan (`apps/web/src/shared/server/serverState.js`).
 - **Dispatcher, driver, dan CS masih bertukar rencana, posisi, tiket, dan pesan lewat `localStorage`** di browser yang sama (tab berbeda). Ini diganti di Tahap 4.
-- **Hitungan (solver, margin, skor, penghematan) berjalan di browser**, di modul murni `core/`. Masukan dan keputusannya disimpan di server; rencana hasil solver tidak.
-- **Backend Express** memegang login dan data per perusahaan, rahasia (kunci LLM dan lalu lintas), dokumen perusahaan, frame CCTV, dan proksi BMKG. Saat dev, Vite meneruskan `/api/*` ke backend; di produksi backend menyajikan `frontend/dist` sekaligus.
+- **Hitungan (solver, margin, skor, penghematan) berjalan di browser**, di modul murni `packages/core`. Masukan dan keputusannya disimpan di server; rencana hasil solver tidak.
+- **Backend Express** memegang login dan data per perusahaan, rahasia (kunci LLM dan lalu lintas), dokumen perusahaan, frame CCTV, dan proksi BMKG. Saat dev, Vite meneruskan `/api/*` ke backend; di produksi backend menyajikan `apps/web/dist` sekaligus.
 - Hosting statis saja (mis. Vercel tanpa server) tidak cukup: `/api/*` butuh proses Node yang menjalankan backend.
 
 ### Alur satu hari kerja (yang ditiru backend)
@@ -75,17 +75,17 @@ sequenceDiagram
 | Peta | MapLibre GL | Ubin OpenFreeMap/OSM |
 | Video | hls.js | Memutar stream CCTV |
 | Ikon | lucide-react | |
-| Backend | Express 5 (`backend/src/app.js`), Node ESM, Node 20.12+ | Rute `/api/*`, batas badan permintaan 20 KB (3 MB unggah dokumen), galat selalu JSON `{ error }` |
-| Struktur repo | npm workspaces: `core/` (`@lacakin/core`), `frontend/`, `backend/` | Frontend dan backend mengimpor `@lacakin/core/<berkas>.js` |
+| Backend | Express 5 (`apps/api`), Node ESM, Node 20.12+ | Satu modul per fitur (`src/modules/<fitur>/`: `.routes.js` + `.service.js`), dirangkai di `src/app.js`; batas badan permintaan 20 KB / 2 MB / 3 MB (`middleware/body.js`), galat selalu JSON `{ error }` |
+| Struktur repo | npm workspaces: `apps/web` (`@lacakin/web`), `apps/api` (`@lacakin/api`), `packages/core` (`@lacakin/core`) | Web mengimpor core per domain (`@lacakin/core/planning`); API mengimpor berkasnya langsung (`@lacakin/core/pricing/savings.js`) |
 | CCTV | `ffmpeg-static` | Mengambil frame dari segmen HLS |
 | LLM | API kompatibel OpenAI (`/chat/completions`), saat ini Netra | Kunci hanya di server |
-| Pengujian | `node --test` bawaan, tanpa pustaka tambahan | `npm test` (seluruh berkas di `tests/`) |
-| Penyimpanan | PostgreSQL (`pg`), migrasi SQL di `backend/migrations/` | Data konsol dispatcher; data antar-peran masih `localStorage` |
-| Autentikasi | `node:crypto` scrypt, sesi di tabel `user_session` (hash SHA-256 token), cookie httpOnly SameSite=Strict | Hanya dispatcher; akun lewat `backend/scripts/admin.js` |
+| Pengujian | `node --test` bawaan, tanpa pustaka tambahan | `npm test` (`packages/core/test/` dan `apps/api/test/`; per bagian: `test:core`, `test:api`) |
+| Penyimpanan | PostgreSQL (`pg`), migrasi SQL di `apps/api/src/db/migrations/` | Data konsol dispatcher; data antar-peran masih `localStorage` |
+| Autentikasi | `node:crypto` scrypt, sesi di tabel `user_session` (hash SHA-256 token), cookie httpOnly SameSite=Strict | Hanya dispatcher; akun lewat `apps/api/scripts/admin.js` |
 
-Backend memakai Express. Kode `core/` adalah JavaScript ESM murni (tanpa React dan Express) sehingga dipakai ulang di backend tanpa salinan.
+Backend memakai Express. Kode `packages/core` adalah JavaScript ESM murni (tanpa React dan Express) sehingga dipakai ulang di backend tanpa salinan.
 
-### Variabel lingkungan (`backend/.env`, tidak di-commit; contoh di `backend/.env.example`)
+### Variabel lingkungan (`apps/api/.env`, tidak di-commit; contoh di `apps/api/.env.example`)
 
 | Nama | Fungsi |
 |---|---|
@@ -98,19 +98,19 @@ Backend memakai Express. Kode `core/` adalah JavaScript ESM murni (tanpa React d
 
 | Lokasi | Isi | Tergantung browser? |
 |---|---|---|
-| `core/solver.js` | Solver alokasi (greedy + local search), biaya, penalti, `replay`, `manualPlan` | Tidak (tapi impor `data.js`, lihat 6.3) |
-| `core/margin.js`, `savings.js`, `shadow.js`, `tarifBook.js`, `vendorScore.js`, `predict.js`, `replan.js`, `dayEnd.js`, `importFleet.js`, `validate.js` | Logika murni fitur | Tidak |
-| `core/store.js` | **Satu-satunya lapisan penyimpanan**; `readShared`/`subscribeShared` untuk data lintas peran | Ya (`localStorage`, event `window`), tanpa React |
-| `core/data.js` + `companies/a.js`, `b.js` | Data demo per perusahaan, akun demo | Ya (perusahaan aktif dari `sessionStorage`) |
-| `core/weather.js`, `traffic.js`, `vision.js` | Klien sumber kondisi jalan: pengambilan, cache, langganan (`subscribe*`) | Ya (`fetch`), tanpa React |
-| `core/cctv/` | Katalog kamera publik dan kamera per hub (juga dipakai `backend/src/vision.js`) | Tidak |
-| `frontend/src/shared/hooks/` | Hook React tipis (`useShared`, `useWeather`, `useTraffic`, `useVision`) di atas langganan `core/` | Ya |
-| `frontend/src/app/App.jsx` | State utama konsol, turunan (rencana, skor, margin), semua aksi (`approvePlan`, `decide`, `importFleet`, ...) | Ya |
-| `frontend/src/features/*` | Layar: dispatcher, driver, customer-service, laka, cctv, auth | Ya |
-| `backend/src/` | Express: `index.js` (titik masuk), `app.js` (rute), `env.js`, `agent.js` (LLM), `kb.js`, `vision.js`, `traffic.js` | Tidak (Node) |
-| `tests/` | Uji logika murni (menstub `localStorage`/`sessionStorage`) dan uji API backend (server Express di port acak) | Tidak |
+| `packages/core/src/planning/solver.js` | Solver alokasi (greedy + local search), biaya, penalti, `replay`, `manualPlan` | Tidak (tapi impor `data.js`, lihat 6.3) |
+| `packages/core/src/pricing/margin.js`, `savings.js`, `shadow.js`, `tarifBook.js`, `vendorScore.js`, `predict.js`, `replan.js`, `dayEnd.js`, `importFleet.js`, `validate.js` | Logika murni fitur | Tidak |
+| `packages/core/src/store/store.js` | **Satu-satunya lapisan penyimpanan**; `readShared`/`subscribeShared` untuk data lintas peran | Ya (`localStorage`, event `window`), tanpa React |
+| `packages/core/src/data/data.js` + `companies/a.js`, `b.js` | Data demo per perusahaan, akun demo | Ya (perusahaan aktif dari `sessionStorage`) |
+| `packages/core/src/conditions/weather.js`, `traffic.js`, `vision.js` | Klien sumber kondisi jalan: pengambilan, cache, langganan (`subscribe*`) | Ya (`fetch`), tanpa React |
+| `packages/core/src/conditions/` | Katalog kamera publik dan kamera per hub (juga dipakai `apps/api/src/modules/vision/vision.service.js`) | Tidak |
+| `apps/web/src/shared/hooks/` | Hook React tipis (`useShared`, `useWeather`, `useTraffic`, `useVision`) di atas langganan `@lacakin/core/conditions` dan `/store` | Ya |
+| `apps/web/src/app/App.jsx` | State utama konsol, turunan (rencana, skor, margin), semua aksi (`approvePlan`, `decide`, `importFleet`, ...) | Ya |
+| `apps/web/src/features/*` | Layar: dispatcher, driver, customer-service, laka, cctv, auth | Ya |
+| `apps/api/src/` | Express: `server.js` (titik masuk), `app.js` (merangkai modul), `config/`, `db/` (pool, migrasi), `middleware/`, `modules/<fitur>/` (auth, state, settings, orders, audit, decisions, agent, knowledge, vision, weather, traffic, routing) | Tidak (Node) |
+| `packages/core/test/`, `apps/api/test/` | Uji logika murni (menstub `localStorage`/`sessionStorage`); uji API terhadap PostgreSQL (server Express di port acak) | Tidak |
 
-Aturan yang membuat migrasi mudah: **UI hanya memanggil fungsi di `store.js` dan `persist`, dan menerima data lewat `useApp()`/`useShared()`.** Jangan menyebar `fetch` ke komponen. `core/` tidak boleh mengimpor React (dijaga `tests/core-murni.test.mjs`), supaya logikanya bisa dijalankan di Node.
+Aturan yang membuat migrasi mudah: **UI hanya memanggil fungsi di `store.js` dan `persist`, dan menerima data lewat `useApp()`/`useShared()`.** Jangan menyebar `fetch` ke komponen. `packages/core` tidak boleh mengimpor React (dijaga `packages/core/test/core-murni.test.mjs`), supaya logikanya bisa dijalankan di Node.
 
 ## 4. Titik penggantian: dari browser ke backend
 
@@ -128,11 +128,11 @@ Ini daftar lengkap apa yang sekarang di `localStorage` dan padanannya di backend
 | `getAck`, `setAck` | `ack.<driver>` | Driver | Kolom `plan_rev_ack` di driver |
 | sesi login | `sessionStorage` `lacakin.session` | Per tab | Token sesi (cookie httpOnly atau JWT) |
 
-`useShared` (`frontend/src/shared/hooks/useShared.js`) hanya membungkus `readShared(name)` dan `subscribeShared(name, onChange)` di `store.js`, yang sekarang memakai event `storage` supaya tab lain ikut menyegarkan. Backend cukup menyediakan dua fungsi itu dengan bentuk yang sama (ambil awal lewat REST, lalu perubahan lewat kanal waktu nyata); hook dan layar tidak perlu berubah. **Penggantinya perlu kanal waktu nyata** (SSE atau WebSocket) untuk `plan`, `drivers`, `chats`, dan `tickets`; `FRESH_MS = 15000` (posisi dianggap basi bila lebih tua dari 15 detik) boleh dipertahankan.
+`useShared` (`apps/web/src/shared/hooks/useShared.js`) hanya membungkus `readShared(name)` dan `subscribeShared(name, onChange)` di `store.js`, yang sekarang memakai event `storage` supaya tab lain ikut menyegarkan. Backend cukup menyediakan dua fungsi itu dengan bentuk yang sama (ambil awal lewat REST, lalu perubahan lewat kanal waktu nyata); hook dan layar tidak perlu berubah. **Penggantinya perlu kanal waktu nyata** (SSE atau WebSocket) untuk `plan`, `drivers`, `chats`, dan `tickets`; `FRESH_MS = 15000` (posisi dianggap basi bila lebih tua dari 15 detik) boleh dipertahankan.
 
 ### 4.2 Data konsol dispatcher (sudah di server)
 
-`App.jsx` membaca dan menyimpan lewat `remote.get/set`, `appendAudit`, `saveDecisions`, dan `saveOrders` (`frontend/src/shared/server/serverState.js`). Kolom kanan adalah tempatnya sekarang; dokumen `company_doc` boleh dipecah ke tabel sendiri bila perlu kueri.
+`App.jsx` membaca dan menyimpan lewat `remote.get/set`, `appendAudit`, `saveDecisions`, dan `saveOrders` (`apps/web/src/shared/server/serverState.js`). Kolom kanan adalah tempatnya sekarang; dokumen `company_doc` boleh dipecah ke tabel sendiri bila perlu kueri.
 
 | Kunci | Isi | Tabel |
 |---|---|---|
@@ -181,7 +181,7 @@ Aturan dalam kode yang harus dipertahankan: patokan lama pada `decision_record` 
 
 Semua dengan `company_id` dari sesi, bukan dari parameter, supaya data tidak bocor antar perusahaan.
 
-Yang **sudah ada** (Tahap 2): `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`, `GET /api/health`, `GET /api/state?day=`, `PUT /api/docs/:key` (kunci di `backend/src/data.js`), `POST /api/orders`, `POST /api/audit`, `POST /api/decisions`, `DELETE /api/decisions?simulated=1`. Permintaan pengubah data dari asal lain ditolak (403). Tabel di bawah adalah rancangan lanjutan.
+Yang **sudah ada** (Tahap 2): `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`, `GET /api/health`, `GET /api/state?day=`, `PUT /api/docs/:key` (kunci di `apps/api/src/modules/settings/settings.service.js`), `POST /api/orders`, `POST /api/audit`, `POST /api/decisions`, `DELETE /api/decisions?simulated=1`. Permintaan pengubah data dari asal lain ditolak (403). Tabel di bawah adalah rancangan lanjutan.
 
 | Area | Endpoint (Usulan) |
 |---|---|
@@ -238,13 +238,13 @@ Semua tabel memuat `company_id` (indeks dan kebijakan akses per perusahaan). Uan
 Sekarang solver jalan di browser (±100–300 ms per skenario, tiga skenario + satu pembanding). Dua pilihan:
 
 1. **Tetap di browser (paling sedikit perubahan).** Backend hanya menyuplai data masuk dan menyimpan hasil. Cocok untuk pilot kecil.
-2. **Pindah ke server.** Modul `core/` bisa dijalankan di Node apa adanya, **dengan satu pekerjaan**: `solver.js` mengimpor `HUBS`, `ZONES`, `CLIENTS` dari `data.js`, yang memilih perusahaan dari `sessionStorage`. Refaktor agar data itu masuk lewat argumen `ctx` (sudah ada `ctx.orders/vehicles/vendors`), lalu hapus pembacaan `sessionStorage` dari jalur server. Hasil harus tetap deterministik agar tes (`tests/`) bisa dipakai sebagai kontrak.
+2. **Pindah ke server.** Modul `packages/core` bisa dijalankan di Node apa adanya, **dengan satu pekerjaan**: `solver.js` mengimpor `HUBS`, `ZONES`, `CLIENTS` dari `data.js`, yang memilih perusahaan dari `sessionStorage`. Refaktor agar data itu masuk lewat argumen `ctx` (sudah ada `ctx.orders/vehicles/vendors`), lalu hapus pembacaan `sessionStorage` dari jalur server. Hasil harus tetap deterministik agar tes (`tests/`) bisa dipakai sebagai kontrak.
 
 Angka biaya di `K` (`solver.js`) adalah asumsi tim dan harus diganti data perusahaan lewat pengaturan, bukan konstanta.
 
 ## 7. Autentikasi dan tenant
 
-- **Dispatcher: sudah** (Tahap 2) — `backend/src/auth.js`: scrypt, sesi di database (hanya hash token), cookie httpOnly SameSite=Strict (Secure di HTTPS), 12 jam tanpa aktivitas / maks 7 hari, 5 kali gagal per 15 menit dikunci, permintaan pengubah data dari asal lain ditolak. Akun dibuat admin lewat CLI. **Driver dan CS: belum** (PIN demo di `companies/*.js`).
+- **Dispatcher: sudah** (Tahap 2) — `apps/api/src/modules/auth/`: scrypt, sesi di database (hanya hash token), cookie httpOnly SameSite=Strict (Secure di HTTPS), 12 jam tanpa aktivitas / maks 7 hari, 5 kali gagal per 15 menit dikunci, permintaan pengubah data dari asal lain ditolak. Akun dibuat admin lewat CLI. **Driver dan CS: belum** (PIN demo di `companies/*.js`).
 - Tiga peran: **dispatcher** (semua konsol), **driver** (hanya tugas dan pesan miliknya), **cs** (tiket). Terapkan di API, bukan hanya di UI.
 - Isolasi perusahaan harus dijamin di server (filter `company_id` di setiap query, atau Row Level Security). Tes isolasi yang ada (`tarifBook.test.mjs`, "penyimpanan terpisah per perusahaan") menjelaskan perilaku yang diharapkan.
 - Jalan pintas `?as=dispatcher` sudah dihapus (login dispatcher wajib lewat server). Sisa parameter dev `?tab=`, `?co=`, `?wxdemo=1` hanya aktif saat `import.meta.env.DEV`.
@@ -262,7 +262,7 @@ Angka biaya di `K` (`solver.js`) adalah asumsi tim dan harus diganti data perusa
 ## 9. Urutan migrasi yang disarankan
 
 1. ~~**Autentikasi dan tenant**~~ (Tahap 2, dispatcher): `company`, `app_user`, `user_session`, penegakan `company_id` dari sesi.
-2. **Data induk dan order**: order harian, armada, dan vendor sudah di server (Tahap 2). Belum: hub, zona, dan klien masih dari `core/companies/*.js`; validasi CSV order masih di browser (server hanya memeriksa bentuk).
+2. **Data induk dan order**: order harian, armada, dan vendor sudah di server (Tahap 2). Belum: hub, zona, dan klien masih dari `packages/core/src/data/companies/*.js`; validasi CSV order masih di browser (server hanya memeriksa bentuk).
 3. ~~**Ganti `persist` dengan API**~~ (Tahap 2): semua kunci konsol dispatcher.
 4. **Ganti `store.js` dengan klien API + waktu nyata** untuk `plan`, `drivers`, `chats`, `tickets`. Pertahankan nama fungsi agar layar tidak berubah.
 5. **Jalur masuk data nyata**: `POST /vendor-events` (pengiriman dan balasan vendor) menggantikan data simulasi yang membuat skor keandalan bisa dipercaya.
@@ -274,15 +274,15 @@ Angka biaya di `K` (`solver.js`) adalah asumsi tim dan harus diganti data perusa
 ```bash
 npm install                            # ketiga workspace
 npm run db:start                       # PostgreSQL lokal (.pgdata/, 127.0.0.1:54329): database lacakin dan lacakin_test
-cp backend/.env.example backend/.env   # DATABASE_URL dan TEST_DATABASE_URL sudah benar untuk db:start; isi kunci API bila ada
+cp apps/api/.env.example apps/api/.env   # DATABASE_URL dan TEST_DATABASE_URL sudah benar untuk db:start; isi kunci API bila ada
 npm run admin -- seed-demo             # perusahaan a, b + akun dispatcher (kata sandi tampil sekali)
 npm run dev                            # backend :8787 + frontend :5173 (proksi /api)
 npm test                               # uji logika core dan API backend (API butuh TEST_DATABASE_URL; skemanya dihapus tiap tes)
-npm run build                          # hasil di frontend/dist/
-npm start                              # backend menyajikan API + frontend/dist
+npm run build                          # hasil di apps/web/dist/
+npm start                              # backend menyajikan API + apps/web/dist
 ```
 
-- Demo tiga peran: login di tiga tab pada browser yang sama (dispatcher, driver, CS). Akun demo ada di `core/companies/README.md`.
+- Demo tiga peran: login di tiga tab pada browser yang sama (dispatcher, driver, CS). Akun demo ada di `packages/core/src/data/companies/README.md`.
 - **OSRM sendiri untuk data pelanggan** (contoh dengan Docker dan data OpenStreetMap Jawa dari Geofabrik):
   ```bash
   docker run -t -v "${PWD}:/data" ghcr.io/project-osrm/osrm-backend osrm-extract -p /opt/car.lua /data/java-latest.osm.pbf
@@ -290,7 +290,7 @@ npm start                              # backend menyajikan API + frontend/dist
   docker run -t -v "${PWD}:/data" ghcr.io/project-osrm/osrm-backend osrm-customize /data/java-latest.osrm
   docker run -t -p 5000:5000 -v "${PWD}:/data" ghcr.io/project-osrm/osrm-backend osrm-routed --algorithm mld --max-table-size 200 /data/java-latest.osrm
   ```
-  lalu `ROUTING_URL=http://127.0.0.1:5000` di `backend/.env`.
+  lalu `ROUTING_URL=http://127.0.0.1:5000` di `apps/api/.env`.
 - Pengujian menstub `localStorage`, `sessionStorage`, `location`, dan `window` di awal berkas tes; bila `store.js` berganti ke API, stub inilah yang diganti dengan tiruan klien.
 
 ## 11. Pertanyaan terbuka untuk tim backend
