@@ -5,7 +5,6 @@
 //   - hanya macet, macet parah, dan jalan tertutup memengaruhi solver; "padat" hanya informasi (kecepatan dasar 28 km/jam sudah
 //     mencerminkan lalu lintas Jabodetabek yang umumnya padat, jadi menerapkannya lagi akan menghitung ganda).
 //   - faktor = kecepatan sekarang / kecepatan dasar solver, dibatasi 0,3-1. Jalan tertutup = 0,3.
-import { useEffect, useMemo, useState } from 'react'
 import { K } from './solver.js'
 import { WX_POINTS } from './weather.js'
 
@@ -56,13 +55,11 @@ async function refresh() {
   })().finally(() => { inflight = null })
   return inflight
 }
-export function useTraffic() {
-  const [v, setV] = useState(cache)
-  useEffect(() => {
-    subs.add(setV)
-    if (!cache.ts || Date.now() - cache.ts > REFRESH_MS) refresh(); else setV(cache)
-    if (!timer) timer = setInterval(() => { if (cache.status !== 'off') refresh() }, REFRESH_MS) // tanpa kunci tidak perlu mencoba lagi
-    return () => { subs.delete(setV) }
-  }, [])
-  return useMemo(() => v, [v])
+export const getTraffic = () => cache
+// langganan: fn dipanggil tiap data baru; mengambil data bila basi dan menyalakan pembaruan berkala. Mengembalikan fungsi berhenti.
+export function subscribeTraffic(fn) {
+  subs.add(fn)
+  if (!cache.ts || Date.now() - cache.ts > REFRESH_MS) refresh(); else fn(cache)
+  if (!timer) timer = setInterval(() => { if (cache.status !== 'off') refresh() }, REFRESH_MS) // tanpa kunci tidak perlu mencoba lagi
+  return () => { subs.delete(fn) }
 }

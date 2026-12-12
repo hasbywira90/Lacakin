@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Headset, Search, Inbox, Loader, CheckCircle2, Timer, MapPin, Truck, User, Clock, RotateCcw } from 'lucide-react'
-import { useShared, updateTicket, addMessage } from '../../core/store.js'
+import { updateTicket, addMessage } from '../../core/store.js'
+import { useShared } from '../../shared/hooks/useShared.js'
 import Thread, { fmtWhen } from '../../shared/components/Thread.jsx'
 
 const ST = { baru: ['crit', 'Baru'], diproses: ['warn', 'Diproses'], selesai: ['good', 'Selesai'] }

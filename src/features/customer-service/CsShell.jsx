@@ -2,7 +2,7 @@ import { Menu, Headset, LogOut, ShieldCheck } from 'lucide-react'
 import { Logo } from '../../shared/components/ui.jsx'
 import Tickets from './Tickets.jsx'
 import { useState } from 'react'
-import { useShared } from '../../core/store.js'
+import { useShared } from '../../shared/hooks/useShared.js'
 
 // Shell akun Customer Service: satu halaman, Layanan Pelanggan.
 export default function CsShell({ me, onLogout }) {

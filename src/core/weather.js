@@ -4,7 +4,6 @@
 //  - Peringatan: BMKG nowcast RSS (domain publik)         https://www.bmkg.go.id/alerts/nowcast/id
 // Catatan: hujan adalah keluaran MODEL per titik, bukan radar. Laporan banjir berasal dari warga dan bisa
 // berisi laporan uji atau belum diverifikasi; tampilkan sebagai indikasi, bukan fakta.
-import { useEffect, useMemo, useState } from 'react'
 import { COMPANY, HUBS, ZONES, WX_DEMO } from './data.js'
 
 // ambang intensitas per jam (acuan BMKG: ringan 1–5, sedang 5–10, lebat 10–20, sangat lebat >20 mm/jam)
@@ -83,7 +82,7 @@ const dsubs = new Set()
 export const setWxDemo = (v) => { demo = v; dsubs.forEach((f) => f(v)) }
 export const isWxDemo = () => demo
 if (import.meta.env?.DEV && typeof location !== 'undefined' && new URLSearchParams(location.search).get('wxdemo') === '1') demo = true // hanya mode dev, untuk tangkap layar
-function applyDemo(v) {
+export function applyWxDemo(v) {
   const dm = WX_DEMO
   if (!dm) return v
   const base = v.rain.length ? v.rain : WX_POINTS.map((p) => ({ ...p, now: 0, hour: 0, rate: 0, level: null, thunder: false })) // demo tetap jalan sebelum/tanpa data nyata
@@ -92,14 +91,17 @@ function applyDemo(v) {
   return { ...v, rain, floods, demo: true, loading: false }
 }
 
-export function useWeather() {
-  const [v, setV] = useState(cache)
-  const [d, setD] = useState(demo)
-  useEffect(() => {
-    subs.add(setV); dsubs.add(setD); setD(demo)
-    if (!cache.ts || Date.now() - cache.ts > 5 * 60 * 1000) refresh(); else setV(cache)
-    const i = setInterval(refresh, 5 * 60 * 1000)
-    return () => { subs.delete(setV); dsubs.delete(setD); clearInterval(i) }
-  }, [])
-  return useMemo(() => (d ? applyDemo(v) : v), [v, d])
+// ---- langganan (dipakai hook useWeather di src/shared/hooks/useWeather.js) ----
+export const getWeather = () => cache
+// fn dipanggil tiap data baru; mengambil data bila basi dan memperbarui tiap 5 menit selama berlangganan. Mengembalikan fungsi berhenti.
+export function subscribeWeather(fn) {
+  subs.add(fn)
+  if (!cache.ts || Date.now() - cache.ts > 5 * 60 * 1000) refresh(); else fn(cache)
+  const i = setInterval(refresh, 5 * 60 * 1000)
+  return () => { subs.delete(fn); clearInterval(i) }
+}
+// fn dipanggil saat mode demo dinyalakan atau dimatikan
+export function subscribeWxDemo(fn) {
+  dsubs.add(fn); fn(demo)
+  return () => { dsubs.delete(fn) }
 }

@@ -1,0 +1,29 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readdirSync, readFileSync } from 'node:fs'
+
+// stub peramban minimal: store.js membaca localStorage dan memancarkan event di window
+const mem = () => { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) } }
+globalThis.sessionStorage = mem(); globalThis.localStorage = mem(); globalThis.location = { search: '' }; globalThis.window = new EventTarget()
+globalThis.CustomEvent ??= class extends Event { constructor(t, o) { super(t); this.detail = o?.detail } }
+
+const coreDir = new URL('../src/core/', import.meta.url)
+const coreFiles = readdirSync(coreDir, { recursive: true }).filter((f) => String(f).endsWith('.js'))
+
+test('src/core tidak mengimpor React maupun features/ (logika murni, bisa dipakai di server)', () => {
+  const bad = coreFiles.filter((f) => /from\s+['"](react|react-dom)['"]|from\s+['"][^'"]*features\//.test(readFileSync(new URL(String(f), coreDir), 'utf8')))
+  assert.deepEqual(bad, [])
+})
+
+test('readShared memberi nilai bawaan, subscribeShared menerima perubahan, dan bisa dihentikan', async () => {
+  const { readShared, subscribeShared, createTicket } = await import('../src/core/store.js')
+  assert.deepEqual(readShared('tickets'), [])
+  assert.equal(readShared('plan'), null)
+  const seen = []
+  const stop = subscribeShared('tickets', (v) => seen.push(v.length))
+  createTicket({ category: 'ban-bocor', driverId: 'd1' })
+  stop()
+  createTicket({ category: 'macet', driverId: 'd1' })
+  assert.deepEqual(seen, [1]) // perubahan kedua tidak diterima setelah berhenti
+  assert.equal(readShared('tickets').length, 2)
+})

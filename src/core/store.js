@@ -1,7 +1,6 @@
 // Penyimpanan bersama antar-tab (demo, tanpa backend). Konsol dispatcher dan Aplikasi Driver berjalan di tab
 // berbeda pada browser yang sama dan bertukar data lewat localStorage + event "storage".
 // Untuk lintas perangkat, ganti modul ini dengan klien WebSocket/REST ke backend sungguhan.
-import { useEffect, useState } from 'react'
 import { activeCompanyId } from './data.js'
 
 const NS = `lacakin.${activeCompanyId()}` // data tiap perusahaan terpisah di penyimpanan peramban
@@ -76,16 +75,15 @@ export const getSession = () => { try { return JSON.parse(sessionStorage.getItem
 export const setSession = (s) => { try { sessionStorage.setItem(KEYS.session, JSON.stringify(s)) } catch { /* diabaikan */ } }
 export const clearSession = () => { try { sessionStorage.removeItem(KEYS.session) } catch { /* diabaikan */ } }
 
+// ---- baca dan langganan data bersama (plan, drivers, tickets, scans, chats) ----
+// Dipakai hook useShared (src/shared/hooks/useShared.js). Pengganti backend cukup menyediakan dua fungsi ini
+// (mis. dari REST + SSE/WebSocket) dengan bentuk yang sama.
 const fallbacks = { plan: null, drivers: {}, tickets: [], scans: [], chats: {} }
-export function useShared(name) {
-  const [v, setV] = useState(() => read(KEYS[name], fallbacks[name]))
-  useEffect(() => {
-    const refresh = () => setV(read(KEYS[name], fallbacks[name]))
-    const onStorage = (e) => { if (e.key === KEYS[name] || e.key === null) refresh() }
-    const onLocal = (e) => { if (e.detail === KEYS[name]) refresh() }
-    window.addEventListener('storage', onStorage)
-    window.addEventListener('lacakin-local', onLocal)
-    return () => { window.removeEventListener('storage', onStorage); window.removeEventListener('lacakin-local', onLocal) }
-  }, [name])
-  return v
+export const readShared = (name) => read(KEYS[name], fallbacks[name])
+export function subscribeShared(name, onChange) {
+  const onStorage = (e) => { if (e.key === KEYS[name] || e.key === null) onChange(readShared(name)) }
+  const onLocal = (e) => { if (e.detail === KEYS[name]) onChange(readShared(name)) }
+  window.addEventListener('storage', onStorage) // tab lain
+  window.addEventListener('lacakin-local', onLocal) // tab yang sama
+  return () => { window.removeEventListener('storage', onStorage); window.removeEventListener('lacakin-local', onLocal) }
 }

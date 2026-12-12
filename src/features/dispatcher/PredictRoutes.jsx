@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Sparkles, CloudRain, ChevronDown, ChevronUp, RefreshCw, TriangleAlert } from 'lucide-react'
 import { useApp } from '../../shared/components/ui.jsx'
-import { useWeather } from '../../core/weather.js'
-import { useVision } from '../../core/vision.js'
-import { useTraffic } from '../../core/traffic.js'
+import { useWeather } from '../../shared/hooks/useWeather.js'
+import { useVision } from '../../shared/hooks/useVision.js'
+import { useTraffic } from '../../shared/hooks/useTraffic.js'
 import { predictRoutes, toBrief, fmtH } from '../../core/predict.js'
 import { analyseRoutes } from '../../core/predictAgent.js'
 

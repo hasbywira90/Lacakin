@@ -7,7 +7,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import ffmpegPath from 'ffmpeg-static'
-import { CCTV_BY_HUB } from '../src/features/cctv/cctv.js'
+import { CCTV_BY_HUB } from '../src/core/cctv/cctv.js'
 
 const run = promisify(execFile)
 const get = async (url, ms = 9000) => { const r = await fetch(url, { signal: AbortSignal.timeout(ms) }); if (!r.ok) throw new Error(`HTTP ${r.status}`); return r }

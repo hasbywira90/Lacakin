@@ -41,7 +41,7 @@ const DRIVERS = [
   { id: 'hendra', name: 'Hendra Wijaya', vehicle: 'GO-FSO-01', pin: '7436' },
 ]
 
-import { CCTV_BY_HUB } from '../../features/cctv/cctv.js'
+import { CCTV_BY_HUB } from '../cctv/cctv.js'
 
 const DEMO = [
   { id: 'demo-1', near: '681', fallback: [-6.2085, 106.9042], name: 'JORR W1 KM 3+415 (B)', road: 'JORR W1', traffic: 'macet', events: [], note: 'Antrean panjang hampir berhenti.' },

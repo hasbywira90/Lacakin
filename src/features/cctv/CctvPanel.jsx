@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Hls from 'hls.js'
 import { X, Video, RefreshCw, ExternalLink, Info } from 'lucide-react'
-import { JAKARTA_FALLBACK } from './cctv.js'
+import { JAKARTA_FALLBACK } from '../../core/cctv/cctv.js'
 import { COMPANY, CCTV_HUB_CAMS } from '../../core/data.js'
 
 const rad = (x) => (x * Math.PI) / 180

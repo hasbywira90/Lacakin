@@ -12,7 +12,7 @@ Semua data di prototipe ini **simulasi** dan berlabel SIMULASI. Angka dihitung k
 | 3 | Margin per order | Pusat Keputusan (kolom *Margin*); Armada & Vendor, panel *Margin per order dan asumsi biaya* | `src/core/margin.js`, `src/features/dispatcher/MarginPanel.jsx` | `tests/margin.test.mjs` (13) |
 | 4 | Laporan penghematan | Laporan & Validasi, panel *Laporan penghematan*; patokan dari Mode Bayangan | `src/core/savings.js`, `src/features/dispatcher/SavingsReport.jsx` | `tests/savings.test.mjs` (8) |
 
-Jalankan semua tes: `npm test` (41 tes lulus). Penomoran mengikuti brief; urutan pengerjaannya 1 → 4 → 2 → 3.
+Jalankan semua tes: `npm test`. Fitur ini dicakup 41 tes; seluruh tes proyek ada di `tests/`. Penomoran mengikuti brief; urutan pengerjaannya 1 → 4 → 2 → 3.
 
 Dikerjakan bersama fitur pendukung yang juga ditambahkan: **Mode Bayangan**, **jejak keputusan**, dan **impor CSV armada dan vendor**. Ketiganya dijelaskan di bagian "Fitur pendukung".
 

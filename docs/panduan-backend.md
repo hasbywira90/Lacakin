@@ -73,7 +73,7 @@ sequenceDiagram
 | Server (lokal) | Plugin Vite (`server/agent-plugin.js`), Node ESM | Middleware biasa, bukan Express |
 | CCTV | `ffmpeg-static` | Mengambil frame dari segmen HLS |
 | LLM | API kompatibel OpenAI (`/chat/completions`), saat ini Netra | Kunci hanya di server |
-| Pengujian | `node --test` bawaan, tanpa pustaka tambahan | `npm test` (51 tes) |
+| Pengujian | `node --test` bawaan, tanpa pustaka tambahan | `npm test` (seluruh berkas di `tests/`) |
 | Penyimpanan | `localStorage` dan `sessionStorage` | Belum ada database |
 
 Tanpa dependensi baru untuk backend: pilih sendiri runtime dan framework. Kode `src/core/` adalah JavaScript ESM murni sehingga bisa dipakai ulang di Node.
@@ -91,15 +91,17 @@ Tanpa dependensi baru untuk backend: pilih sendiri runtime dan framework. Kode `
 |---|---|---|
 | `src/core/solver.js` | Solver alokasi (greedy + local search), biaya, penalti, `replay`, `manualPlan` | Tidak (tapi impor `data.js`, lihat 6.3) |
 | `src/core/margin.js`, `savings.js`, `shadow.js`, `tarifBook.js`, `vendorScore.js`, `predict.js`, `replan.js`, `dayEnd.js`, `importFleet.js`, `validate.js` | Logika murni fitur | Tidak |
-| `src/core/store.js` | **Satu-satunya lapisan penyimpanan** | Ya (`localStorage`) |
+| `src/core/store.js` | **Satu-satunya lapisan penyimpanan**; `readShared`/`subscribeShared` untuk data lintas peran | Ya (`localStorage`, event `window`), tanpa React |
 | `src/core/data.js` + `companies/a.js`, `b.js` | Data demo per perusahaan, akun demo | Ya (perusahaan aktif dari `sessionStorage`) |
-| `src/core/weather.js`, `traffic.js`, `vision.js` | Klien sumber kondisi jalan | Ya (hook React, `fetch`) |
+| `src/core/weather.js`, `traffic.js`, `vision.js` | Klien sumber kondisi jalan: pengambilan, cache, langganan (`subscribe*`) | Ya (`fetch`), tanpa React |
+| `src/core/cctv/` | Katalog kamera publik dan kamera per hub (juga dipakai `server/vision.js`) | Tidak |
+| `src/shared/hooks/` | Hook React tipis (`useShared`, `useWeather`, `useTraffic`, `useVision`) di atas langganan `core/` | Ya |
 | `src/app/App.jsx` | State utama konsol, turunan (rencana, skor, margin), semua aksi (`approvePlan`, `decide`, `importFleet`, ...) | Ya |
 | `src/features/*` | Layar: dispatcher, driver, customer-service, laka, cctv, auth | Ya |
 | `server/` | Plugin Vite: `agent-plugin.js` (router), `kb.js`, `vision.js`, `traffic.js` | Tidak (Node) |
 | `tests/` | Uji logika murni; menstub `localStorage`/`sessionStorage` | Tidak |
 
-Aturan yang membuat migrasi mudah: **UI hanya memanggil fungsi di `store.js` dan `persist`, dan menerima data lewat `useApp()`/`useShared()`.** Jangan menyebar `fetch` ke komponen.
+Aturan yang membuat migrasi mudah: **UI hanya memanggil fungsi di `store.js` dan `persist`, dan menerima data lewat `useApp()`/`useShared()`.** Jangan menyebar `fetch` ke komponen. `src/core/` tidak boleh mengimpor React (dijaga `tests/core-murni.test.mjs`), supaya logikanya bisa dijalankan di Node.
 
 ## 4. Titik penggantian: dari browser ke backend
 
@@ -117,7 +119,7 @@ Ini daftar lengkap apa yang sekarang di `localStorage` dan padanannya di backend
 | `getAck`, `setAck` | `ack.<driver>` | Driver | Kolom `plan_rev_ack` di driver |
 | sesi login | `sessionStorage` `lacakin.session` | Per tab | Token sesi (cookie httpOnly atau JWT) |
 
-`useShared` memakai event `storage` supaya tab lain ikut menyegarkan. **Penggantinya perlu kanal waktu nyata** (SSE atau WebSocket) untuk `plan`, `drivers`, `chats`, dan `tickets`; `FRESH_MS = 15000` (posisi dianggap basi bila lebih tua dari 15 detik) boleh dipertahankan.
+`useShared` (`src/shared/hooks/useShared.js`) hanya membungkus `readShared(name)` dan `subscribeShared(name, onChange)` di `store.js`, yang sekarang memakai event `storage` supaya tab lain ikut menyegarkan. Backend cukup menyediakan dua fungsi itu dengan bentuk yang sama (ambil awal lewat REST, lalu perubahan lewat kanal waktu nyata); hook dan layar tidak perlu berubah. **Penggantinya perlu kanal waktu nyata** (SSE atau WebSocket) untuk `plan`, `drivers`, `chats`, dan `tickets`; `FRESH_MS = 15000` (posisi dianggap basi bila lebih tua dari 15 detik) boleh dipertahankan.
 
 ### 4.2 Data konsol dispatcher (`persist`)
 
@@ -256,7 +258,7 @@ Angka biaya di `K` (`solver.js`) adalah asumsi tim dan harus diganti data perusa
 npm install
 cp .env.example .env     # isi LLM_API_KEY (dan TRAFFIC_API_KEY bila ada)
 npm run dev              # http://localhost:5173, termasuk /api/*
-npm test                 # 51 tes logika murni
+npm test                 # uji logika murni
 npm run build            # hasil di dist/
 ```
 

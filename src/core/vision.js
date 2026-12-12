@@ -1,6 +1,5 @@
 // Computer vision CCTV (sisi klien): penyimpanan bersama hasil pindai, mode demo SIMULASI, dan turunan tingkat risiko.
 // Semua hasil nyata adalah DUGAAN model dari beberapa frame; dispatcher dapat menandai "benar" atau "abaikan".
-import { useEffect, useState } from 'react'
 import { CV_DEMO, HUBS } from './data.js'
 
 export const EVENT_META = {
@@ -63,13 +62,17 @@ export function setAuto(v) {
 
 const demoItems = (cams) => DEMO.map((d) => { const c = d.near && cams.find((x) => x.id === d.near); return { id: d.id, name: d.name, road: d.road, lat: c ? c.lat : d.fallback[0], lng: c ? c.lng : d.fallback[1], ts: Date.now(), status: 'ok', traffic: d.traffic, events: d.events, note: d.note, quality: 'baik', simulated: true } })
 
-export function useVision() {
-  const [s, setS] = useState({ ...st })
-  useEffect(() => {
-    subs.add(setS)
-    if (!st.loaded) loadList(); else setS({ ...st })
-    return () => { subs.delete(setS) }
-  }, [])
+// ---- langganan (dipakai hook useVision di src/shared/hooks/useVision.js) ----
+export const getVision = () => ({ ...st })
+// fn dipanggil tiap keadaan berubah; memuat daftar kamera sekali. Mengembalikan fungsi berhenti.
+export function subscribeVision(fn) {
+  subs.add(fn)
+  if (!st.loaded) loadList(); else fn({ ...st })
+  return () => { subs.delete(fn) }
+}
+
+// turunan murni dari satu keadaan: hasil yang dipakai peta dan prediksi, yang ditandai, dan kamera offline
+export function visionView(s) {
   const raw = s.demo ? demoItems(s.cams) : Object.values(s.results).filter((r) => r.status === 'ok')
   const all = raw.map((r) => ({ ...r, info: itemInfo(r), verdict: s.verdict[r.id] ?? null }))
   const items = all.filter((r) => r.verdict !== 'dismissed') // yang diabaikan dispatcher tidak dipakai di peta maupun prediksi

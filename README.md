@@ -14,23 +14,40 @@ memantau pelaksanaannya di peta, dan **selalu menunggu persetujuan manusia** seb
 
 ```bash
 npm install
-npm run dev        # http://localhost:5173
-npm run build      # hasil di dist/
-npm run preview    # menyajikan hasil build di http://localhost:4173
+cp .env.example .env   # opsional: isi LLM_API_KEY (fitur AI) dan TRAFFIC_API_KEY (lalu lintas langsung)
+npm run dev            # http://localhost:5173, termasuk jalur /api/* di server lokal
+npm test               # uji logika murni (node --test)
+npm run build          # hasil di dist/
+npm run preview        # menyajikan hasil build di http://localhost:4173
 ```
 
-Butuh koneksi internet untuk font (Google Fonts), tile peta (OpenFreeMap), dan video CCTV.
-Tidak ada backend: semua perhitungan berjalan di browser, dan data CSV yang diunggah tidak dikirim ke mana pun.
+Butuh koneksi internet untuk font (Google Fonts), tile peta (OpenFreeMap), video CCTV, dan data cuaca.
+
+**Belum ada backend permanen.** Semua perhitungan (solver, margin, skor vendor, penghematan, prediksi) berjalan di browser,
+dan data tersimpan di `localStorage` per perusahaan. Ada **server tipis lokal** (plugin Vite di `server/`, hanya aktif saat
+`npm run dev`) yang memegang kunci API dan melayani fitur AI (LAKA, agen tarif, catatan prediksi, CCTV AI), proksi BMKG, dan
+lalu lintas TomTom. Tanpa kunci API, fitur itu menampilkan "belum aktif" atau galat; solver dan fitur lain tetap jalan.
+Di hosting statis (misalnya Vercel) jalur `/api/*` belum ada. Rencana backend: [docs/panduan-backend.md](docs/panduan-backend.md).
+
+CCTV AI butuh `ffmpeg` dari paket `ffmpeg-static`. Bila npm memblokir skrip instalasinya, jalankan `npm install-scripts approve ffmpeg-static` lalu `npm install` lagi.
 
 ---
 
 ## Ringkasan alur kerja
 
-1. **Data & Validasi** — masukkan order (CSV) dan periksa mana yang layak dihitung.
+1. **Data & Validasi** — masukkan order, armada, dan vendor (CSV) dan periksa mana yang layak dihitung.
 2. **Rencana & Skenario** — solver menghitung alokasi; bandingkan skenario dengan bobot prioritas berbeda.
-3. **Pusat Keputusan** — tinjau rencana dan pengecualian di kotak masuk, lalu **setujui**.
-4. **Pelacakan Armada** — pantau pelaksanaan rencana di peta, dan cek CCTV di sekitar hub.
-5. **Laporan & Validasi** — lihat selisih terhadap rencana manual dan status hipotesis.
+3. **Pusat Keputusan / LAKA** — tinjau rencana dan pengecualian di kotak masuk, lalu **setujui** (dengan alasan).
+4. **Pelacakan Armada** — pantau pelaksanaan rencana di peta, cuaca, lalu lintas, dan CCTV; setujui atau abaikan usulan rencana ulang.
+5. **Mode Bayangan** — bila sedang uji coba: usulan tidak dikirim ke driver, lalu dibandingkan dengan keputusan nyata dispatcher.
+6. **Laporan & Validasi** — penutup hari, laporan penghematan, jejak keputusan, dan status hipotesis.
+
+Konsol dispatcher punya 10 halaman: Pusat Keputusan, LAKA, Rencana & Skenario, Pelacakan Armada, Pengemudi, Data & Validasi,
+Armada & Vendor, Mode Bayangan, Layanan Pelanggan, dan Laporan & Validasi. Ada dua perusahaan demo dengan data terpisah
+(A: Jabodetabek, B: Bandung Raya); perusahaan ditentukan akun yang dipakai masuk (lihat `src/core/companies/README.md`).
+
+Rincian fitur tambahan (buku tarif, skor keandalan vendor, margin per order, laporan penghematan, mode bayangan, jejak keputusan,
+impor armada/vendor) ada di [docs/empat-fitur-baru.md](docs/empat-fitur-baru.md). Alur per peran ada di [docs/user-flow/](docs/user-flow/).
 
 Header halaman dispatcher: tombol **ID/EN** (mengganti navigasi, judul, dan status; isi halaman tetap Bahasa Indonesia),
 chip **Persetujuan manusia: wajib**, dan status solver. Di sidebar ada tombol **Demo: simulasikan kendaraan rusak**
@@ -65,7 +82,8 @@ Tempat membandingkan alternatif sebelum menyetujui. Peta penuh layar dengan pane
 - **Slider bobot kustom** untuk rumus tujuan `Z = αC + βT + γE + δR` (biaya, waktu, emisi, risiko SLA). Menggeser slider membuat skenario *Kustom* yang dihitung ulang otomatis.
 - **Hard constraint** (tidak bisa dikompensasi bobot): kapasitas muatan, jam kerja sopir ≤ 9 jam, dan jendela waktu pengiriman klien.
 - **Peta**: order berwarna menurut kendaraan (armada sendiri), oranye untuk vendor, merah untuk tidak layak; rute tiap kendaraan; garis putus-putus untuk perjalanan vendor. Kontrol di kanan: zoom, utara, **3D** (peta miring dengan gedung), dan layer rute.
-- **Panel "Mengapa rencana ini"**: tabel perbandingan manual vs ketiga skenario (biaya, kg CO₂e, km kosong, risiko) dan paragraf penjelasan. Teks ini disusun dari **templat** yang hanya merujuk angka solver; LLM belum dipasang.
+- **Panel "Mengapa rencana ini"**: tabel perbandingan manual vs ketiga skenario (biaya, kg CO₂e, km kosong, risiko) dan paragraf penjelasan. Teks ini disusun dari **templat** yang hanya merujuk angka solver, bukan dari model bahasa.
+- **Prediksi rute**: perkiraan tiba dan risiko telat per stop dari faktor cuaca, banjir, lalu lintas, dan kejadian CCTV (dihitung kode), plus catatan ringkas dari model bahasa yang hanya menafsirkan angka itu. Bila ada alokasi yang lebih sedikit telatnya, muncul kartu **usulan rencana ulang** yang harus disetujui.
 - **Setujui rencana** langsung dari panel ini.
 - **Klik ikon hub** di peta untuk membuka CCTV di sekitarnya (lihat bagian Pemantauan CCTV).
 
@@ -78,6 +96,8 @@ ditambah faktor kemacetan tetap per kendaraan (1,00–1,35× lebih lambat dari r
 - **Detail kendaraan** (klik di daftar atau di peta): kecepatan, jarak ditempuh, muatan tersisa, dan tabel stop dengan jam rencana, perkiraan tiba, batas klien, tanda ✓ untuk yang sudah selesai. Rute rencana digambar putus-putus, bagian yang sudah dilewati digambar tebal.
 - **Timeline di bawah**: tombol putar/jeda, kecepatan simulasi (1×/2×/3×), **kurva beban armada** (jumlah kendaraan di jalan sepanjang hari) yang bisa diseret untuk melompat ke jam tertentu, jam simulasi, dan tombol **Waktu kini**.
 - **Lompatan pilihan**: tombol per hub untuk terbang ke hub sekaligus membuka CCTV-nya.
+- **Cuaca & lalu lintas**: hujan per titik (Open-Meteo, model bukan radar), laporan banjir warga (PetaBencana.id), peringatan BMKG, dan lalu lintas TomTom bila kuncinya diisi. Tombol **Coba demo hujan & banjir** menampilkan titik contoh berlabel SIMULASI.
+- **CCTV AI**: model penglihatan membaca beberapa frame kamera publik dan menduga macet, kecelakaan, demonstrasi, atau pekerjaan jalan. Dispatcher menandai **Benar** atau **Abaikan**; yang diabaikan tidak dipakai di peta maupun prediksi.
 
 ### 4. Data & Validasi
 Menjamin hanya data yang layak yang dihitung solver.
@@ -86,10 +106,15 @@ Menjamin hanya data yang layak yang dihitung solver.
 - **Aturan validasi** per baris: `order_id` wajib dan unik; `asal_hub` harus Cakung, Cengkareng, atau Cikarang; `tujuan` harus ada di kamus 16 zona; `kg` 1–15.000; `batas_jam` 9–22; klien yang belum dikenal **ditandai** (penalti SLA default Rp 300.000/jam); muatan > 8.000 kg ditandai.
 - **Status baris**: Diterima, Ditandai (tetap dihitung), Ditolak (dikeluarkan). Baris yang ditolak ditampilkan dengan alasannya dan **tidak dioptimasi diam-diam**.
 - **Umur tarif vendor**: tarif lebih dari 14 hari ditandai *usang*.
+- Kolom opsional `tarif_klien` untuk menghitung margin per order.
+- **Impor CSV armada dan vendor** menggantikan daftar bawaan, dengan validasi per baris.
 
 ### 5. Armada & Vendor
 - **Armada sendiri**: tiap kendaraan dengan tipe, hub, utilisasi muatan, jam kerja terpakai, km tempuh (dan km kosong), serta jumlah order menurut rencana aktif. Tombol **Tandai rusak / Pulihkan** mengeluarkan kendaraan dan memaksa solver menghitung ulang (hasilnya muncul sebagai usulan di kotak masuk, bukan tindakan otomatis).
 - **Kartu tarif vendor** (nama dan tarif fiktif): tarif dasar, per km, per kg, minimum, keandalan, maksimum muatan, slot, dan umur tarif. Harga per order = `maks(minimum, dasar + per km × jarak + per kg × muatan)`.
+- **Margin per order dan asumsi biaya**: margin = tarif klien − biaya; order rugi ditandai. Asumsi biaya bisa diubah, tetapi hanya memengaruhi hitungan margin, bukan alokasi solver.
+- **Skor keandalan vendor** 0–100 (ketepatan waktu, kecepatan membalas, kestabilan tarif); dipakai solver sebagai penalti di skenario Seimbang dan SLA ketat.
+- **Buku tarif vendor**: riwayat setiap tarif, dengan peringatan bila tarif terbaru di atas kebiasaan vendor (bawaan 15%).
 
 ### 6. Laporan & Validasi
 - **Banner peringatan**: ini keluaran prototipe pada data simulasi, bukan hasil lapangan. Target hemat 5–10% adalah hipotesis.
@@ -97,6 +122,19 @@ Menjamin hanya data yang layak yang dihitung solver.
 - **Rincian**: biaya operasional, penalti SLA (nilai harapan), biaya per order, jumlah order ke vendor, jam kendaraan, pelanggaran constraint. *Waktu planning* ditandai belum diukur (butuh pilot).
 - **Hipotesis H1–H5** dengan eksperimen termurah, kriteria lolos dan gagal, serta status. Hanya H2 yang punya angka, itupun berlabel "baru di atas kertas" karena data simulasi.
 - **Aturan keputusan**: lanjut, ubah sumber uang, ubah proses/antarmuka, atau ubah produk/berhenti.
+- **Penutup hari**: selisih biaya terhadap rencana manual dan usulan awal untuk besok (bukan keputusan; besok dihitung ulang).
+- **Laporan penghematan** mingguan dan bulanan dari *decision record*. Penghematan hanya dihitung untuk order yang punya patokan.
+- **Jejak keputusan**: siapa menyetujui apa, di skenario mana, dengan alasan; bisa diekspor CSV.
+
+### LAKA (kotak masuk dan asisten AI)
+- **Kotak masuk keputusan** yang sama dengan Pusat Keputusan, termasuk alur tarif: LAKA menyusun **draf** pesan permintaan tarif dan membaca balasan vendor; manusia yang mengirim pesan dan menyetujui tarif baru sebelum masuk buku tarif.
+- **Tanya-jawab** dari data konsol dan dokumen perusahaan (`knowledge/perusahaan-<id>/`, tidak di-commit), dengan sumber `[n]`. Hanya membaca; aksinya terbatas pada membuka halaman dan alur tarif. Bila data kurang, LAKA menyatakan "Saya tidak yakin".
+- Butuh `LLM_API_KEY` di server lokal.
+
+### Mode Bayangan
+- Saat menyala, rencana yang disetujui **tidak dikirim ke driver**; hanya tercatat.
+- Dispatcher mengunggah keputusan nyata (CSV `order_id,pelaksana`). Lacakin membandingkan biaya, order telat, pemakaian vendor, dan km kosong dengan model biaya yang sama. Ini alat utama untuk menguji hipotesis hemat pada pilot.
+- Tombol *Isi contoh simulasi* memakai rencana manual sebagai keputusan nyata palsu, berlabel SIMULASI, bukan bukti.
 
 ---
 
@@ -143,7 +181,7 @@ Klik **ikon hub** di peta (bertanda titik merah) atau tombol hub di panel kiri u
 - Titik status per kamera: hijau (manifest terbaca), merah (tidak aktif atau diblokir browser), biru (portal resmi DKI).
 - Hanya **satu stream diputar** pada satu waktu. Jika stream gagal, pemutar otomatis pindah ke kamera berikutnya yang aktif. Tersedia tombol *Coba kamera berikutnya* dan *Muat ulang*.
 - Jika tidak ada kamera dekat yang bisa diputar (kasus **Cikarang** saat ini), panel memakai **kamera cadangan portal CCTV Publik DKI Jakarta** dan menuliskan bahwa lokasinya pusat kota.
-- **Bukan CCTV gudang.** Ini kamera jalan umum. Untuk pelanggan nyata, ganti isi `CCTV_BY_HUB` di `src/features/cctv/cctv.js` dengan URL HLS CCTV gudang mereka.
+- **Bukan CCTV gudang.** Ini kamera jalan umum. Untuk pelanggan nyata, ganti isi `CCTV_BY_HUB` di `src/core/cctv/cctv.js` dengan URL HLS CCTV gudang mereka.
 - Sumber: [BPJT (Kementerian PU)](https://bpjt.pu.go.id/cctv/) dan [CCTV Publik DKI Jakarta](https://jakcctv.jakarta.go.id/publik). Hak tayang tetap milik operator (JTD, JLB, Jasa Marga, Pemprov DKI); periksa syarat penggunaan sebelum dipakai di luar demo.
 - Ketersediaan stream publik berubah-ubah. Stream Jasa Marga saat pengujian kosong atau diblokir CORS dari browser.
 
@@ -184,44 +222,85 @@ E estimasi emisi, R nilai harapan penalti SLA; semuanya dikonversi ke rupiah-eku
 
 - Data, tarif, dan posisi kendaraan **simulasi**. Angka selisih biaya (puluhan persen) adalah hasil asumsi pada data contoh, **bukan klaim penghematan**.
 - Di data contoh, ketiga skenario sering menghasilkan rencana yang sama karena biaya dan emisi sejalan. Layar Rencana menyebutkannya.
-- Tidak ada lalu lintas real-time, OSRM, WhatsApp, LLM, backend, maupun basis data. GPS hanya berasal dari ponsel driver (jika diizinkan) pada browser yang sama dengan konsol; tanpa itu posisi disimulasikan.
+- **Belum ada backend permanen maupun basis data.** Data tersimpan di `localStorage` per perusahaan; dispatcher, driver, dan CS harus di **browser yang sama** (tab berbeda). Order, armada, dan vendor yang diimpor kembali ke data contoh saat halaman dimuat ulang.
+- Fitur AI dan lalu lintas hanya jalan lewat server lokal (`npm run dev`) dengan kunci API di `.env`. Model bahasa dipakai di LAKA, agen tarif, catatan prediksi, dan CCTV AI; **angka tetap dihitung kode**. Penjelasan "Mengapa rencana ini" adalah templat.
+- Jarak dan waktu tempuh memakai garis lurus × 1,3 dan kecepatan rata-rata 28 km/j, bukan jaringan jalan (OSRM belum dipakai).
+- Faktor kecepatan cuaca, lalu lintas, dan CCTV, bobot skor vendor, serta ambang tarif adalah **asumsi tim**, belum dikalibrasi.
+- Tidak ada integrasi WhatsApp: pesan ke vendor hanya draf yang dikirim manusia.
+- GPS hanya berasal dari ponsel driver (jika diizinkan) pada browser yang sama dengan konsol; tanpa itu posisi disimulasikan.
 - Login (dispatcher, Customer Service, driver) adalah demo di sisi klien (PIN di kode, sesi per tab), bukan keamanan sungguhan.
-- Penjelasan rencana adalah templat, bukan LLM.
 - Terjemahan EN hanya mencakup navigasi, judul, dan status.
-- Peta mengambil tile dari OpenFreeMap; video CCTV bergantung pada server operator.
+- Peta mengambil tile dari OpenFreeMap; video CCTV bergantung pada server operator. Katalog CCTV hanya mencakup Jabodetabek.
 
 ---
 
 ## Struktur proyek
 
-Kode dikelompokkan per fitur. Aturan impor: `features/*` boleh memakai `core/` dan `shared/`; `core/` dan `shared/` tidak mengimpor dari `features/`.
+Kode dikelompokkan per fitur. Aturan impor: `features/*` boleh memakai `core/` dan `shared/`; `shared/` boleh memakai `core/`;
+`core/` dan `shared/` tidak mengimpor dari `features/`, dan **`core/` tidak mengimpor React** (logika murni yang bisa dipakai
+ulang di server). Aturan untuk `core/` dijaga oleh `tests/core-murni.test.mjs`.
 
 ```
 logo/                            berkas logo asli (ikon dan logo lengkap, SVG)
 public/                          favicon dan salinan logo untuk web (metadata C2PA dibuang)
+server/                          server tipis lokal (plugin Vite), hanya aktif saat npm run dev
+  agent-plugin.js                router /api/*: LAKA, draf dan pembacaan tarif, prediksi, proksi BMKG; kunci API hanya di sini
+  kb.js                          dokumen perusahaan untuk LAKA (knowledge/perusahaan-<id>/), pencarian BM25
+  vision.js                      CCTV AI: ambil frame HLS dengan ffmpeg, lalu model penglihatan
+  traffic.js                     proksi TomTom Traffic Flow, dengan cache
 src/
   main.jsx                       titik masuk, memuat semua gaya
   app/
     App.jsx                      peran dan login, shell dispatcher, navigasi, state global, pemanggilan solver
-  core/                          logika dan data, tanpa tampilan
-    data.js                      data simulasi: hub, zona, armada, vendor, klien, driver, pembangkit order
+  core/                          logika dan data, tanpa tampilan dan tanpa React
+    data.js                      data perusahaan aktif (dari companies/), pembangkit order simulasi
+    companies/a.js, b.js         data demo per perusahaan: hub, zona, klien, armada, vendor, driver, akun demo
     solver.js                    solver alokasi, rencana manual, konstanta asumsi
-    validate.js                  parser dan validator CSV
+    validate.js                  parser dan validator CSV order
+    importFleet.js               impor CSV armada dan vendor
     tracking.js                  telemetri simulasi (posisi, status, ETA per stop)
     steps.js                     urutan langkah pindai status
-    store.js                     pertukaran data antar-tab: rencana, posisi driver, tiket, pindaian, pesan, sesi
+    store.js                     pertukaran data antar-tab (rencana, posisi driver, tiket, pindaian, pesan, sesi) dan persist per perusahaan;
+                                 readShared/subscribeShared adalah titik yang diganti backend
+    predict.js, replan.js        prediksi ETA dari kondisi jalan dan usulan rencana ulang (dihitung kode)
+    dayEnd.js                    penutup hari
+    margin.js                    margin per order
+    savings.js                   laporan penghematan (decision record)
+    shadow.js                    mode bayangan: perbandingan dengan keputusan nyata
+    tarifBook.js                 buku tarif vendor
+    vendorScore.js               skor keandalan vendor
+    lakaAgent.js, tarifAgent.js, predictAgent.js
+                                 klien /api/agent/* dengan validasi hasil model (daftar putih aksi, cek angka)
+    weather.js                   hujan (Open-Meteo), banjir (PetaBencana), peringatan BMKG, mode demo; cache dan langganan
+    traffic.js                   lalu lintas langsung: klasifikasi, faktor kecepatan, cache dan langganan
+    vision.js                    hasil CCTV AI: penyimpanan bersama, mode demo, turunan tingkat risiko
+    cctv/
+      cctv.js                    kamera per hub, cadangan portal DKI, pencarian kamera sepanjang rute
+      cctv-catalog.js            katalog kamera BPJT Jabodetabek
   features/
     auth/
       Login.jsx                  layar login dan akun demo
     dispatcher/                  konsol dispatcher
       Command.jsx                Pusat Keputusan
       Plan.jsx                   Rencana & Skenario
-      Track.jsx                  Pelacakan Armada (termasuk CCTV sepanjang rute)
+      PredictRoutes.jsx          prediksi rute dan catatan AI (di Rencana & Skenario)
+      Track.jsx                  Pelacakan Armada (cuaca, lalu lintas, CCTV hub dan sepanjang rute)
       Drivers.jsx                Pengemudi: tabel, pratinjau, jalur pesan
       DriverPreview.jsx          pratinjau tampilan aplikasi driver
-      DataPage.jsx               Data & Validasi
+      DataPage.jsx               Data & Validasi (order, armada, vendor)
       Resources.jsx              Armada & Vendor
+      MarginPanel.jsx, VendorScore.jsx, TarifBook.jsx
+                                 panel di Armada & Vendor
+      Shadow.jsx                 Mode Bayangan
       Report.jsx                 Laporan & Validasi
+      DayEnd.jsx, SavingsReport.jsx, AuditTrail.jsx
+                                 panel di Laporan & Validasi
+    laka/
+      Laka.jsx                   halaman LAKA: kotak masuk dan tanya-jawab
+      useLaka.js                 state percakapan dan alur tarif
+      TarifFlow.jsx              alur permintaan tarif vendor di percakapan
+      inboxCards.js              kartu kotak masuk (satu sumber untuk Pusat Keputusan dan LAKA)
+      DecisionCard.jsx           tampilan satu kartu keputusan
     driver/
       DriverShell.jsx            shell halaman driver
       MyTasks.jsx                Tugas Saya: stop, berbagi lokasi, laporan masalah
@@ -230,20 +309,24 @@ src/
       Tickets.jsx                daftar dan detail tiket, percakapan
     cctv/
       CctvPanel.jsx              panel pemantauan CCTV (pemutar HLS), mode hub dan mode rute
-      cctv.js                    kamera per hub, cadangan portal DKI, pencarian kamera sepanjang rute
-      cctv-catalog.js            katalog kamera BPJT Jabodetabek
   shared/
     components/
       ui.jsx                     komponen bersama (logo, status, gauge, perbandingan)
       Thread.jsx                 percakapan (tiket dan jalur pesan)
+    hooks/
+      useShared.js               data bersama antar-tab (dari core/store.js)
+      useWeather.js, useTraffic.js, useVision.js
+                                 hook React di atas langganan core/weather.js, traffic.js, vision.js
     map/
       useBasemap.js              peta vektor MapLibre + gedung 3D
     utils/
       util.js                    helper umum (unduh, persen)
   styles/
-    base.css, polish.css, lacakin.css, calm.css, track.css, type.css, account.css, responsive.css
+    base.css, polish.css, lacakin.css, calm.css, track.css, type.css, account.css, refine.css, responsive.css
                                  type.css memuat skala tipografi tunggal; responsive.css memuat gaya ponsel dan dimuat paling akhir
+tests/                           uji logika murni (node --test), menstub localStorage/sessionStorage
+docs/                            panduan backend, fitur baru, alur pengguna
 ```
 
-**Teknologi:** React 18, Vite, MapLibre GL (peta vektor OpenFreeMap), hls.js (video CCTV), lucide-react.
+**Teknologi:** React 18, Vite, MapLibre GL (peta vektor OpenFreeMap), hls.js (video CCTV), lucide-react, ffmpeg-static (CCTV AI, server).
 Font IBM Plex Sans (teks dan angka) dan IBM Plex Mono (hanya kode/ID).
