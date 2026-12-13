@@ -11,14 +11,14 @@ import { useRoads, roadsLabel } from '../shared/hooks/useRoads.js'
 import { useVision } from '../shared/hooks/useVision.js'
 import { useTraffic } from '../shared/hooks/useTraffic.js'
 import { computeReplan, replay, solve, manualPlan, PRESETS } from '@lacakin/core/planning'
-import { postChat, publishPlan, getSession, setSession, clearSession } from '@lacakin/core/store'
-import { genOrders, VEHICLES, VENDORS, DRIVERS, CS_ACCOUNT, COMPANY, COMPANIES, activeCompanyId, switchCompany } from '@lacakin/core/data'
+import { genOrders, VEHICLES, VENDORS, COMPANY, COMPANIES, activeCompanyId, switchCompany } from '@lacakin/core/data'
 import { validateCsv, parseLocations, parseFleet, parseVendors } from '@lacakin/core/ingest'
 import { parseActual, compareShadow, cleanPilot, reasonLabel } from '@lacakin/core/pilot'
-import { planRecords, comparisonRecords, mergeRecords, sampleHistory, dayKey, scoreAll, relFracMap, seedEvents, DEFAULT_WEIGHTS, defaultAssumptions, cleanAssumptions, orderMargins, marginSummary, sampleTariffs, makeQuote, seedQuotes, latestFlags, assess, refPrice, DEFAULT_THRESHOLD } from '@lacakin/core/pricing'
+import { planRecords, comparisonRecords, mergeRecords, sampleHistory, dayKey, scoreAll, relFracMap, seedEvents, parseVendorEvents, mergeEvents, DEFAULT_WEIGHTS, defaultAssumptions, cleanAssumptions, orderMargins, marginSummary, sampleTariffs, makeQuote, seedQuotes, latestFlags, assess, refPrice, DEFAULT_THRESHOLD } from '@lacakin/core/pricing'
 import { me as fetchMe, logout as serverLogout, UNAUTH_EVENT } from '../shared/server/api.js'
 import { loadState, initial, remote, flush, initialAudit, appendAudit, saveDecisions as postDecisions, clearSimulatedDecisions, saveOrders, getSaveStatus, subscribeSave } from '../shared/server/serverState.js'
 import { useShared } from '../shared/hooks/useShared.js'
+import { postChat, publishPlan, startLive, stopLive } from '../shared/server/live.js'
 import Command from '../features/dispatcher/Command.jsx'
 import Plan from '../features/dispatcher/Plan.jsx'
 import Track from '../features/dispatcher/Track.jsx'
@@ -117,7 +117,10 @@ function Console({ onLogout, me }) {
   const [approvedSig, setApprovedSig] = useState(null)
   const [done, setDone] = useState([]) // id kartu inbox yang sudah diputuskan
   const clock = useClock()
-  const [events] = useState(() => { const ev = remote.get('vendorEvents', null); if (ev) return ev; const seed = seedEvents(VENDORS); remote.set('vendorEvents', seed); return seed }) // vendor_event (SIMULASI)
+  // vendor_event: contoh SIMULASI dibuat sekali agar panel skor bisa dicoba; begitu ada kejadian nyata (CSV), skor dan solver
+  // hanya memakai data nyata (scoreAll/relFracMap)
+  const [events, setEvents0] = useState(() => { const ev = remote.get('vendorEvents', null); if (ev) return ev; const seed = seedEvents(VENDORS); remote.set('vendorEvents', seed); return seed })
+  const setEvents = (list) => { setEvents0(list); remote.set('vendorEvents', list) }
   const [scoreWeights, setScoreWeights0] = useState(() => remote.get('scoreWeights', DEFAULT_WEIGHTS))
   const setScoreWeights = (w) => { setScoreWeights0(w); remote.set('scoreWeights', w) }
   const vendorScores = useMemo(() => scoreAll(vendors, events, quotes, scoreWeights), [vendors, events, quotes, scoreWeights])
@@ -165,9 +168,10 @@ function Console({ onLogout, me }) {
   const demo = broken.length > 0
   const drivers = useShared('drivers')
   const tickets = useShared('tickets')
+  const team = useShared('team')
   const openTickets = tickets.filter((t) => t.status !== 'selesai').length
 
-  // publikasikan rencana ke Aplikasi Driver (tab lain, browser yang sama); tugas baru muncul setelah disetujui
+  // publikasikan rencana ke Aplikasi Driver lewat server; tugas baru muncul setelah disetujui
   useEffect(() => {
     if (!plan) return
     // mode bayangan: usulan tidak pernah dipublikasikan ke driver
@@ -219,6 +223,14 @@ function Console({ onLogout, me }) {
   const resetAssump = () => { setAssump0(defaultAssumptions()); remote.set('costAssump', null) }
   const setShadow = (on) => { setShadow0(on); remote.set('shadow', on); setApprovedSig(null); addLog(on ? 'Mode bayangan dinyalakan: usulan tidak dikirim ke driver' : 'Mode bayangan dimatikan: persetujuan kembali meneruskan rencana ke driver') }
   const saveActual = (a) => { const d = { ...a, day: today }; setActual0(d); remote.set('actual', d) }
+  const importVendorEvents = (text, name) => {
+    const r = parseVendorEvents(text, { vendors })
+    if (r.fatal) return r
+    setEvents(mergeEvents(events, r.events))
+    addLog(`Kejadian vendor nyata diunggah (${name}): ${r.counts.deliveries} pengiriman, ${r.counts.quotes} permintaan tarif${r.rows.some((x) => x.level === 'error') ? `, ${r.rows.filter((x) => x.level === 'error').length} baris ditolak` : ''}`)
+    return r
+  }
+  const clearSimEvents = () => { const n = events.filter((e) => e.simulated).length; setEvents(events.filter((e) => !e.simulated)); addLog(`${n} kejadian vendor contoh (simulasi) dihapus`) }
   const loadActual = (text, name) => {
     const v = parseActual(text, { orders, vehicles: fleet, vendors })
     if (!v.fatal && Object.keys(v.assign).length) {
@@ -238,7 +250,7 @@ function Console({ onLogout, me }) {
     setApprovedSig(rp.sig); setRev(n)
     addLog(`Rencana ulang disetujui (versi ${n}): ${rp.changes.length} order dipindah, terlambat ${rp.before.late} → ${rp.after.late}. ${shadow ? 'Tidak dikirim ke driver (bayangan)' : `Dikirim ke driver ${rp.vehiclesTouched.join(', ')}`}`, { reason: rp.reasons.join('; ') })
     if (!shadow) for (const vid of rp.vehiclesTouched) { // pesan ke tiap driver yang armadanya berubah
-      const d = DRIVERS.find((x) => x.vehicle === vid); if (!d) continue
+      const d = team.find((x) => x.role === 'driver' && x.active && x.vehicle === vid); if (!d) continue
       const out = rp.changes.filter((c) => c.from === vid).length, add = rp.changes.filter((c) => c.to === vid).length
       postChat(d.id, { from: 'dispatcher', text: `Rencana diperbarui (versi ${n}) karena ${rp.reasons[0] ?? 'kondisi jalan'}. ${add ? `${add} order ditambahkan. ` : ''}${out ? `${out} order dialihkan. ` : ''}Buka Tugas Saya lalu terima rencana baru.` })
     }
@@ -280,7 +292,7 @@ function Console({ onLogout, me }) {
 
   const cur = NAV.find((n) => n.k === tab)
   const L = cur[lang]
-  const S = { drivers, tickets, lang, orders, source, broken, toggleBroken, scenario, setScenario, custom, setCustom, P, plan, manual: P.manual, approved, approvePlan, log, decide, done, loadCsv, resetSample, demo, go: setTab, vehicles: fleet, fleetSrc, vendorSrc, importFleet, importVendors, resetFleetVendors, shadow, setShadow, decisions, makeSampleHistory, clearDecisions, actual, loadActual, fillActualDemo, clearActual, today, pilot, savePilot, frozen, compareAssign, setFeedback, planReason, setPlanReason, tariffs, setTariff, fillSampleTariffs, clearTariffs, assump, setAssump, resetAssump, margins, marginSum, vendors, vendorScores, scoreWeights, setScoreWeights, updateVendor, recordQuote, quotes, threshold, setThreshold, tarifFlags, laka, roads, locations, importLocations, clearLocations, replan: { proposal: visibleProposal, accept: acceptReplan, dismiss: dismissReplan, rev, adopted } }
+  const S = { drivers, tickets, lang, orders, source, broken, toggleBroken, scenario, setScenario, custom, setCustom, P, plan, manual: P.manual, approved, approvePlan, log, decide, done, loadCsv, resetSample, demo, go: setTab, vehicles: fleet, fleetSrc, vendorSrc, importFleet, importVendors, resetFleetVendors, shadow, setShadow, decisions, makeSampleHistory, clearDecisions, actual, loadActual, fillActualDemo, clearActual, today, pilot, savePilot, frozen, compareAssign, setFeedback, planReason, setPlanReason, tariffs, setTariff, fillSampleTariffs, clearTariffs, assump, setAssump, resetAssump, margins, marginSum, vendors, vendorScores, vendorEvents: events, importVendorEvents, clearSimEvents, addLog, scoreWeights, setScoreWeights, updateVendor, recordQuote, quotes, threshold, setThreshold, tarifFlags, laka, roads, locations, importLocations, clearLocations, replan: { proposal: visibleProposal, accept: acceptReplan, dismiss: dismissReplan, rev, adopted } }
   const pendingCount = buildInboxCards(S).length
   const save = useSyncExternalStore(subscribeSave, getSaveStatus)
   const busy = !P.ready || (scenario === 'kustom' && !P.custom)
@@ -347,16 +359,15 @@ function Console({ onLogout, me }) {
   )
 }
 
-// Dispatcher login lewat server (sesi cookie httpOnly) dan datanya tersimpan di server per perusahaan.
-// Driver dan CS masih akun demo (PIN di kode, sesi per tab) sampai data mereka pindah ke server (Tahap 4).
+// Semua role (dispatcher, driver, Customer Service) login lewat server: sesi cookie httpOnly, data per perusahaan.
+// Konsol dispatcher memuat data konsolnya dulu; semua role berlangganan data lapangan (live.js) lewat SSE.
 export default function App() {
-  const [local, setLocal] = useState(() => { const s = getSession(); return s?.role === 'driver' || s?.role === 'cs' ? s : null })
   const [user, setUser] = useState(undefined) // undefined = memeriksa sesi server, null = belum login
   const [ready, setReady] = useState(false)
   const [err, setErr] = useState(null)
-  useEffect(() => { if (!local) fetchMe().then(setUser).catch(() => setUser(null)) }, [local])
+  useEffect(() => { fetchMe().then(setUser).catch(() => setUser(null)) }, [])
   useEffect(() => { // sesi berakhir di tengah jalan: kembali ke layar login
-    const off = () => { setUser(null); setReady(false) }
+    const off = () => { stopLive(); setUser(null); setReady(false) }
     window.addEventListener(UNAUTH_EVENT, off)
     return () => window.removeEventListener(UNAUTH_EVENT, off)
   }, [])
@@ -365,21 +376,15 @@ export default function App() {
     if (!COMPANIES[user.company.id]) { setErr(`Data perusahaan "${user.company.id}" belum ada di aplikasi (packages/core/src/data/companies). Hubungi admin.`); return }
     if (user.company.id !== activeCompanyId()) { switchCompany(user.company.id); location.reload(); return } // data perusahaan dipilih saat modul dimuat
     setErr(null)
-    loadState(dayKey()).then(() => setReady(true)).catch((e) => setErr(`Data tidak bisa dimuat dari server: ${e.message}`))
+    const consoleData = user.role === 'dispatcher' ? loadState(dayKey()) : Promise.resolve()
+    Promise.all([consoleData, startLive(user)]).then(() => setReady(true)).catch((e) => setErr(`Data tidak bisa dimuat dari server: ${e.message}`))
   }, [user])
-  const logoutLocal = () => { clearSession(); setLocal(null) }
-  const logoutServer = async () => { await flush(); await serverLogout(); setReady(false); setUser(null) }
+  const logoutServer = async () => { if (user?.role === 'dispatcher') await flush(); stopLive(); await serverLogout(); setReady(false); setUser(null) }
 
-  if (local?.role === 'cs') return <CsShell me={CS_ACCOUNT} onLogout={logoutLocal} />
-  if (local?.role === 'driver') {
-    const d = DRIVERS.find((x) => x.id === local.id)
-    if (!d) { logoutLocal(); return null }
-    return <DriverShell me={d} onLogout={logoutLocal} />
-  }
   if (err) return <div className="boot"><p>{err}</p><button className="btn" onClick={() => location.reload()}>Coba lagi</button> <button className="btn" onClick={logoutServer}>Keluar</button></div>
   if (user === undefined || (user && !ready)) return <div className="boot"><Loader size={18} className="spin" /> Memuat…</div>
-  if (!user) {
-    return <Login onServerLogin={setUser} onLogin={(x) => { setSession(x); if (x.co !== activeCompanyId()) { switchCompany(x.co); location.reload(); return } setLocal(x) }} />
-  }
+  if (!user) return <Login onServerLogin={setUser} />
+  if (user.role === 'cs') return <CsShell me={{ id: user.username, name: user.name }} onLogout={logoutServer} />
+  if (user.role === 'driver') return <DriverShell me={{ id: user.username, name: user.name, vehicle: user.vehicle }} onLogout={logoutServer} />
   return <Console onLogout={logoutServer} me={user} />
 }

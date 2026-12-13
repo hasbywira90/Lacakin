@@ -30,11 +30,11 @@ export default function DriverShell({ me, onLogout }) {
           <button className="menu-btn" onClick={() => setNav(true)} aria-label="Buka menu"><Menu size={20} /></button>
             <div>
             <h1>Tugas Saya <span className="livepill">Driver</span></h1>
-            <div className="sub">Stop hari ini, berbagi lokasi, dan laporan kendala untuk {me.vehicle}</div>
+            <div className="sub">Stop hari ini, berbagi lokasi, dan laporan kendala untuk {me.vehicle ?? 'kendaraan yang belum ditugaskan'}</div>
           </div>
           <div className="grow" />
           <div className={`sys ${online ? '' : 'warn'}`}>{online ? 'Online' : 'Offline'}</div>
-          <div className="auto"><b>{me.name}</b> <em>{me.vehicle}</em></div>
+          <div className="auto"><b>{me.name}</b> <em>{me.vehicle ?? 'tanpa kendaraan'}</em></div>
         </header>
         <div className="page page-in"><MyTasks me={me} onStatus={setSt} /></div>
       </div>

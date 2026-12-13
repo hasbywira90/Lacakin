@@ -5,7 +5,7 @@
 ```mermaid
 flowchart LR
   start(["Buka Lacakin"]) --> login["Layar login"]
-  login --> valid{"Akun dan PIN benar?"}
+  login --> valid{"Nama pengguna dan kata sandi benar?"}
   valid -- "Tidak" --> login
   valid -- "Ya" --> role{"Peran akun"}
 
@@ -44,7 +44,7 @@ Untuk tujuan proyek dan pembagian kerja antara manusia, kode, dan model bahasa, 
 
 ## Alur lintas peran dari awal hari
 
-Garis antar-peran berjalan lewat penyimpanan browser. Karena itu setiap peran harus berada di tab berbeda pada browser yang sama.
+Garis antar-peran berjalan lewat server: perubahan disimpan di PostgreSQL dan dikirim langsung ke layar peran lain (Server-Sent Events). Setiap peran boleh memakai perangkat sendiri.
 
 ```mermaid
 sequenceDiagram

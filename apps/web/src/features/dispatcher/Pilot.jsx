@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react'
 import { ClipboardCheck, CircleCheck, Circle, ChevronRight, Download, ShieldAlert, Flag, Scale } from 'lucide-react'
 import { useApp } from '../../shared/components/ui.jsx'
+import Calibrate from './Calibrate.jsx'
 import { fmtJt, fmtN } from '@lacakin/core/data'
 import { PILOT, BT, H_LABEL, RULES, MANUAL_STATUS, pilotSummary, dayProgress, todayChecklist, pilotDays, pilotCsv, download, dayStamp } from '@lacakin/core/pilot'
 
@@ -172,6 +173,8 @@ export default function Pilot() {
         </div>
         <p className="fine">Selisih = biaya model keputusan nyata dikurangi biaya model usulan, dibagi biaya model keputusan nyata. Hari tanpa data tidak ikut dihitung; hari Minggu tidak termasuk.</p>
       </section>
+
+      <Calibrate />
     </>
   )
 }

@@ -1,6 +1,6 @@
 # 2. Alur Dispatcher
 
-**Akun:** `dispatcher` / `0000` (perusahaan A) atau `dispatcher-b` / `1111` (perusahaan B). **Tujuan:** memutuskan armada sendiri atau vendor untuk setiap order, menyetujui rencana, lalu memantau pelaksanaannya.
+**Akun:** `dispatcher` (perusahaan A) atau `dispatcher-b` (perusahaan B), dibuat lewat `seed-demo` atau CLI. **Tujuan:** memutuskan armada sendiri atau vendor untuk setiap order, menyetujui rencana, lalu memantau pelaksanaannya.
 
 Ada lima belas alur. Alur A sampai C membentuk jalur utama harian; H dan I adalah bantuan agen di atasnya; J adalah cara membuktikan nilai Lacakin tanpa risiko.
 
@@ -199,7 +199,7 @@ flowchart TD
 | 2 | Membaca **Pindaian terakhir** | Langkah dan jam terakhir yang dipindai driver (Ambil muatan, Berangkat, Tiba di stop N, Selesai bongkar stop N, Tiba di hub) |
 | 3 | Menekan **Pratinjau** | Panel kanan menampilkan tampilan aplikasi driver tersebut; tema gelap/terang bisa diganti |
 | 4 | Mengirim pesan | Pesan masuk ke driver; satu percakapan per driver |
-| 5 | Menekan **Buka Aplikasi Driver** | Halaman login terbuka di tab baru |
+| 5 | Menekan **Kelola akun driver & CS** | Daftar akun tim: buat akun (kata sandi tampil sekali), ganti kendaraan, ganti kata sandi, nonaktifkan. Tercatat di jejak keputusan |
 
 Risiko SLA adalah **perkiraan** dari margin jendela waktu tiap stop yang tersisa (data simulasi).
 Pratinjau tidak bisa memindai atas nama driver; pindai dilakukan driver di halamannya sendiri.

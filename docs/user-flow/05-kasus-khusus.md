@@ -6,7 +6,7 @@ Kondisi tak biasa yang bisa dialami pengguna, dan respons sistem pada versi prot
 
 | Kondisi | Respons sistem |
 |---|---|
-| Nama pengguna atau PIN salah | Pesan merah "Nama pengguna atau PIN salah." Kolom tidak dikosongkan |
+| Nama pengguna atau kata sandi salah | Pesan merah, kolom tidak dikosongkan. Lima kali salah dalam 15 menit: dikunci sementara |
 | Tab ditutup | Sesi berakhir; login ulang di tab baru |
 | Dua peran di satu tab | Tidak didukung; satu tab untuk satu peran |
 | Masuk dengan akun perusahaan lain | Halaman dimuat ulang dengan data perusahaan itu; satu tab tetap satu perusahaan |
@@ -94,7 +94,7 @@ Kondisi tak biasa yang bisa dialami pengguna, dan respons sistem pada versi prot
 
 ## Batas prototipe
 
-- Dispatcher, driver, dan Customer Service harus berada di **browser yang sama**; lintas perangkat butuh backend.
+- Satu browser hanya memegang satu akun; dispatcher dan driver di perangkat atau browser berbeda.
 - Data, tarif, dan posisi kendaraan adalah **simulasi**. Hanya video CCTV publik yang nyata.
 - Penjelasan "Mengapa rencana ini" berasal dari templat; model bahasa dipakai di LAKA, agen tarif, catatan prediksi, dan CCTV AI (lihat [06](06-tujuan-dan-peran-agen.md)).
 - "Untung/rugi" akhir hari adalah selisih biaya terhadap rencana manual, bukan margin, karena pendapatan per order belum ada.

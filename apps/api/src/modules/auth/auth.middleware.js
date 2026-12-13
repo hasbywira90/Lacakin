@@ -8,7 +8,14 @@ export function requireSession(db) {
     if (!token) throw httpError(401, 'Belum login')
     const user = await sessionUser(db, token)
     if (!user) throw httpError(401, 'Sesi berakhir, silakan login lagi')
-    req.user = user // { id, username, name, role, company: { id, name }, companyId }
+    req.user = user // { id, username, name, role, vehicle, company: { id, name }, companyId }
     next()
   }
+}
+
+// penjaga role: dipasang setelah requireSession. Driver dan CS hanya boleh ke /api/live; konsol dispatcher
+// (data order, keputusan, pengaturan, agen) tertutup untuk mereka.
+export const requireRole = (...roles) => (req, _res, next) => {
+  if (!roles.includes(req.user?.role)) throw httpError(403, 'Akun ini tidak punya akses ke data tersebut')
+  next()
 }

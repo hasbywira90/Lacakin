@@ -33,12 +33,12 @@ const VENDORS = [
 ]
 
 const DRIVERS = [
-  { id: 'budi', name: 'Budi Santoso', vehicle: 'GO-CDE-01', pin: '2411' },
-  { id: 'siti', name: 'Siti Rahayu', vehicle: 'GO-CDE-02', pin: '3592' },
-  { id: 'agus', name: 'Agus Prasetyo', vehicle: 'GO-CDD-01', pin: '4803' },
-  { id: 'dewi', name: 'Dewi Lestari', vehicle: 'GO-CDD-02', pin: '5214' },
-  { id: 'rizky', name: 'Rizky Maulana', vehicle: 'GO-CDD-03', pin: '6325' },
-  { id: 'hendra', name: 'Hendra Wijaya', vehicle: 'GO-FSO-01', pin: '7436' },
+  { id: 'budi', name: 'Budi Santoso', vehicle: 'GO-CDE-01' },
+  { id: 'siti', name: 'Siti Rahayu', vehicle: 'GO-CDE-02' },
+  { id: 'agus', name: 'Agus Prasetyo', vehicle: 'GO-CDD-01' },
+  { id: 'dewi', name: 'Dewi Lestari', vehicle: 'GO-CDD-02' },
+  { id: 'rizky', name: 'Rizky Maulana', vehicle: 'GO-CDD-03' },
+  { id: 'hendra', name: 'Hendra Wijaya', vehicle: 'GO-FSO-01' },
 ]
 
 import { CCTV_BY_HUB } from '../../conditions/cctv.js'
@@ -57,7 +57,7 @@ export default {
     petaAdmin: 'ID-JK', provinces: /Jakarta|Jawa Barat|Banten/i, cctvFallback: true,
   },
   HUBS, ZONES, CLIENTS, VEHICLES, VENDORS, DRIVERS,
-  CS_ACCOUNT: { id: 'cs', name: 'Customer Service', pin: '5050' },
+  CS_ACCOUNT: { id: 'cs', name: 'Customer Service' },
   orders: { n: 30, seed: 11, prefix: 'ORD-', start: 3100 },
   csvSample: ['ORD-9001,Klien A (FMCG),Cakung,Menteng,850,15', 'ORD-9002,Klien B (Elektronik),Cengkareng,BSD,1200,17'],
   cctvByHub: CCTV_BY_HUB, // kamera publik di sekitar tiap hub (katalog Jabodetabek)

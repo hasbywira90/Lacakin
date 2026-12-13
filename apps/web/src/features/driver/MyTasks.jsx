@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { ScanLine, MessageSquare, Check, Send, Headset, Route, Play, CircleStop, MapPin, Package, CheckCircle2, TriangleAlert, Satellite, Navigation, Radio, Clock, Gauge, X } from 'lucide-react'
 import { COMPANY, ISSUE_TYPES, fmtN, fmtJam } from '@lacakin/core/data'
 import { K, buildTrack, trackAt, fmtClock, stepList } from '@lacakin/core/planning'
-import { getAck, setAck, postDriver, clearDriver, createTicket, addMessage, postScan, postChat } from '@lacakin/core/store'
+import { setAck, postDriver, clearDriver, createTicket, addMessage, postScan, postChat } from '../../shared/server/live.js'
 import { useShared } from '../../shared/hooks/useShared.js'
 import Thread, { fmtWhen } from '../../shared/components/Thread.jsx'
 import { useBasemap, maplibregl } from '../../shared/map/useBasemap.js'
@@ -11,7 +11,7 @@ const PHASE = { idle: 'Belum mulai', drive: 'Menuju stop', service: 'Bongkar', r
 const SPEEDS = [[60, '1 mnt/dtk'], [300, '5 mnt/dtk'], [900, '15 mnt/dtk']]
 const lnglat = (p) => [p[1], p[0]]
 
-// Halaman driver di dalam shell yang sama. Tugas diambil dari rencana yang dipublikasikan dispatcher (tab lain, browser yang sama).
+// Halaman driver. Tugas diambil dari rencana yang dipublikasikan dispatcher lewat server (hanya rute kendaraan driver ini).
 export default function MyTasks({ me, onStatus }) {
   const plan = useShared('plan')
   const route = plan?.routes?.find((r) => r.id === me.vehicle) ?? null
@@ -119,12 +119,15 @@ export default function MyTasks({ me, onStatus }) {
   const finishStop = () => setJob((j) => (j.stopIdx + 1 < (route?.seq.length ?? 0) ? { ...j, phase: 'drive', stopIdx: j.stopIdx + 1 } : { ...j, phase: 'return' }))
   const end = () => { if (jobRef.current.phase === 'return') scan('Tiba di hub', jobRef.current.stopIdx); stopSharing(); setJob({ mode: null, phase: 'idle', stopIdx: 0 }); setGps({ state: 'idle', msg: '', acc: null }); setMe2(null) }
   const stopSel = form.stop ?? (job.mode ? job.stopIdx : -1)
-  const submitReport = (e) => {
+  const [reportErr, setReportErr] = useState(null)
+  const submitReport = async (e) => {
     e.preventDefault()
     if (!form.cat) return
     const type = ISSUE_TYPES.find((x) => x.k === form.cat)
     const st = stopSel >= 0 ? stops[stopSel] : null
-    const tk = createTicket({ driverId: me.id, driverName: me.name, vehicle: me.vehicle, category: form.cat, description: form.text.trim(), priority: form.urgent ? 'tinggi' : type.pr, stopIdx: st ? stopSel : null, dest: st?.dest ?? null, orderId: st?.id ?? null })
+    let tk
+    try { tk = await createTicket({ category: form.cat, description: form.text.trim(), priority: form.urgent ? 'tinggi' : type.pr, stopIdx: st ? stopSel : null, dest: st?.dest ?? null, orderId: st?.id ?? null }) } catch (x) { setReportErr(`Laporan belum terkirim: ${x.message}. Coba lagi.`); return }
+    setReportErr(null)
     setForm({ cat: null, text: '', urgent: false, stop: undefined }); setOpenTk(tk.id); setSent(tk.id); setTimeout(() => setSent(null), 5000)
   }
 
@@ -171,10 +174,10 @@ export default function MyTasks({ me, onStatus }) {
 
   // rencana ulang yang disetujui dispatcher: tampilkan perubahan khusus armada ini sampai driver menerimanya
   const rev = plan?.rev ?? 0, rp = plan?.replan
-  const [ack, setAckState] = useState(() => getAck(me.id))
+  const ack = useShared('ack')
   const mine = rp ? { out: rp.changes.filter((c) => c.from === me.vehicle), add: rp.changes.filter((c) => c.to === me.vehicle) } : null
   const newPlan = approved && rev > ack && mine && (mine.out.length > 0 || mine.add.length > 0)
-  const acceptNew = () => { setAck(me.id, rev); setAckState(rev); scan(`Menerima rencana baru (versi ${rev})`); setJob({ mode: null, phase: 'idle', stopIdx: 0 }) }
+  const acceptNew = () => { setAck(rev); scan(`Menerima rencana baru (versi ${rev})`); setJob({ mode: null, phase: 'idle', stopIdx: 0 }) }
 
   return (
     <>
@@ -190,9 +193,10 @@ export default function MyTasks({ me, onStatus }) {
           </div>
         </div>
       )}
-      {!route && <div className="banner"><TriangleAlert size={16} /><span><b>Belum ada tugas.</b> Kendaraan {me.vehicle} belum dipakai pada rencana saat ini, atau dispatcher belum membuka konsol Lacakin di browser ini.</span></div>}
+      {!route && <div className="banner"><TriangleAlert size={16} /><span><b>Belum ada tugas.</b> {me.vehicle ? <>Kendaraan {me.vehicle} belum dipakai pada rencana yang diterbitkan dispatcher.</> : <>Akun ini belum ditugaskan ke kendaraan. Minta dispatcher memilih kendaraan Anda di halaman Pengemudi.</>}</span></div>}
       {route && !approved && <div className="banner"><Clock size={16} /><span><b>Menunggu persetujuan dispatcher.</b> Tugas Anda bisa dimulai setelah rencana hari ini disetujui.</span></div>}
       {gps.msg && <div className="banner"><TriangleAlert size={16} /><span>{gps.msg}</span></div>}
+      {reportErr && <div className="banner" role="alert"><TriangleAlert size={16} /><span>{reportErr}</span></div>}
       {sent && <div className="banner ok"><CheckCircle2 size={16} /><span>Laporan terkirim ke Layanan Pelanggan sebagai tiket <b>{sent}</b>. Balasan muncul di bagian Laporan saya.</span></div>}
 
       <div className="kpis kpis3">
@@ -250,7 +254,7 @@ export default function MyTasks({ me, onStatus }) {
                   <div className="seg flat" style={{ margin: 0 }}>{SPEEDS.map(([m, l]) => <button key={m} className={mult === m ? 'on' : ''} onClick={() => setMult(m)}>{l}</button>)}</div>
                 </div>
               )}
-              <p className="fine" style={{ margin: 0 }}>Lokasi hanya dibagikan selama tugas aktif dan berhenti saat Anda mengakhiri tugas atau keluar. Pada demo ini data hanya tersimpan di browser ini.</p>
+              <p className="fine" style={{ margin: 0 }}>Lokasi hanya dibagikan selama tugas aktif dan berhenti saat Anda mengakhiri tugas atau keluar. Posisi terakhir dikirim ke server perusahaan dan hanya terlihat oleh dispatcher; dihapus saat berbagi lokasi berhenti.</p>
             </div>
           </div>
 
@@ -305,7 +309,7 @@ export default function MyTasks({ me, onStatus }) {
         <div className="modal" role="dialog" aria-modal="true" onClick={() => setConsent(false)}>
           <div className="modal-in" onClick={(e) => e.stopPropagation()}>
             <div className="modal-h"><b>Bagikan lokasi ke dispatcher?</b><button className="iconbtn" onClick={() => setConsent(false)} aria-label="Tutup"><X size={16} /></button></div>
-            <p>Lokasi dibagikan <b>selama tugas aktif</b> dan berhenti saat Anda mengakhiri tugas atau keluar. Pada demo ini data tidak dikirim ke server.</p>
+            <p>Lokasi dibagikan <b>selama tugas aktif</b> dan berhenti saat Anda mengakhiri tugas atau keluar. Posisi dikirim ke server perusahaan (paling sering tiap 2 detik) dan hanya terlihat oleh dispatcher.</p>
             <div className="modal-act">
               <button className="btn primary wide" onClick={() => begin('gps')}><Satellite size={15} /> Izinkan GPS ponsel</button>
               <button className="btn wide" onClick={() => begin('sim')}><Navigation size={15} /> Pakai simulasi rute (tanpa GPS)</button>

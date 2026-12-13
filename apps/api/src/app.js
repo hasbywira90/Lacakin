@@ -1,12 +1,13 @@
 // Aplikasi Express Lacakin: merangkai middleware dan modul. Logika ada di modules/<fitur>/<fitur>.service.js,
 // rute HTTP di modules/<fitur>/<fitur>.routes.js. Semua rute di bawah /api.
-// Urutan penting: rute publik (health, auth) -> requireSession -> semua modul lain (data selalu perusahaan sesi).
+// Urutan penting: rute publik (health, auth) -> requireSession -> /api/live (semua role, disaring per role)
+// -> requireRole('dispatcher') -> modul konsol dispatcher. Data selalu perusahaan sesi.
 import fs from 'node:fs'
 import path from 'node:path'
 import express from 'express'
 import { apiNotFound, errorHandler } from './middleware/errors.js'
 import { noStore, sameOrigin, securityHeaders } from './middleware/security.js'
-import { requireSession } from './modules/auth/auth.middleware.js'
+import { requireRole, requireSession } from './modules/auth/auth.middleware.js'
 import { authRoutes } from './modules/auth/auth.routes.js'
 import { healthRoutes } from './modules/health/health.routes.js'
 import { stateRoutes } from './modules/state/state.routes.js'
@@ -20,6 +21,8 @@ import { visionRoutes } from './modules/vision/vision.routes.js'
 import { weatherRoutes } from './modules/weather/weather.routes.js'
 import { trafficRoutes } from './modules/traffic/traffic.routes.js'
 import { routingRoutes } from './modules/routing/routing.routes.js'
+import { liveRoutes } from './modules/live/live.routes.js'
+import { teamRoutes } from './modules/team/team.routes.js'
 
 // env: variabel lingkungan (kunci API dll.). opts.db: pg.Pool (wajib). opts.serveDir: folder hasil build web (opsional).
 export function createApp(env, { db, serveDir = null } = {}) {
@@ -34,8 +37,13 @@ export function createApp(env, { db, serveDir = null } = {}) {
   app.use('/api/health', healthRoutes(db))
   app.use('/api/auth', authRoutes(db, env)) // login, logout; /me memeriksa sesinya sendiri
 
-  // ---- semua /api di bawah ini butuh sesi dispatcher ----
+  // ---- semua /api di bawah ini butuh sesi ----
   app.use('/api', requireSession(db))
+  app.use('/api/live', liveRoutes(db)) // dispatcher, driver, dan CS; isi disaring menurut role
+
+  // ---- konsol dispatcher: driver dan CS ditolak (403) ----
+  app.use('/api', requireRole('dispatcher'))
+  app.use('/api/team', teamRoutes(db))
   app.use('/api/state', stateRoutes(db))
   app.use('/api/docs', settingsRoutes(db))
   app.use('/api/orders', ordersRoutes(db))

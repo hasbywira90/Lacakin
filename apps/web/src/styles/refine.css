@@ -381,3 +381,51 @@ aside.side nav{flex:1 1 auto;min-height:0;overflow-y:auto}
   .pl-d{grid-template-columns:minmax(90px,1fr) 84px repeat(2,minmax(44px,.6fr))}
   .pl-d>span:nth-child(n+5){display:none}
 }
+/* kelola akun driver & CS (Tahap 4) */
+.ta{margin-bottom:16px}
+.ta .banner{margin:0 16px 12px}
+.ta-secret{align-items:center;flex-wrap:wrap}
+.ta-secret span{flex:1 1 260px}.ta-secret code{font-size:14px;font-weight:600;user-select:all;background:#fff;padding:1px 6px;border-radius:4px}
+.ta-form{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;padding:0 16px 14px;border-bottom:1px solid var(--border)}
+.ta-form label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted);flex:1 1 150px;min-width:0}
+.ta-form input,.ta-form select{font:inherit;font-size:13px;border:1px solid var(--border);border-radius:6px;padding:6px 8px;background:#fff;min-width:0}
+.ta-row{display:grid;grid-template-columns:minmax(150px,1.4fr) 120px 140px 90px 110px minmax(230px,auto);gap:10px;align-items:center;padding:9px 16px;border-top:1px solid var(--border);font-size:13px}
+.ta-row:first-child{border-top:0}
+.ta-row.h{background:#f4f6f8;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.ta-row span{min-width:0}.ta-row small{display:block;color:var(--muted);font-size:11.5px}
+.ta-row.off{color:var(--faint)}
+.ta-act{display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap}
+@media (max-width:860px){
+  .ta-row{grid-template-columns:minmax(0,1fr) auto}
+  .ta-row.h{display:none}
+  .ta-row>span:nth-child(2),.ta-row>span:nth-child(5){display:none}
+  .ta-act{grid-column:1/-1;justify-content:flex-start}
+}
+/* uji solver vs optimal (Tahap 4) */
+.sb{margin-bottom:16px}
+.sb-note{margin:0 16px 12px;font-size:12.5px;line-height:1.55;color:var(--muted)}
+.sb-b{margin:0 16px 12px}
+.sb-form{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;padding:0 16px 14px}
+.sb-form label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)}
+.sb-form select{font:inherit;font-size:13px;border:1px solid var(--border);border-radius:6px;padding:6px 8px;background:#fff}
+.sb-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;padding:0 16px 12px}
+.sb-stats div{border:1px solid var(--border);border-radius:8px;padding:10px 12px;min-width:0}
+.sb-stats small{display:block;font-size:11px;color:var(--muted)}.sb-stats b{font-size:18px;font-variant-numeric:tabular-nums}
+.sb-stats b.good{color:var(--good)}.sb-stats b.crit{color:var(--critical)}
+.sb-rows{margin:0 16px;border:1px solid var(--border);border-radius:8px;overflow:hidden}
+.sb-r{display:grid;grid-template-columns:minmax(110px,1fr) repeat(3,minmax(80px,1fr)) 80px 110px;gap:8px;padding:7px 12px;border-top:1px solid var(--border);font-size:12.5px;align-items:center}
+.sb-r:first-child{border-top:0}.sb-r.h{background:#f4f6f8;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.sb-r .mono{text-align:right}.sb-r .crit{color:var(--critical)}.sb-r .good{color:var(--good)}
+@media (max-width:720px){.sb-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.sb-r{grid-template-columns:minmax(90px,1fr) repeat(2,minmax(60px,1fr))}.sb-r>span:nth-child(n+5),.sb-r>span:nth-child(3){display:none}}
+/* kejadian vendor nyata (Tahap 4) */
+.vs-src{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:0 16px 10px;font-size:12.5px;color:var(--muted)}
+.vs-src span{flex:1 1 240px}
+.vs-b{margin:0 16px 10px}
+/* kalibrasi dari data nyata (Tahap 4) */
+.cb-note{margin:0 16px 12px;font-size:12.5px;line-height:1.55;color:var(--muted)}
+.cb-row{margin:0 16px 10px;border:1px solid var(--border);border-radius:8px;padding:10px 12px}
+.cb-h{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.cb-ev{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:6px;font-size:12px;color:var(--muted)}
+.cb-d{margin-top:6px;font-size:12.5px;line-height:1.5}
+.cb-act{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px;font-size:12.5px}
+.cb-not{margin:4px 16px 14px;font-size:12.5px;color:var(--muted)}.cb-not summary{cursor:pointer}.cb-not li{margin:6px 0;line-height:1.5}

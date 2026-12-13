@@ -42,12 +42,3 @@ test('riwayat contoh: cukup catatan, dan vendor ke-2 memicu peringatan', () => {
   const f = latestFlags(qs)
   assert.equal(f.V0.status, 'ok'); assert.equal(f.V1.status, 'high'); assert.equal(f.V2.status, 'ok')
 })
-test('penyimpanan terpisah per perusahaan', async () => {
-  const mem = {}
-  globalThis.localStorage = { getItem: (k) => mem[k] ?? null, setItem: (k, v) => { mem[k] = v } }
-  globalThis.sessionStorage = { getItem: () => 'b', setItem() {} }
-  globalThis.window = { dispatchEvent() {}, addEventListener() {} }
-  const { persist } = await import('../src/store/store.js')
-  persist.set('quotes', [1])
-  assert.ok('lacakin.b.quotes' in mem); assert.ok(!('lacakin.a.quotes' in mem))
-})

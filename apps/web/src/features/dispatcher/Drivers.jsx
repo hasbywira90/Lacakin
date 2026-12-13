@@ -1,12 +1,14 @@
 import { useMemo, useState } from 'react'
-import { Eye, Send, Smartphone, ExternalLink, MapPin } from 'lucide-react'
+import { Eye, Send, MapPin, Users } from 'lucide-react'
 import { useApp } from '../../shared/components/ui.jsx'
-import { DRIVERS, HUBS } from '@lacakin/core/data'
+import { HUBS } from '@lacakin/core/data'
 import { K, legKm, buildTrack, trackAt, fmtClock } from '@lacakin/core/planning'
-import { isFresh, postChat } from '@lacakin/core/store'
+import { isFresh } from '@lacakin/core/store'
+import { postChat } from '../../shared/server/live.js'
 import { useShared } from '../../shared/hooks/useShared.js'
 import { fmtWhen } from '../../shared/components/Thread.jsx'
 import DriverPreview from './DriverPreview.jsx'
+import TeamAccounts from './TeamAccounts.jsx'
 
 const QUICK = ['Dok siap, silakan bongkar', 'Tahan di gerbang, dok belum siap', 'Hubungi dispatcher bila sempat', 'Rute dialihkan, ikuti navigasi terbaru', 'Terima kasih, laporan diterima']
 const risk = (slackH) => 1 / (1 + Math.exp(3 * (slackH - 0.4))) // perkiraan: makin kecil margin jendela, makin tinggi risiko
@@ -17,6 +19,9 @@ export default function Drivers() {
   const { plan, drivers } = useApp()
   const scansAll = useShared('scans')
   const chats = useShared('chats')
+  const team = useShared('team')
+  const [manage, setManage] = useState(false)
+  const DRIVERS = useMemo(() => team.filter((m) => m.role === 'driver' && m.active).map((m) => ({ id: m.id, name: m.name, vehicle: m.vehicle ?? '—' })), [team])
   const [sel, setSel] = useState(null)
   const [text, setText] = useState('')
   const today = new Date().toDateString()
@@ -28,7 +33,7 @@ export default function Drivers() {
     const km = route ? route.path.slice(1).reduce((a, p, i) => a + legKm(route.path[i], p), 0) : 0
     const hours = tr ? tr.actual.end - tr.actual.start : 0
     return { driver, route, stops, km, hours, hub: route ? HUBS.find((h) => h.id === route.hub)?.name : null }
-  }), [plan])
+  }), [plan, DRIVERS])
 
   const view = rows.map((r) => {
     const u = drivers?.[r.driver.id], online = isFresh(u)
@@ -56,13 +61,16 @@ export default function Drivers() {
     <>
       <div className="dr-top">
         <span><b>{inApp}</b> di aplikasi · <b>{onRoad}</b> di jalan · <b>{scanned}</b> sudah memindai</span>
-        <a className="btn" href="/" target="_blank" rel="noreferrer"><Smartphone size={13} /> Buka Aplikasi Driver <ExternalLink size={12} /></a>
+        <button className={`btn ${manage ? 'primary' : ''}`} onClick={() => setManage(!manage)}><Users size={13} /> Kelola akun driver & CS</button>
       </div>
+
+      {manage && <TeamAccounts onClose={() => setManage(false)} />}
 
       <div className={`dr-grid ${cur ? 'with' : ''}`}>
         <div className="card">
           <div className="ch"><div><div className="eyebrow">Daftar</div><div className="ttl">Pengemudi di jalan</div></div></div>
           <div className="gr h" style={{ gridTemplateColumns: 'minmax(150px,1.2fr) 100px minmax(150px,1.2fr) minmax(130px,1fr) 90px 120px' }}><span>Pengemudi</span><span>Aplikasi</span><span>Pindaian terakhir</span><span>Perkiraan tiba</span><span>Risiko SLA</span><span /></div>
+          {!view.length && <p className="pad sm">Belum ada akun driver aktif. Tambahkan lewat <b>Kelola akun driver & CS</b>.</p>}
           {view.map((v) => (
             <div key={v.driver.id} className={`gr dr-row ${cur?.driver.id === v.driver.id ? 'on' : ''}`} style={{ gridTemplateColumns: 'minmax(150px,1.2fr) 100px minmax(150px,1.2fr) minmax(130px,1fr) 90px 120px' }}>
               <span><b>{v.driver.name}</b><div className="code sm">{v.driver.vehicle}</div></span>

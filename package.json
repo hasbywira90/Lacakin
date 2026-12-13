@@ -16,7 +16,7 @@
     "dev:api": "npm run dev -w @lacakin/api",
     "build": "npm run build -w @lacakin/web",
     "start": "npm run start -w @lacakin/api",
-    "test": "node --test packages/core/test/ apps/api/test/",
+    "test": "node --test packages/core/test/ && node --test --test-concurrency=1 apps/api/test/",
     "test:core": "npm test -w @lacakin/core",
     "test:api": "npm test -w @lacakin/api",
     "admin": "npm run admin -w @lacakin/api --",

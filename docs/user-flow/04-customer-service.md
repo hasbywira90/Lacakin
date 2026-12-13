@@ -1,6 +1,6 @@
 # 4. Alur Customer Service
 
-**Akun:** `cs` / `5050`. **Halaman:** Tiket Laporan. Dispatcher juga bisa membukanya lewat tab **Layanan Pelanggan** di konsolnya (dengan tombol tambahan *Lihat di Pelacakan*).
+**Akun:** peran Customer Service (contoh `seed-demo`: `cs`). **Halaman:** Tiket Laporan. Dispatcher juga bisa membukanya lewat tab **Layanan Pelanggan** di konsolnya (dengan tombol tambahan *Lihat di Pelacakan*).
 
 **Tujuan:** semua laporan driver diarahkan ke sini, ditinjau, dibalas, dan ditutup. Laporan **tidak** masuk ke kotak masuk dispatcher. Dispatcher hanya mendapat pengingat bila ada tiket berprioritas tinggi yang masih terbuka.
 

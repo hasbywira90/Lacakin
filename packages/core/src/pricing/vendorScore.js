@@ -6,6 +6,8 @@
 //                     dari buku tarif, minimal 3 catatan).
 // Skor baru ditampilkan dan dipakai bila vendor punya minimal 5 pengiriman tercatat. Komponen yang datanya belum ada
 // dilewati, dan bobot sisanya dinormalkan.
+import { pickReal } from './vendorEvents.js'
+
 export const MIN_DELIVERIES = 5
 export const MIN_QUOTES = 3
 export const REPLY_FAST_MIN = 30
@@ -50,10 +52,21 @@ export function scoreVendor(vendorId, events, quotes, weights = DEFAULT_WEIGHTS)
   return { vendorId, score, enough, deliveries: deliv.length, comp, weakest: ranked[0] ?? null, weightsUsed: Object.fromEntries(avail.map((k) => [k, weights[k] / wsum])) }
 }
 
-export const scoreAll = (vendors, events, quotes, weights) => Object.fromEntries(vendors.map((v) => [v.id, scoreVendor(v.id, events, quotes, weights)]))
+// Skor semua vendor. Kejadian dan catatan tarif NYATA dipakai bila ada; contoh simulasi hanya dipakai bila belum ada
+// data nyata sama sekali, dan skornya ditandai simulated (tampil berlabel SIMULASI, tidak dipakai solver).
+export function scoreAll(vendors, events, quotes, weights) {
+  const ev = pickReal(events ?? []), qs0 = pickReal(quotes ?? [])
+  // skor dari kejadian nyata tidak dicampur tarif contoh: bila buku tarif masih simulasi, komponen kestabilan dilewati
+  const qs = !ev.simulated && qs0.simulated ? { list: [], simulated: false } : qs0
+  return Object.fromEntries(vendors.map((v) => {
+    const s = scoreVendor(v.id, ev.list, qs.list, weights)
+    return [v.id, { ...s, simulated: ev.simulated || (qs.simulated && !!s.comp.stability) }]
+  }))
+}
 
-// pecahan penalti untuk solver: (100 - skor) / 100, hanya untuk vendor yang datanya cukup
-export const relFracMap = (scores) => Object.fromEntries(Object.values(scores).filter((s) => s.score != null).map((s) => [s.vendorId, (100 - s.score) / 100]))
+// pecahan penalti untuk solver: (100 - skor) / 100, hanya untuk vendor yang datanya cukup DAN berasal dari data nyata,
+// agar usulan yang dinilai selama pilot tidak dipengaruhi riwayat contoh
+export const relFracMap = (scores) => Object.fromEntries(Object.values(scores).filter((s) => s.score != null && !s.simulated).map((s) => [s.vendorId, (100 - s.score) / 100]))
 
 // Riwayat contoh (SIMULASI): profil berbeda per vendor; vendor ke-3 sengaja punya sedikit pengiriman agar "data belum cukup" terlihat.
 const PROFILES = [

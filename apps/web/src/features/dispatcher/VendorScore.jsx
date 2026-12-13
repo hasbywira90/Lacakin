@@ -1,16 +1,34 @@
-import { ShieldCheck, Info } from 'lucide-react'
+import { useRef, useState } from 'react'
+import { ShieldCheck, Info, Upload, Download, Trash2, TriangleAlert } from 'lucide-react'
 import { useApp } from '../../shared/components/ui.jsx'
-import { COMPONENT_LABEL, DEFAULT_WEIGHTS, MIN_DELIVERIES, REPLY_FAST_MIN, STABILITY_CV_ZERO } from '@lacakin/core/pricing'
+import { COMPONENT_LABEL, DEFAULT_WEIGHTS, MIN_DELIVERIES, REPLY_FAST_MIN, STABILITY_CV_ZERO, eventsTemplate, eventCounts, EVENT_COLUMNS } from '@lacakin/core/pricing'
+import { download } from '@lacakin/core/pilot'
 import { PRESETS } from '@lacakin/core/planning'
 
 export default function VendorScore() {
-  const { vendors, vendorScores, scoreWeights, setScoreWeights } = useApp()
+  const { vendors, vendorScores, scoreWeights, setScoreWeights, vendorEvents, importVendorEvents, clearSimEvents } = useApp()
+  const file = useRef(null)
+  const [res, setRes] = useState(null)
+  const counts = eventCounts(vendorEvents)
+  const sim = Object.values(vendorScores).some((s) => s.simulated)
+  const onFile = (f) => { if (!f) return; const r = new FileReader(); r.onload = () => setRes(importVendorEvents(String(r.result), f.name)); r.readAsText(f) }
+  const bad = res?.rows?.filter((x) => x.level === 'error') ?? []
   const total = Object.values(scoreWeights).reduce((s, x) => s + x, 0) || 1
   const setW = (k, v) => setScoreWeights({ ...scoreWeights, [k]: Math.max(0, Math.min(100, Number(v) || 0)) / 100 })
   return (
     <section className="card vscore" aria-labelledby="vs-t">
       <div className="ch"><ShieldCheck size={16} color="#64748B" /><div><div className="eyebrow">Kinerja nyata, bukan harga saja</div><div id="vs-t" className="ttl">Skor keandalan vendor</div></div>
-        <span className="pill gray right">SIMULASI</span></div>
+        {sim ? <span className="pill gray right">SIMULASI</span> : <span className="pill good right">Data nyata</span>}</div>
+      <div className="vs-src">
+        <span><b>{counts.real}</b> kejadian nyata · <b>{counts.simulated}</b> contoh simulasi{counts.real > 0 && counts.simulated > 0 ? ' (diabaikan karena sudah ada data nyata)' : ''}</span>
+        <input ref={file} type="file" accept=".csv,text/csv" hidden onChange={(e) => { onFile(e.target.files?.[0]); e.target.value = '' }} />
+        <button className="btn" onClick={() => file.current?.click()}><Upload size={13} /> Unggah kejadian vendor</button>
+        <button className="btn" onClick={() => download('templat-kejadian-vendor.csv', eventsTemplate(vendors))}><Download size={13} /> Templat</button>
+        {counts.simulated > 0 && <button className="btn" onClick={clearSimEvents}><Trash2 size={13} /> Hapus contoh simulasi</button>}
+      </div>
+      {res?.fatal && <div className="banner vs-b" role="alert"><TriangleAlert size={16} /><span>{res.fatal}</span></div>}
+      {res && !res.fatal && <div className="banner ok vs-b" role="status"><ShieldCheck size={16} /><span>{res.counts.deliveries} pengiriman dan {res.counts.quotes} permintaan tarif masuk.{bad.length ? ` ${bad.length} baris ditolak: ${bad.slice(0, 3).map((x) => `baris ${x.line} (${x.issue})`).join('; ')}${bad.length > 3 ? '; …' : ''}` : ''}</span></div>}
+      {sim && <p className="vs-note"><b>Skor di bawah dari contoh simulasi</b> dan <b>tidak dipakai solver</b> (penalti keandalan baru berlaku setelah ada data nyata). Unggah kejadian vendor nyata: kolom <code>{EVENT_COLUMNS.join(',')}</code>, waktu seperti <code>2026-12-01 14:30</code>.</p>}
       <p className="vs-note">Skor 0–100 dari ketepatan waktu, kecepatan membalas permintaan tarif, dan kestabilan tarif. Skor hanya tampil bila vendor punya minimal {MIN_DELIVERIES} pengiriman tercatat. Skenario <b>{PRESETS.seimbang.label}</b> dan <b>{PRESETS.emisi.label}</b> memakainya sebagai penalti biaya vendor; <b>{PRESETS.biaya.label}</b> tidak.</p>
       <div className="vs-grid">
         {vendors.map((v) => {
@@ -49,7 +67,7 @@ export default function VendorScore() {
           <li><b>Skor</b> = jumlah (bobot × komponen) dengan bobot dinormalkan.</li>
           <li><b>Penalti di solver</b> = biaya tarif vendor × (100 − skor) ÷ 100 × bobot skenario ({PRESETS.seimbang.label} {PRESETS.seimbang.r}, {PRESETS.emisi.label} {PRESETS.emisi.r}, {PRESETS.biaya.label} 0). Penalti hanya memengaruhi pemilihan; biaya yang dilaporkan tetap tarif sebenarnya.</li>
         </ul>
-        <p className="vs-small">Catatan pengiriman dan permintaan tarif di demo adalah simulasi. Belum ada saluran masuk untuk data pengiriman nyata.</p>
+        <p className="vs-small">Data nyata masuk lewat <b>Unggah kejadian vendor</b> (CSV). Begitu ada satu kejadian nyata, contoh simulasi tidak dipakai lagi. Skor yang dasarnya simulasi tidak pernah dipakai solver.</p>
       </details>
     </section>
   )

@@ -105,7 +105,7 @@ Usulan untuk besok **bukan keputusan mutlak**: besok pagi solver dihitung ulang 
 | API | Express (`apps/api/`, satu modul per fitur di `src/modules/`) dengan jalur `/api/auth`, `/api/state`, `/api/agent`, `/api/kb`, `/api/vision`, `/api/wx`, `/api/traffic`. Memegang kunci API model, membaca dokumen perusahaan, mengambil frame CCTV (ffmpeg), dan meneruskan peringatan BMKG. Frontend dan backend terpisah; logika murni bersama ada di `core/` |
 | Model bahasa | API kompatibel OpenAI (Netra); mendukung gambar. Tidak dipakai untuk embedding |
 | Dokumen LAKA | Folder `knowledge/perusahaan-a` atau `perusahaan-b`, dicari dengan BM25 di server |
-| Penyimpanan | PostgreSQL per perusahaan untuk data konsol dispatcher (order harian, armada, vendor, tarif, keputusan nyata, mode bayangan, `decision_record`, dan jejak keputusan yang hanya bisa ditambah). Rencana untuk driver, posisi, tiket, dan pesan masih `localStorage` antar-tab (awalan `lacakin.a.` atau `lacakin.b.`) |
+| Penyimpanan | PostgreSQL per perusahaan untuk data konsol dispatcher (order harian, armada, vendor, tarif, keputusan nyata, mode bayangan, `decision_record`, dan jejak keputusan yang hanya bisa ditambah). Rencana untuk driver, posisi, pindaian, tiket, dan pesan juga di PostgreSQL, dikirim langsung lewat SSE (`/api/live`) |
 
 ## Dua perusahaan demo
 
@@ -125,8 +125,8 @@ Data tiap perusahaan ada di satu berkas sendiri (`packages/core/src/data/compani
 
 ## Batas prototipe
 
-- Dispatcher, driver, dan customer service harus di **browser yang sama** (tab berbeda); lintas perangkat butuh backend.
-- Login hanya demo; PIN ada di kode.
+- Data antar-peran lewat server dan SSE dalam satu proses API; lebih dari satu instance butuh `LISTEN/NOTIFY`.
+- Belum ada login email dan pemulihan kata sandi mandiri.
 - Faktor kecepatan dan ambang di prediksi adalah **asumsi tim**, belum dikalibrasi dengan data pengiriman nyata.
 - Model prediksi terlatih belum ada; menunggu data pengiriman nyata.
 - Sumber data perbaikan jalan dan demonstrasi belum diputuskan.

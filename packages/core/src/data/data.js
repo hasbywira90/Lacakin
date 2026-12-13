@@ -43,7 +43,6 @@ export function genOrders(n = CO.orders.n, seed = CO.orders.seed) {
 // Satu driver per armada sendiri; truk vendor dikemudikan driver vendor dan tidak punya akun.
 export const DRIVERS = CO.DRIVERS
 export const CS_ACCOUNT = CO.CS_ACCOUNT
-export const driverOf = (vehicleId) => DRIVERS.find((d) => d.vehicle === vehicleId) ?? null
 
 export const ISSUE_TYPES = [
   { k: 'Macet parah', pr: 'rendah' }, { k: 'Jalan tertutup', pr: 'sedang' }, { k: 'Kendaraan mogok', pr: 'tinggi' }, { k: 'Ban bocor', pr: 'sedang' },

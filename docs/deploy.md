@@ -29,7 +29,7 @@ docker compose logs -f app          # tunggu "Lacakin API: http://0.0.0.0:8787/a
 
 Migrasi database berjalan otomatis setiap aplikasi mulai. Aplikasi hanya mendengar di `127.0.0.1:8787` pada host.
 
-## 3. Perusahaan dan akun dispatcher
+## 3. Perusahaan dan akun
 
 Tidak ada pendaftaran mandiri. Admin membuat akun di server:
 
@@ -40,7 +40,13 @@ docker compose exec app node apps/api/scripts/admin.js user add a budi.s "Budi S
 docker compose exec app node apps/api/scripts/admin.js user list
 docker compose exec app node apps/api/scripts/admin.js user password budi.s     # ganti kata sandi; sesi lama dicabut
 docker compose exec app node apps/api/scripts/admin.js user disable budi.s      # menonaktifkan dan mencabut sesi
+# akun driver (terikat satu kendaraan) atau CS lewat CLI:
+docker compose exec app node apps/api/scripts/admin.js user add a andi "Andi Pratama" driver GO-CDE-01
+docker compose exec app node apps/api/scripts/admin.js user add a cs1 "Sari (CS)" cs
 ```
+
+Akun driver dan CS juga bisa dibuat dispatcher sendiri di konsol: *Pengemudi* → *Kelola akun driver & CS* (kata sandi tampil
+sekali; ganti kendaraan, ganti kata sandi, nonaktifkan). Akun dispatcher hanya lewat CLI.
 
 ID perusahaan harus sama dengan berkas data di `packages/core/src/data/companies/` (`a`, `b`, atau perusahaan baru yang ditambahkan di sana),
 karena hub, zona, dan klien masih dibaca dari berkas itu.
@@ -58,6 +64,11 @@ lacakin.perusahaan.co.id {
 
 `deploy/docker-compose.yml` sudah mengisi `TRUST_PROXY=1` (satu proxy di depan) dan `COOKIE_SECURE=1` (cookie sesi hanya lewat HTTPS).
 Tanpa HTTPS, login tidak akan bertahan karena browser tidak menyimpan cookie `Secure` di HTTP.
+
+Data langsung untuk driver dan CS memakai Server-Sent Events (`/api/live/stream`, koneksi panjang dengan detak tiap 25 detik).
+`reverse_proxy` Caddy langsung meneruskan `text/event-stream` tanpa penyangga, jadi konfigurasi di atas cukup. Bila memakai nginx,
+aplikasi sudah mengirim `X-Accel-Buffering: no`; pastikan `proxy_read_timeout` lebih dari 25 detik. Bus pemberitahuan ada di
+memori proses, jadi jalankan **satu** instance aplikasi.
 
 ## 5. Cadangan database
 
@@ -95,7 +106,5 @@ git pull && docker compose up -d --build      # dari folder deploy/
 
 ## Yang belum ada (sengaja)
 
-- Driver dan CS masih akun demo di browser; data mereka (rencana, posisi, tiket) belum lewat server. Untuk pilot mode bayangan
-  ini tidak dibutuhkan karena usulan tidak dikirim ke driver.
-- Belum ada pemulihan kata sandi mandiri, peran admin di aplikasi, atau Content-Security-Policy.
-- Batas percobaan login disimpan di memori proses; cukup untuk satu instance aplikasi.
+- Belum ada login dengan email, pemulihan kata sandi mandiri, peran admin di aplikasi, atau Content-Security-Policy.
+- Batas percobaan login dan bus pemberitahuan SSE disimpan di memori proses; cukup untuk satu instance aplikasi.

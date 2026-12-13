@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Headset, Search, Inbox, Loader, CheckCircle2, Timer, MapPin, Truck, User, Clock, RotateCcw } from 'lucide-react'
-import { updateTicket, addMessage } from '@lacakin/core/store'
+import { updateTicket, addMessage } from '../../shared/server/live.js'
 import { useShared } from '../../shared/hooks/useShared.js'
 import Thread, { fmtWhen } from '../../shared/components/Thread.jsx'
 

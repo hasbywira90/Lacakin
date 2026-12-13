@@ -6,6 +6,7 @@ import { fmtPct, pct } from '../../shared/utils/util.js'
 import DayEnd from './DayEnd.jsx'
 import AuditTrail from './AuditTrail.jsx'
 import SavingsReport from './SavingsReport.jsx'
+import SolverBench from './SolverBench.jsx'
 
 export default function Report() {
   const { plan, manual, scenario } = useApp()
@@ -20,6 +21,7 @@ export default function Report() {
       <DayEnd />
       <SavingsReport />
       <AuditTrail />
+      <SolverBench />
 
       <div className="page-title2"><FileBarChart size={16} color="#64748B" /><div><div className="eyebrow">Laporan selisih · skenario {label}</div><div className="ttl">Solver vs rencana manual</div></div></div>
       <div className="grid4">

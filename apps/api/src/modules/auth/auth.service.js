@@ -1,4 +1,4 @@
-// Login dispatcher: kata sandi scrypt, sesi di database (hanya hash token yang disimpan), batas percobaan login.
+// Login semua role (dispatcher, driver, cs): kata sandi scrypt, sesi di database (hanya hash token yang disimpan), batas percobaan login.
 // Rute HTTP ada di auth.routes.js, pemeriksa sesi di auth.middleware.js.
 import crypto from 'node:crypto'
 import { promisify } from 'node:util'
@@ -55,7 +55,8 @@ function noteFail(ip, user, now = Date.now()) {
 }
 export const _resetLimiter = () => fails.clear()
 
-export const publicUser = (u) => ({ id: Number(u.id), username: u.username, name: u.name, role: u.role, company: { id: u.company_id, name: u.company_name } })
+export const ROLES = ['dispatcher', 'driver', 'cs']
+export const publicUser = (u) => ({ id: Number(u.id), username: u.username, name: u.name, role: u.role, vehicle: u.vehicle ?? null, company: { id: u.company_id, name: u.company_name } })
 
 // ---- sesi ----
 // periksa nama pengguna dan kata sandi; berhasil -> token sesi baru (hanya hash-nya yang masuk database)

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { Play, Pause, Truck, Warehouse, Search, ChevronLeft, ChevronRight, Plus, Minus, Navigation, Layers, Eye, EyeOff, Box, LocateFixed, Video, CloudRain, CloudLightning, Waves, Route, LayoutGrid, TriangleAlert, Siren, Users, Construction, Car, PersonStanding, ScanEye, Check, X, Loader } from 'lucide-react'
 import { useApp } from '../../shared/components/ui.jsx'
-import { COMPANY, HUBS, fmtN, fmtJam, driverOf } from '@lacakin/core/data'
+import { COMPANY, HUBS, fmtN, fmtJam } from '@lacakin/core/data'
 import { isFresh } from '@lacakin/core/store'
 import { buildTrack, trackAt, fmtClock } from '@lacakin/core/planning'
 import { camsAlongRoute, setWxDemo, isWxDemo, SEV_COLOR, LEVELS as TLEVELS } from '@lacakin/core/conditions'
@@ -11,6 +11,7 @@ import CctvPanel from '../cctv/CctvPanel.jsx'
 import { useWeather } from '../../shared/hooks/useWeather.js'
 import { useVision } from '../../shared/hooks/useVision.js'
 import { useTraffic } from '../../shared/hooks/useTraffic.js'
+import { useShared } from '../../shared/hooks/useShared.js'
 
 const STATE = { drive: ['Berjalan', '#0072BC'], service: ['Bongkar', '#0E7490'], return: ['Kembali', '#64748B'], wait: ['Belum jalan', '#94A3B8'], done: ['Selesai', '#15803D'] }
 const RISK = '#DC2626', WATCH = '#B45309'
@@ -35,6 +36,8 @@ const CATS = [['CDE', 'CDE', 'Mobil boks kecil'], ['CDD', 'CDD', 'Mobil boks sed
 
 export default function Track() {
   const { plan, orders, drivers, vehicles: VEHICLES, vendors: VENDORS } = useApp()
+  const team = useShared('team')
+  const driverOf = (vid) => team.find((m) => m.role === 'driver' && m.active && m.vehicle === vid) ?? null
   const [, setTick] = useState(0)
   useEffect(() => { const i = setInterval(() => setTick((x) => x + 1), 2000); return () => clearInterval(i) }, [])
   const wrap = useRef(null)
@@ -92,7 +95,7 @@ export default function Track() {
         label: u.phase === 'drive' ? `Driver menuju stop ${n}` : u.phase === 'service' ? `Driver bongkar di stop ${n}` : u.phase === 'return' ? 'Driver kembali ke hub' : 'Driver online' }
     }
     return { tr, s }
-  }), [tracks, t, drivers, Math.floor(Date.now() / 2000)]) // eslint-disable-line
+  }), [tracks, t, drivers, team, Math.floor(Date.now() / 2000)]) // eslint-disable-line
   const colorOf = (s) => (s.atRisk ? RISK : s.watch ? WATCH : STATE[s.state][1])
   const label = (s) => (s.atRisk ? 'Berisiko telat' : s.watch ? 'Mepet' : STATE[s.state][0])
   const cur = live.find((x) => x.tr.key === sel) || null

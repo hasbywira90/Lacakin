@@ -222,6 +222,11 @@ export function manualPlan(ctx) {
 export const replay = (ctx, assign) => finish(ctx, assign, true)
 export const weightedZ = Z
 
+// satu rute armada sendiri dengan urutan stop TETAP (tanpa tetangga terdekat) dan satu perjalanan vendor, dengan
+// model biaya dan batasan yang sama persis dengan solver; dipakai uji solver terhadap solusi optimal (benchmark.js)
+export const routeWithSeq = (ctx, v, seq) => ownRoute(v, seq, false, ctx.speedAt ?? NORMAL, envOf(ctx))
+export const vendorTripFor = (ctx, vd, o) => vendorTrip(vd, o, ctx.speedAt ?? NORMAL, ctx.relFrac?.[vd.id] ?? 0, envOf(ctx))
+
 function finish(ctx, assign, optimizeSeq) {
   const e = evalPlan(ctx, assign, optimizeSeq)
   const stopInfo = {}

@@ -15,15 +15,9 @@ test('core tidak mengimpor React, Express, apps/web, maupun apps/api (logika mur
   assert.deepEqual(bad, [])
 })
 
-test('readShared memberi nilai bawaan, subscribeShared menerima perubahan, dan bisa dihentikan', async () => {
-  const { readShared, subscribeShared, createTicket } = await import('../src/store/store.js')
-  assert.deepEqual(readShared('tickets'), [])
-  assert.equal(readShared('plan'), null)
-  const seen = []
-  const stop = subscribeShared('tickets', (v) => seen.push(v.length))
-  createTicket({ category: 'ban-bocor', driverId: 'd1' })
-  stop()
-  createTicket({ category: 'macet', driverId: 'd1' })
-  assert.deepEqual(seen, [1]) // perubahan kedua tidak diterima setelah berhenti
-  assert.equal(readShared('tickets').length, 2)
+test('isFresh: posisi driver dianggap di aplikasi bila kabar terakhir < 15 detik', async () => {
+  const { isFresh, FRESH_MS } = await import('../src/store/store.js')
+  assert.equal(isFresh(null), false)
+  assert.equal(isFresh({ ts: 1000 }, 1000 + FRESH_MS - 1), true)
+  assert.equal(isFresh({ ts: 1000 }, 1000 + FRESH_MS), false)
 })

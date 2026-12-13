@@ -35,13 +35,13 @@ const VENDORS = [
 ]
 
 const DRIVERS = [
-  { id: 'asep', name: 'Asep Sunandar', vehicle: 'PKM-CDE-01', pin: '1357' },
-  { id: 'ujang', name: 'Ujang Kurnia', vehicle: 'PKM-CDE-02', pin: '2468' },
-  { id: 'neng', name: 'Neng Rosmawati', vehicle: 'PKM-CDE-03', pin: '3579' },
-  { id: 'dede', name: 'Dede Supriatna', vehicle: 'PKM-CDD-01', pin: '4680' },
-  { id: 'yayat', name: 'Yayat Hidayat', vehicle: 'PKM-CDD-02', pin: '5791' },
-  { id: 'iis', name: 'Iis Komariah', vehicle: 'PKM-CDD-03', pin: '6802' },
-  { id: 'cecep', name: 'Cecep Gunawan', vehicle: 'PKM-FSO-01', pin: '7913' },
+  { id: 'asep', name: 'Asep Sunandar', vehicle: 'PKM-CDE-01' },
+  { id: 'ujang', name: 'Ujang Kurnia', vehicle: 'PKM-CDE-02' },
+  { id: 'neng', name: 'Neng Rosmawati', vehicle: 'PKM-CDE-03' },
+  { id: 'dede', name: 'Dede Supriatna', vehicle: 'PKM-CDD-01' },
+  { id: 'yayat', name: 'Yayat Hidayat', vehicle: 'PKM-CDD-02' },
+  { id: 'iis', name: 'Iis Komariah', vehicle: 'PKM-CDD-03' },
+  { id: 'cecep', name: 'Cecep Gunawan', vehicle: 'PKM-FSO-01' },
 ]
 
 // titik contoh untuk mode demo CCTV (SIMULASI). Katalog kamera publik yang ada hanya mencakup Jabodetabek,
@@ -60,7 +60,7 @@ export default {
     petaAdmin: 'ID-JB', provinces: /Jawa Barat/i, cctvFallback: false,
   },
   HUBS, ZONES, CLIENTS, VEHICLES, VENDORS, DRIVERS,
-  CS_ACCOUNT: { id: 'cs-b', name: 'Customer Service B', pin: '6060' },
+  CS_ACCOUNT: { id: 'cs-b', name: 'Customer Service B' },
   orders: { n: 28, seed: 29, prefix: 'BDG-', start: 5200 },
   csvSample: ['BDG-9001,Klien P (Pangan olahan),Gedebage,Dago,850,15', 'BDG-9002,Klien S (Alat kesehatan),Cimahi,Lembang,600,17'],
   cctvByHub: {}, // belum ada katalog kamera publik terhubung untuk Bandung Raya

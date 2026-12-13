@@ -17,7 +17,7 @@ npm install                              # memasang semua workspace (apps/*, pac
 npm run db:start                         # PostgreSQL lokal di .pgdata/ (127.0.0.1:54329), memakai binary PostgreSQL di mesin ini
 cp apps/api/.env.example apps/api/.env   # DATABASE_URL dan TEST_DATABASE_URL sudah menunjuk ke PostgreSQL lokal itu;
                                          # opsional: LLM_API_KEY (fitur AI), TRAFFIC_API_KEY (lalu lintas), ROUTING_URL (jarak jalan)
-npm run admin -- seed-demo               # perusahaan demo a dan b + akun dispatcher, dispatcher-b (kata sandi tampil sekali)
+npm run admin -- seed-demo               # perusahaan demo a dan b + akun dispatcher, CS, dan driver per armada (kata sandi tampil sekali)
 npm run dev                              # API http://127.0.0.1:8787 + web http://localhost:5173 (proksi /api ke API)
 npm test                                 # uji core dan API (API dilewati bila TEST_DATABASE_URL kosong); test:core, test:api
 npm run build                            # hasil web di apps/web/dist/
@@ -26,16 +26,19 @@ npm run db:stop                          # hentikan PostgreSQL lokal
 ```
 
 Butuh Node 20.12 atau lebih baru, PostgreSQL (binary `initdb`/`pg_ctl` untuk `db:start`, atau server PostgreSQL sendiri lewat
-`DATABASE_URL`), dan koneksi internet untuk font, tile peta, video CCTV, dan data cuaca. Akun dispatcher dikelola lewat CLI:
-`npm run admin -- user add <perusahaan> <username> "<nama>"`, `user password <username>`, `user disable <username>`, `user list`.
+`DATABASE_URL`), dan koneksi internet untuk font, tile peta, video CCTV, dan data cuaca. Akun dikelola lewat CLI:
+`npm run admin -- user add <perusahaan> <username> "<nama>" [dispatcher|driver|cs] [kendaraan]`, `user password <username>`,
+`user disable <username>`, `user list`. Akun driver dan CS juga bisa dibuat dispatcher di konsol (*Pengemudi* → *Kelola akun driver & CS*).
 Deploy ke VPS dengan Docker: [docs/deploy.md](docs/deploy.md).
 
 **Web, API, dan database.** Web (`apps/web`, React + Vite) menjalankan perhitungan (solver, margin, skor vendor, penghematan,
-prediksi) di browser memakai `packages/core`. API (`apps/api`, Express + PostgreSQL) memegang login dispatcher, menyimpan data konsol per perusahaan (order
+prediksi) di browser memakai `packages/core`. API (`apps/api`, Express + PostgreSQL) memegang login semua peran, menyimpan data konsol per perusahaan (order
 harian, armada, vendor, tarif, asumsi biaya, keputusan nyata, `decision_record`, dan jejak keputusan yang hanya bisa ditambah),
 dan melayani fitur AI, proksi BMKG, lalu lintas, dan jarak jalan. Semua `/api` kecuali login butuh sesi, dan data selalu dibatasi
 pada perusahaan akun yang login. Tanpa kunci API, fitur AI dan lalu lintas menampilkan "belum aktif"; solver tetap jalan.
-Driver dan CS masih akun demo (PIN di kode) dan bertukar data antar-tab di browser yang sama; ini pindah ke server di Tahap 4.
+Rencana untuk driver, posisi driver, pindaian, pesan, dan tiket tersimpan di server dan dikirim langsung ke layar lain lewat
+`/api/live/stream` (Server-Sent Events), jadi dispatcher, driver, dan CS bisa memakai perangkat berbeda. Tiap peran hanya
+menerima datanya sendiri: driver hanya rute kendaraannya, CS hanya tiket.
 
 CCTV AI butuh `ffmpeg`: dari sistem lewat `FFMPEG_PATH`, atau dari paket `ffmpeg-static` (bila npm memblokir skrip instalasinya, jalankan `npm install-scripts approve ffmpeg-static` lalu `npm install` lagi).
 
@@ -67,7 +70,7 @@ yang mengeluarkan kendaraan GO-CDD-01 dari armada dan memaksa solver menghitung 
 ## Fitur per halaman
 
 ### Layar login
-Halaman pertama. **Dispatcher** masuk dengan akun dari server (nama pengguna dan kata sandi, dibuat admin lewat CLI; lima kali salah dalam 15 menit dikunci sementara). **Driver dan CS** masuk dengan akun demo ber-PIN (lihat bagian 7).
+Halaman pertama. Semua peran (**dispatcher**, **driver**, **Customer Service**) masuk dengan nama pengguna dan kata sandi dari server; lima kali salah dalam 15 menit dikunci sementara. Akun dispatcher dibuat admin lewat CLI; akun driver dan CS dibuat dispatcher di konsol atau lewat CLI. Peran akun menentukan halaman yang dibuka.
 
 ### 1. Pusat Keputusan
 Halaman kerja utama dispatcher.
@@ -124,6 +127,8 @@ Menjamin hanya data yang layak yang dihitung solver.
 - **Kartu tarif vendor** (nama dan tarif fiktif): tarif dasar, per km, per kg, minimum, keandalan, maksimum muatan, slot, dan umur tarif. Harga per order = `maks(minimum, dasar + per km × jarak + per kg × muatan)`.
 - **Margin per order dan asumsi biaya**: margin = tarif klien − biaya; order rugi ditandai. Asumsi biaya bisa diubah, tetapi hanya memengaruhi hitungan margin, bukan alokasi solver.
 - **Skor keandalan vendor** 0–100 (ketepatan waktu, kecepatan membalas, kestabilan tarif); dipakai solver sebagai penalti di skenario Seimbang dan SLA ketat.
+  - **Kejadian vendor nyata**: unggah CSV `vendor,order_id,janji_tiba,tiba,minta_tarif,balas_tarif` (vendor boleh kode atau nama; waktu `2026-12-01 14:30`). Baris yang salah ditolak dengan alasannya; unggah ulang berkas yang sama tidak menggandakan data.
+  - Begitu ada satu kejadian nyata, skor hanya memakai data nyata (contoh simulasi diabaikan, tarif contoh tidak ikut menilai kestabilan). **Skor yang dasarnya simulasi berlabel SIMULASI dan tidak pernah dipakai solver.**
 - **Buku tarif vendor**: riwayat setiap tarif, dengan peringatan bila tarif terbaru di atas kebiasaan vendor (bawaan 15%).
 
 ### 6. Laporan & Validasi
@@ -132,6 +137,7 @@ Menjamin hanya data yang layak yang dihitung solver.
 - **Rincian**: biaya operasional, penalti SLA (nilai harapan), biaya per order, jumlah order ke vendor, jam kendaraan, pelanggaran constraint. *Waktu planning* ditandai belum diukur (butuh pilot).
 - Hipotesis H1–H5 dan aturan keputusan ada di halaman **Pilot Bayangan**, dihitung hanya dari data nyata.
 - **Penutup hari**: selisih biaya terhadap rencana manual dan usulan awal untuk besok (bukan keputusan; besok dihitung ulang).
+- **Uji solver vs solusi optimal** (SIMULASI): kasus kecil acak dari data contoh (5–7 order, 3 kendaraan dari hub berbeda, 2 vendor). Solusi optimal dicari dengan pencarian lengkap (semua alokasi dan semua urutan stop) memakai model biaya dan batasan yang sama dengan solver. Hasil: berapa kasus yang optimal, rata-rata, median, dan selisih terburuk, dipecah menjadi selisih karena **alokasi** dan karena **urutan stop**, plus tabel per kasus dan CSV. Logika di `packages/core/src/planning/benchmark.js`.
 - **Laporan penghematan** mingguan dan bulanan dari *decision record*. Penghematan hanya dihitung untuk order yang punya patokan.
 - **Jejak keputusan**: siapa menyetujui apa, di skenario mana, dengan alasan; bisa diekspor CSV.
 
@@ -165,12 +171,18 @@ Menjamin hanya data yang layak yang dihitung solver.
 - **Putusan** memakai aturan yang ditetapkan sejak awal: *Lanjut* (H1–H4 lolos), *Ubah sumber uang* (H1–H3 lolos, H4 gagal), *Ubah proses atau antarmuka* (H2 lolos, H3 gagal), *Ubah produk atau berhenti* (H1 atau H2 gagal/tidak sah). Selain itu: *Belum bisa diputuskan*, dengan daftar yang ditunggu.
 - **Kelengkapan per hari** (lengkap, sebagian, tanpa data) dan **Unduh laporan** (CSV per order plus ringkasan).
 - *Pratinjau dengan data simulasi* ikut menghitung catatan simulasi untuk mencoba halaman; putusannya diberi label SIMULASI.
+- **Kalibrasi dari data nyata** (Tahap 4): kode membandingkan perkiraan model dengan data nyata pilot dan menghitung usulan, hanya dari catatan nyata:
+  - **Biaya armada sendiri**: biaya aktual (tagihan) vs biaya model, minimal 30 order; usulan menyesuaikan tol + perawatan, sopir, dan biaya tetap harian (harga solar tidak diubah).
+  - **Tarif per vendor**: sama, minimal 10 order per vendor.
+  - **Ambang peringatan tarif**: dari kenaikan tarif nyata terhadap median riwayat vendor yang sama (minimal 20 tarif); usulan = kenaikan yang hanya dilampaui 10% tarif nyata.
+  - Usulan muncul bila selisih lebih dari ±5%. Menerapkan butuh konfirmasi dan tercatat di jejak keputusan.
+  - **Belum bisa dikalibrasi**: faktor kecepatan cuaca (butuh waktu tempuh nyata yang dipasangkan dengan cuaca hari itu) dan bobot skor vendor (butuh puluhan vendor dan ratusan pengiriman). Logika di `packages/core/src/pilot/calibrate.js`.
 - Logika ada di `packages/core/src/pilot/pilot.js`, ambang di `PILOT` dan `BT`.
 
 ### 7. Login dan halaman Tugas Saya (driver)
 Lacakin satu situs dengan **login**; peran menentukan halaman yang dibuka. Tidak ada aplikasi terpisah.
 
-- **Layar login** (nama pengguna dan PIN). Akun demo driver dan CS tertera di daftar *Akun demo driver dan CS* pada layar login: satu akun **Customer Service** (`cs` / `5050`) dan enam akun **driver** (satu per armada sendiri). **Ini akun demo dan bukan autentikasi yang aman**: PIN tersimpan di kode. Dispatcher sudah memakai akun server dengan kata sandi ter-hash; driver dan CS menyusul di Tahap 4.
+- **Layar login** (nama pengguna dan kata sandi, akun server). Akun driver terikat ke satu kendaraan armada sendiri; dispatcher mengatur kendaraannya di *Kelola akun driver & CS*. Driver tanpa kendaraan bisa masuk tetapi belum melihat tugas.
 - **Dispatcher** masuk ke konsol (halaman 1 sampai 6 di atas). Tombol **Keluar** ada di sidebar.
 - **Driver** masuk ke halaman **Tugas Saya** dalam shell yang sama:
   - Tiga ringkasan: status tugas, stop selesai, dan status berbagi lokasi.
@@ -179,7 +191,7 @@ Lacakin satu situs dengan **login**; peran menentukan halaman yang dibuka. Tidak
   - Pada mode GPS driver menekan **Tiba di stop**, **Selesai bongkar**, dan **Akhiri tugas**; mode simulasi berjalan otomatis.
   - **Laporkan masalah**: pilih kategori (macet parah, jalan tertutup, kendaraan mogok, ban bocor, penerima tidak ada, muatan bermasalah, kecelakaan, lainnya), stop terkait, keterangan, dan tanda *mendesak*. Laporan menjadi **tiket** yang ditangani Layanan Pelanggan (bagian 8). Di kartu **Laporan saya** driver melihat status tiket dan membalas percakapan.
 - **Di konsol dispatcher**: *Pelacakan Armada* menampilkan nama driver di tiap kendaraan, penanda online atau belum login, dan memakai **posisi driver** (GPS atau simulasi driver) menggantikan posisi simulasi jadwal selama driver online. Ada filter *Driver online*. Tab *Pengemudi* (bagian 9) memantau semua driver dan menyediakan jalur pesan. Laporan driver **tidak** masuk ke inbox dispatcher: semuanya diarahkan ke Layanan Pelanggan, dan *Pusat Keputusan* hanya menampilkan pengingat bila ada tiket berprioritas tinggi yang masih terbuka. Driver dianggap **terputus** jika tidak ada pembaruan lebih dari 15 detik.
-- **Cara data berpindah**: dispatcher dan driver masuk di **tab berbeda pada browser yang sama** dan bertukar data lewat penyimpanan browser (`localStorage` dan event `storage`, lihat `packages/core/src/store/store.js`). Sesi login berlaku per tab. Untuk ponsel dan layar dispatcher di perangkat berbeda, modul itu perlu diganti dengan backend (REST/WebSocket) dan autentikasi sungguhan.
+- **Cara data berpindah**: lewat server. Rencana yang disetujui, posisi, pindaian, pesan, dan tiket disimpan di PostgreSQL (`002_live.sql`) dan dikirim ke layar lain lewat `/api/live/stream`; klien lalu mengambil bagian yang berubah (`apps/web/src/shared/server/live.js`). Sesi memakai cookie, jadi **satu browser hanya bisa login satu akun**; untuk mencoba dispatcher dan driver bersamaan, pakai dua browser atau satu jendela penyamaran.
 - Truk vendor tidak punya akun driver.
 
 ### 8. Layanan Pelanggan (tiket laporan)
@@ -196,7 +208,8 @@ Section khusus untuk menangani **semua laporan driver**. Bisa dibuka dari dua te
 ### 9. Pengemudi (pemantauan driver dan jalur pesan)
 Tab di konsol dispatcher untuk melihat siapa yang aktif, apa yang sudah dipindai, dan berkomunikasi dengan tiap driver. Mengikuti pola tab Pengemudi pada AeroNode.
 
-- **Ringkasan**: `N di aplikasi · M di jalan · K sudah memindai`. Tombol **Buka Aplikasi Driver** membuka halaman login di tab baru.
+- **Ringkasan**: `N di aplikasi · M di jalan · K sudah memindai`. Daftar driver diambil dari akun driver aktif yang punya kendaraan.
+- **Kelola akun driver & CS**: buat akun (nama, nama pengguna, kendaraan, kata sandi boleh dibuat otomatis dan tampil sekali), ganti kendaraan, ganti kata sandi, nonaktifkan atau aktifkan lagi. Akun dispatcher tidak bisa diubah dari sini. Tiap perubahan tercatat di jejak keputusan.
 - **Tabel pengemudi**: nama dan kendaraan, status **Aplikasi** (Aktif bila driver login dan sedang berbagi lokasi, selain itu Tidak aktif), **Pindaian terakhir** (langkah dan jam), **Perkiraan tiba** (stop berikutnya yang tersisa), dan **Risiko SLA**. Risiko SLA adalah *perkiraan* dari margin jendela waktu tiap stop yang tersisa pada data simulasi.
 - **Pindaian status** diisi driver dari halaman Tugas Saya (langkah *Pindai status*): Ambil muatan, Berangkat, Tiba di stop N, Selesai bongkar stop N, Tiba di hub. Langkah berangkat, tiba, dan selesai tercatat otomatis dari tombol tugas atau dari simulasi rute; *Ambil muatan* dipindai lewat tombol sendiri.
 - **Pratinjau** membuka tampilan Aplikasi Driver untuk driver terpilih, **hanya pantauan** (tidak bisa memindai atas nama driver): tab **Tugas** (tujuan, batas tiba, muatan, perkiraan tiba, peringatan "kemungkinan terlambat sekitar N menit", dan langkah pindai), **Rute** (urutan stop dan statusnya), **Metrik** (stop selesai, jarak rute, jam kerja, risiko SLA, kecepatan, sumber lokasi), dan **Pesan**. Ada tombol tema gelap/terang untuk pratinjau.
@@ -252,14 +265,16 @@ E estimasi emisi, R nilai harapan penalti SLA; semuanya dikonversi ke rupiah-eku
 
 - Data, tarif, dan posisi kendaraan **simulasi**. Angka selisih biaya (puluhan persen) adalah hasil asumsi pada data contoh, **bukan klaim penghematan**.
 - Di data contoh, ketiga skenario sering menghasilkan rencana yang sama karena biaya dan emisi sejalan. Layar Rencana menyebutkannya.
-- **Data konsol dispatcher tersimpan di PostgreSQL**, tetapi rencana untuk driver, posisi, tiket, dan pesan masih bertukar lewat `localStorage` antar-tab, jadi dispatcher, driver, dan CS harus di **browser yang sama** (tab berbeda). Solver tetap berjalan di browser.
+- Semua data tersimpan di PostgreSQL; solver tetap berjalan di browser dispatcher. Pemberitahuan langsung (`/api/live/stream`) berjalan di dalam satu proses API: bila API dijalankan lebih dari satu instance, perlu `LISTEN/NOTIFY` PostgreSQL atau sejenisnya. Di belakang proksi, matikan buffering untuk `/api/live/stream` (lihat docs/deploy.md).
+- Satu browser hanya bisa login satu akun sekaligus (cookie sesi bersama).
 - Fitur AI dan lalu lintas butuh API Express berjalan dengan kunci API di `apps/api/.env`. Model bahasa dipakai di LAKA, agen tarif, catatan prediksi, dan CCTV AI; **angka tetap dihitung kode**. Penjelasan "Mengapa rencana ini" adalah templat.
 - Jarak jalan dari OSRM hanya aktif bila `ROUTING_URL` diisi; tanpa itu jarak memakai garis lurus × 1,3. Waktu tempuh tetap memakai kecepatan rata-rata 28 km/j (durasi dari OSRM adalah kondisi lancar dan terlalu optimistis untuk jam kerja). **Privasi:** koordinat hub dan tujuan dikirim ke mesin rute; server demo publik hanya untuk data contoh, untuk data pelanggan jalankan OSRM sendiri.
 - Asumsi biaya di panel margin juga dipakai solver; mengubahnya menyusun ulang alokasi.
-- Faktor kecepatan cuaca, lalu lintas, dan CCTV, bobot skor vendor, serta ambang tarif adalah **asumsi tim**, belum dikalibrasi.
+- Faktor kecepatan cuaca, lalu lintas, dan CCTV, bobot skor vendor, serta ambang tarif adalah **asumsi tim**, belum dikalibrasi. Panel *Kalibrasi dari data nyata* (halaman Pilot) mengusulkan biaya armada, tarif vendor, dan ambang tarif setelah data pilot cukup; faktor cuaca dan bobot skor belum bisa dikalibrasi dengan data yang ada.
+- Solver adalah heuristik. Pada kasus kecil (5–7 order) hasilnya rata-rata sekitar 20% di atas solusi optimal, hampir seluruhnya dari alokasi: solver cenderung memakai vendor padahal menggabungkan beberapa order di satu kendaraan sendiri lebih murah. Ukur sendiri di *Uji solver vs solusi optimal* (Laporan & Validasi). Hasil kasus kecil belum tentu berlaku untuk 50+ order.
 - Tidak ada integrasi WhatsApp: pesan ke vendor hanya draf yang dikirim manusia.
-- GPS hanya berasal dari ponsel driver (jika diizinkan) pada browser yang sama dengan konsol; tanpa itu posisi disimulasikan.
-- Login driver dan Customer Service masih demo di sisi klien (PIN di kode, sesi per tab). Login dispatcher memakai server (scrypt, sesi cookie httpOnly 12 jam tanpa aktivitas, paling lama 7 hari). Belum ada pemulihan kata sandi mandiri: admin menggantinya lewat CLI.
+- GPS berasal dari ponsel driver (jika diizinkan); tanpa itu posisi disimulasikan.
+- Login semua peran memakai server (scrypt, sesi cookie httpOnly 12 jam tanpa aktivitas, paling lama 7 hari). Belum ada login dengan email dan pemulihan kata sandi mandiri: dispatcher mengganti kata sandi driver dan CS di konsol, admin mengganti kata sandi dispatcher lewat CLI.
 - Terjemahan EN hanya mencakup navigasi, judul, dan status.
 - Peta mengambil tile dari OpenFreeMap; video CCTV bergantung pada server operator. Katalog CCTV hanya mencakup Jabodetabek.
 
@@ -298,11 +313,15 @@ apps/
       config/env.js              lokasi folder dan pemuatan .env
       db/index.js                pool PostgreSQL, migrasi berurutan, transaksi
       db/migrations/             skema SQL (001_init.sql: company, app_user, user_session, company_doc, order_upload,
-                                 decision_record, audit_log hanya tambah)
+                                 decision_record, audit_log hanya tambah; 002_live.sql: peran driver dan cs, kendaraan driver,
+                                 live_plan, driver_status, driver_scan, chat_message, ticket, plan_ack)
       lib/                       http.js (httpError, handle, companyOf), validate.js (pemeriksa bentuk data)
       middleware/                security.js (header, no-store, cek asal), body.js (batas ukuran JSON), errors.js
       modules/
-        auth/                    login dispatcher: scrypt, sesi di database (hash token), batas percobaan, requireSession
+        auth/                    login semua peran: scrypt, sesi di database (hash token), batas percobaan, requireSession, requireRole
+        live/                    /api/live: rencana untuk driver, posisi, pindaian, pesan, tiket; SSE /api/live/stream (semua peran,
+                                 data disaring per peran)
+        team/                    /api/team: akun driver dan CS (dispatcher saja)
         health/                  GET /api/health (publik)
         state/                   GET /api/state: semua data awal konsol untuk satu hari
         settings/                PUT /api/docs/:key: pengaturan dan data induk perusahaan (company_doc)
@@ -323,29 +342,31 @@ apps/
       main.jsx                   titik masuk, memuat semua gaya
       app/App.jsx                peran dan login, shell dispatcher, navigasi, state global, pemanggilan solver
       features/
-        auth/Login.jsx           layar login (dispatcher lewat server; driver dan CS akun demo)
+        auth/Login.jsx           layar login (semua peran lewat server)
         dispatcher/              konsol dispatcher
           Command.jsx            Pusat Keputusan
           Plan.jsx, PredictRoutes.jsx
                                  Rencana & Skenario, prediksi rute dan catatan AI
           Track.jsx              Pelacakan Armada (cuaca, lalu lintas, CCTV hub dan sepanjang rute)
-          Drivers.jsx, DriverPreview.jsx
-                                 Pengemudi: tabel, pratinjau aplikasi driver, jalur pesan
+          Drivers.jsx, DriverPreview.jsx, TeamAccounts.jsx
+                                 Pengemudi: tabel, pratinjau aplikasi driver, jalur pesan, akun driver dan CS
           DataPage.jsx           Data & Validasi (order, armada, vendor, master lokasi)
           Resources.jsx          Armada & Vendor, dengan panel MarginPanel.jsx, VendorScore.jsx, TarifBook.jsx
           Shadow.jsx, Backtest.jsx
                                  Mode Bayangan (penilaian dispatcher) dan uji mundur dengan riwayat
-          Pilot.jsx              Pilot Bayangan: langkah harian, kartu H1–H5, aturan keputusan
-          Report.jsx             Laporan & Validasi, dengan panel DayEnd.jsx, SavingsReport.jsx, AuditTrail.jsx
+          Pilot.jsx              Pilot Bayangan: langkah harian, kartu H1–H5, aturan keputusan, Calibrate.jsx (kalibrasi)
+          Report.jsx             Laporan & Validasi, dengan panel DayEnd.jsx, SavingsReport.jsx, AuditTrail.jsx,
+                                 SolverBench.jsx (uji solver vs optimal)
         laka/                    LAKA: Laka.jsx (halaman), useLaka.js (state), TarifFlow.jsx, inboxCards.js, DecisionCard.jsx
         driver/                  DriverShell.jsx, MyTasks.jsx (stop, berbagi lokasi, laporan masalah)
         customer-service/        CsShell.jsx, Tickets.jsx (tiket dan percakapan)
         cctv/CctvPanel.jsx       pemantauan CCTV (pemutar HLS), mode hub dan mode rute
       shared/
         components/              ui.jsx (logo, status, gauge, perbandingan), Thread.jsx (percakapan)
-        hooks/                   useShared.js (data antar-tab), useWeather.js, useTraffic.js, useVision.js, useRoads.js
+        hooks/                   useShared.js (data langsung dari server), useWeather.js, useTraffic.js, useVision.js, useRoads.js
         server/                  api.js (klien /api, sesi, kembali ke login saat 401),
-                                 serverState.js (data konsol dari server: muat sekali, simpan dengan jeda, jejak hanya tambah)
+                                 serverState.js (data konsol dari server: muat sekali, simpan dengan jeda, jejak hanya tambah),
+                                 live.js (data langsung: SSE, ambil ulang bagian yang berubah, kirim posisi/pindaian/pesan/tiket)
         map/useBasemap.js        peta vektor MapLibre + gedung 3D
         utils/util.js            helper umum (unduh, persen)
       styles/                    base, polish, lacakin, calm, track, type (skala tipografi), account, refine,
@@ -354,18 +375,19 @@ packages/
   core/                          @lacakin/core: logika dan data murni, tanpa React dan Express
     src/
       data/                      data.js (perusahaan aktif, order simulasi), geo.js (jarak garis lurus),
-                                 companies/a.js, b.js (hub, zona, klien, armada, vendor, driver, akun demo driver/CS)
+                                 companies/a.js, b.js (hub, zona, klien, armada, vendor, daftar driver untuk seed-demo)
       planning/                  solver.js (alokasi, rencana manual, asumsi), replan.js, predict.js (ETA dari kondisi jalan),
-                                 roads.js (matriks jarak -> km(a, b)), tracking.js (telemetri simulasi), steps.js (langkah pindai)
+                                 roads.js (matriks jarak -> km(a, b)), tracking.js (telemetri simulasi), steps.js (langkah pindai),
+                                 benchmark.js (uji solver vs solusi optimal dengan pencarian lengkap)
       pricing/                   margin.js, tarifBook.js (buku tarif vendor), vendorScore.js (skor keandalan),
-                                 savings.js (laporan penghematan, decision_record)
+                                 vendorEvents.js (CSV kejadian vendor nyata), savings.js (laporan penghematan, decision_record)
       pilot/                     shadow.js (mode bayangan), backtest.js (uji mundur), pilot.js (pilot bayangan,
-                                 hipotesis dan aturan keputusan), dayEnd.js (penutup hari)
+                                 hipotesis dan aturan keputusan), dayEnd.js (penutup hari), calibrate.js (usulan kalibrasi)
       ingest/                    validate.js (CSV order), importFleet.js (CSV armada dan vendor), locations.js (master lokasi)
       conditions/                weather.js (Open-Meteo, PetaBencana, BMKG), traffic.js, vision.js (hasil CCTV AI),
                                  cctv.js, cctv-catalog.js (kamera per hub, katalog BPJT Jabodetabek)
       agents/                    lakaAgent.js, tarifAgent.js, predictAgent.js: klien /api/agent/* dengan validasi hasil model
-      store/                     store.js: data antar-tab (rencana, posisi driver, tiket, pesan, sesi) lewat localStorage
+      store/                     store.js: batas kesegaran posisi driver (isFresh)
       <domain>/index.js          titik masuk domain untuk web (@lacakin/core/<domain>)
     test/                        uji node --test logika murni (menstub localStorage/sessionStorage)
 deploy/
