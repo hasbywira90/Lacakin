@@ -15,6 +15,8 @@ export const DOC_KEYS = {
   locations: 'object',        // master lokasi pelanggan
   fleet: 'array',             // armada yang diimpor (kosong = contoh dari berkas perusahaan)
   vendors: 'array',           // vendor dan kartu tarif yang diimpor atau diperbarui
+  pilot: 'object',            // pilot bayangan: { start, weeks, h4, h5 }
+  frozenPlan: 'object',       // usulan yang dibekukan saat disetujui: { day, assign, scenario, at, by }
 }
 
 export async function listDocs(db, co) {

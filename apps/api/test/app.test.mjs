@@ -129,6 +129,17 @@ test('decision_record: patokan lama dipertahankan saat digabung; hanya catatan s
   assert.equal(del.deleted, 1)
   const after = await (await req(`/api/state?day=${day}`, { cookie: a })).json()
   assert.ok(after.decisions.some((d) => d.orderId === 'X1')); assert.ok(!after.decisions.some((d) => d.orderId === 'S1'))
+  // pilot: penilaian dispatcher dan biaya aktual bertahan saat keputusan nyata yang sama diunggah ulang
+  const fb = { reasonable: false, reason: 'tarif', note: 'vendor penuh', by: 'Dispatcher A', at: 9 }
+  await req('/api/decisions', { method: 'POST', cookie: a, body: { records: [rec({ orderId: 'P1', recommendedResource: 'V-JAYA', baselineDecision: 'GO-1', baselineCostIdr: 500000, actualCostIdr: 480000, feedback: fb })] } })
+  await req('/api/decisions', { method: 'POST', cookie: a, body: { records: [rec({ orderId: 'P1', chosenAt: 6, recommendedResource: 'V-JAYA', baselineDecision: 'GO-1', baselineCostIdr: 510000, actualCostIdr: null })] } })
+  const p1 = (await (await req(`/api/state?day=${day}`, { cookie: a })).json()).decisions.find((d) => d.orderId === 'P1')
+  assert.deepEqual(p1.feedback, fb); assert.equal(p1.actualCostIdr, 480000); assert.equal(p1.baselineCostIdr, 510000)
+  // contoh simulasi untuk order yang sama tidak menimpa bukti nyata, dan tidak ikut terhapus saat data simulasi dibersihkan
+  await req('/api/decisions', { method: 'POST', cookie: a, body: { records: [rec({ orderId: 'P1', chosenAt: 7, simulated: true, recommendedResource: 'V-JAYA', baselineDecision: 'V-LAIN', baselineCostIdr: 1 })] } })
+  await req('/api/decisions?simulated=1', { method: 'DELETE', cookie: a })
+  const p1b = (await (await req(`/api/state?day=${day}`, { cookie: a })).json()).decisions.find((d) => d.orderId === 'P1')
+  assert.equal(p1b.baselineDecision, 'GO-1'); assert.equal(p1b.simulated, false); assert.deepEqual(p1b.feedback, fb)
 })
 
 test('dokumen dan order: kunci, jenis, dan isi divalidasi; unggahan lama disimpan', { skip }, async () => {
@@ -139,6 +150,14 @@ test('dokumen dan order: kunci, jenis, dan isi divalidasi; unggahan lama disimpa
   assert.equal((await req('/api/docs/shadow', { method: 'PUT', cookie: a, body: { value: true } })).status, 200)
   assert.equal((await req('/api/docs/shadow', { method: 'PUT', cookie: a, body: { value: null } })).status, 200)
   assert.ok(!('shadow' in (await (await req(`/api/state?day=${day}`, { cookie: a })).json()).docs))
+  // pilot bayangan: periode dan usulan beku tersimpan per perusahaan, jenisnya diperiksa
+  assert.equal((await req('/api/docs/pilot', { method: 'PUT', cookie: a, body: { value: '2026-12-01' } })).status, 400)
+  assert.equal((await req('/api/docs/pilot', { method: 'PUT', cookie: a, body: { value: { start: '2026-12-01', weeks: 4 } } })).status, 200)
+  assert.equal((await req('/api/docs/frozenPlan', { method: 'PUT', cookie: a, body: { value: { day, assign: { O1: 'GO-1' }, scenario: 'Seimbang', at: 1 } } })).status, 200)
+  const docs = (await (await req(`/api/state?day=${day}`, { cookie: a })).json()).docs
+  assert.deepEqual(docs.pilot, { start: '2026-12-01', weeks: 4 }); assert.equal(docs.frozenPlan.assign.O1, 'GO-1')
+  const b = await login('b')
+  assert.ok(!('pilot' in (await (await req(`/api/state?day=${day}`, { cookie: b })).json()).docs))
   const o = { id: 'O1', hub: 'cakung', client: 'K', dest: 'Menteng', kg: 100, deadline: 12 }
   assert.equal((await req('/api/orders', { method: 'POST', cookie: a, body: { day, name: 'x', simulated: false, orders: [{ ...o, kg: -1 }] } })).status, 400)
   assert.equal((await req('/api/orders', { method: 'POST', cookie: a, body: { day, name: 'x', simulated: false, orders: [o, o] } })).status, 400)

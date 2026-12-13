@@ -10,17 +10,30 @@ export const weekKey = (day) => { const d = toDate(day), back = (d.getDay() + 6)
 export const monthKey = (day) => day.slice(0, 7)
 
 // decision_record: { id, day, orderId, client, dest, kg, recommendedScenario, recommendedResource, recommendedCostIdr,
-//   baselineDecision, baselineCostIdr|null, baselineSimulated, chosenBy, chosenAt, approved, mode: 'shadow'|'live', simulated }
+//   baselineDecision, baselineCostIdr|null, baselineSimulated, chosenBy, chosenAt, approved, mode: 'shadow'|'live', simulated,
+//   // pilot bayangan (Tahap 3), diisi dari perbandingan dengan keputusan nyata:
+//   frozen (usulan dibekukan sebelum keputusan nyata), lateRecommended, lateBaseline, actualCostIdr|null (tagihan nyata),
+//   feedback: { reasonable: bool, reason, note, by, at } (penilaian dispatcher atas usulan yang berbeda) }
 export const recordId = (day, orderId) => `${day}|${orderId}`
 
-// gabungkan catatan baru ke yang lama; patokan lama tidak terhapus oleh catatan tanpa patokan
+// gabungkan catatan baru ke yang lama; patokan lama tidak terhapus oleh catatan tanpa patokan. Biaya aktual dan penilaian
+// dispatcher tetap selama pasangan usulan dan keputusan nyatanya sama; bila keputusan nyata berubah, penilaian lama dibuang
+// (penilaian itu untuk pasangan yang lain).
+export const isSimRecord = (r) => !!(r.simulated || r.baselineSimulated)
+
 export function mergeRecords(existing, incoming) {
   const map = new Map(existing.map((r) => [r.id, r]))
   for (const n of incoming) {
     const old = map.get(n.id)
     if (!old) { map.set(n.id, n); continue }
+    // bukti pilot: catatan nyata yang sudah punya patokan tidak pernah ditimpa data simulasi (contoh simulasi untuk order yang sama)
+    if (!isSimRecord(old) && old.baselineCostIdr != null && isSimRecord(n)) continue
     const keepBase = n.baselineCostIdr == null && old.baselineCostIdr != null
-    map.set(n.id, { ...old, ...n, ...(keepBase ? { baselineDecision: old.baselineDecision, baselineCostIdr: old.baselineCostIdr, baselineSimulated: old.baselineSimulated } : {}) })
+    const merged = { ...old, ...n, ...(keepBase ? { baselineDecision: old.baselineDecision, baselineCostIdr: old.baselineCostIdr, baselineSimulated: old.baselineSimulated } : {}) }
+    const samePair = merged.baselineDecision === old.baselineDecision && merged.recommendedResource === old.recommendedResource
+    if (!samePair) { if (!('feedback' in n)) delete merged.feedback; if (n.actualCostIdr == null) merged.actualCostIdr = null }
+    else if (n.actualCostIdr == null && old.actualCostIdr != null) merged.actualCostIdr = old.actualCostIdr
+    map.set(n.id, merged)
   }
   return [...map.values()].sort((a, b) => a.chosenAt - b.chosenAt).slice(-5000)
 }
@@ -30,8 +43,12 @@ const base = (o, ctx) => ({ id: recordId(ctx.day, o.id), day: ctx.day, orderId: 
 // dari rencana yang disetujui: rekomendasi tercatat, patokan belum ada
 export const planRecords = (plan, ctx) => plan.rows.map((r) => ({ ...base(r.order, ctx), recommendedResource: r.resId, recommendedCostIdr: Math.round(r.cost) }))
 
-// dari perbandingan bayangan (compareShadow): rekomendasi dan patokan sama-sama tercatat
-export const comparisonRecords = (cmp, ctx, baselineSimulated = false) => cmp.diffs.map((d) => ({ ...base(d.order, ctx), recommendedResource: d.proposed, recommendedCostIdr: Math.round(d.costProposed), baselineDecision: d.actual, baselineCostIdr: Math.round(d.costActual), baselineSimulated }))
+// dari perbandingan bayangan (compareShadow): rekomendasi dan patokan sama-sama tercatat. opts.actualCosts: biaya aktual per
+// order (CSV keputusan nyata); opts.frozen: usulan dibandingkan adalah usulan yang dibekukan sebelum keputusan nyata.
+export const comparisonRecords = (cmp, ctx, baselineSimulated = false, { actualCosts = {}, frozen = false } = {}) => cmp.diffs.map((d) => ({
+  ...base(d.order, ctx), recommendedResource: d.proposed, recommendedCostIdr: Math.round(d.costProposed), baselineDecision: d.actual, baselineCostIdr: Math.round(d.costActual), baselineSimulated,
+  frozen: !!frozen, lateRecommended: !!d.lateProposed, lateBaseline: !!d.lateActual, actualCostIdr: actualCosts[d.order.id] ?? null,
+}))
 
 // ringkasan satu kumpulan catatan
 export function summarize(records) {

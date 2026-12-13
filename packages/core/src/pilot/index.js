@@ -4,3 +4,4 @@
 export * from './backtest.js'
 export * from './dayEnd.js'
 export * from './shadow.js'
+export * from './pilot.js'

@@ -48,6 +48,7 @@ CCTV AI butuh `ffmpeg`: dari sistem lewat `FFMPEG_PATH`, atau dari paket `ffmpeg
 3. **Pusat Keputusan / LAKA** — tinjau rencana dan pengecualian di kotak masuk, lalu **setujui** (dengan alasan).
 4. **Pelacakan Armada** — pantau pelaksanaan rencana di peta, cuaca, lalu lintas, dan CCTV; setujui atau abaikan usulan rencana ulang.
 5. **Mode Bayangan** — bila sedang uji coba: usulan tidak dikirim ke driver, lalu dibandingkan dengan keputusan nyata dispatcher.
+   **Pilot Bayangan** — langkah harian pilot 2–4 minggu dan putusan hipotesis H1–H5 dari data nyata.
 6. **Laporan & Validasi** — penutup hari, laporan penghematan, jejak keputusan, dan status hipotesis.
 
 Konsol dispatcher punya 10 halaman: Pusat Keputusan, LAKA, Rencana & Skenario, Pelacakan Armada, Pengemudi, Data & Validasi,
@@ -129,8 +130,7 @@ Menjamin hanya data yang layak yang dihitung solver.
 - **Banner peringatan**: ini keluaran prototipe pada data simulasi, bukan hasil lapangan. Target hemat 5–10% adalah hipotesis.
 - **Empat kartu perbandingan** solver vs manual: biaya total, jarak tanpa muatan (armada sendiri), utilisasi muatan, dan estimasi emisi.
 - **Rincian**: biaya operasional, penalti SLA (nilai harapan), biaya per order, jumlah order ke vendor, jam kendaraan, pelanggaran constraint. *Waktu planning* ditandai belum diukur (butuh pilot).
-- **Hipotesis H1–H5** dengan eksperimen termurah, kriteria lolos dan gagal, serta status. Hanya H2 yang punya angka, itupun berlabel "baru di atas kertas" karena data simulasi.
-- **Aturan keputusan**: lanjut, ubah sumber uang, ubah proses/antarmuka, atau ubah produk/berhenti.
+- Hipotesis H1–H5 dan aturan keputusan ada di halaman **Pilot Bayangan**, dihitung hanya dari data nyata.
 - **Penutup hari**: selisih biaya terhadap rencana manual dan usulan awal untuk besok (bukan keputusan; besok dihitung ulang).
 - **Laporan penghematan** mingguan dan bulanan dari *decision record*. Penghematan hanya dihitung untuk order yang punya patokan.
 - **Jejak keputusan**: siapa menyetujui apa, di skenario mana, dengan alasan; bisa diekspor CSV.
@@ -142,7 +142,10 @@ Menjamin hanya data yang layak yang dihitung solver.
 
 ### Mode Bayangan
 - Saat menyala, rencana yang disetujui **tidak dikirim ke driver**; hanya tercatat.
-- Dispatcher mengunggah keputusan nyata (CSV `order_id,pelaksana`). Lacakin membandingkan biaya, order telat, pemakaian vendor, dan km kosong dengan model biaya yang sama. Ini alat utama untuk menguji hipotesis hemat pada pilot.
+- Dispatcher mengunggah keputusan nyata (CSV `order_id,pelaksana,biaya_aktual`; `biaya_aktual` dalam Rupiah dan boleh kosong, nilai yang bukan angka dilewati dengan peringatan). Lacakin membandingkan biaya, order telat, pemakaian vendor, dan km kosong dengan model biaya yang sama. Ini alat utama untuk menguji hipotesis hemat pada pilot.
+- **Usulan dibekukan**: saat rencana disetujui, usulan hari itu disimpan (`frozenPlan`) dan dipakai untuk perbandingan sore hari, walau rencana berubah sesudahnya. Order yang ditambahkan setelah pembekuan tidak dibandingkan. Keputusan nyata yang diunggah hanya berlaku untuk hari itu.
+- **Penilaian dispatcher**: untuk tiap order yang berbeda, dispatcher menandai usulan *masuk akal* atau *tidak* dan memilih alasan (info yang tidak ada di sistem, tarif atau ketersediaan vendor, kebiasaan atau hubungan dengan vendor/driver, usulan tidak bisa dijalankan, lainnya dengan catatan wajib). Penilaian dan biaya aktual bertahan bila CSV yang sama diunggah ulang, dan dibuang bila keputusan nyata order itu berubah.
+- Catatan nyata yang sudah punya patokan tidak pernah ditimpa catatan simulasi, jadi *Isi contoh simulasi* dan *hapus data simulasi* tidak menyentuh bukti pilot.
 - Tombol *Isi contoh simulasi* memakai rencana manual sebagai keputusan nyata palsu, berlabel SIMULASI, bukan bukti.
 - **Uji mundur dengan riwayat** (di halaman yang sama): unggah riwayat beberapa minggu (`tanggal`, kolom order, `pelaksana`, `biaya_aktual`). Per hari, Lacakin menyusun usulan (skenario Biaya terendah) dan menghitung keputusan nyata dengan model biaya yang sama. Hasilnya:
   - **Putusan hipotesis**: *lolos* bila biaya per order turun ≥ 5%, *belum meyakinkan* 2–5%, *gagal* < 2%; *tidak sah* bila usulan menambah order telat atau pelanggaran dibanding keputusan nyata; *belum bisa dipercaya* bila kurang dari 30 order punya biaya aktual atau model biaya meleset lebih dari ±10% dari biaya aktual; *data belum cukup* bila kurang dari 10 hari atau 200 order. Ambang ada di `BT` (`packages/core/src/pilot/backtest.js`) dan merupakan keputusan tim.
@@ -150,6 +153,19 @@ Menjamin hanya data yang layak yang dihitung solver.
   - Tabel per hari dan CSV per order. *Isi riwayat contoh* membuat 20 hari kerja SIMULASI; kalibrasinya pasti terlihat cocok karena biaya aktualnya dibuat dari model, jadi hanya menguji alatnya.
 
 ---
+
+### Pilot Bayangan (Tahap 3)
+- **Periode**: tanggal mulai dan lama 2–4 minggu (hari kerja Senin–Sabtu), disimpan per perusahaan (`pilot`).
+- **Langkah hari ini**: unggah order, setujui usulan pagi (dibekukan), unggah keputusan nyata, isi biaya aktual, beri alasan untuk order yang berbeda. Tiap langkah punya tombol ke halaman terkait.
+- **Kartu hipotesis**, hanya dari catatan nyata dalam periode yang sudah punya patokan:
+  - **H1** data dispatch nyata masuk: lolos bila minimal 10 hari kerja punya keputusan nyata; gagal bila periode selesai tanpa itu.
+  - **H2** usulan lebih murah: ambang dan syarat sama dengan uji mundur (≥ 5% lolos, < 2% gagal, tidak sah bila usulan menambah order telat, minimal 10 hari dan 200 order, minimal 30 order dengan biaya aktual dan model meleset tidak lebih dari ±10%). Kalibrasi memakai biaya model keputusan nyata vs `biaya_aktual`.
+  - **H3** dispatcher menyetujui usulan: *disetujui* = keputusan nyata sama dengan usulan, **atau** berbeda tetapi dispatcher menilai usulannya masuk akal. Order berbeda yang belum dinilai tidak dihitung. Lolos ≥ 60%, gagal < 30%, dinilai setelah 100 order (jumlah minimal ini asumsi tim, `PILOT.MIN_JUDGED`). Ada rekap alasan penolakan.
+  - **H4** pelanggan mau membayar dan **H5** penjelasan AI berguna: tidak bisa diukur aplikasi, dicatat tim (status dan bukti singkat).
+- **Putusan** memakai aturan yang ditetapkan sejak awal: *Lanjut* (H1–H4 lolos), *Ubah sumber uang* (H1–H3 lolos, H4 gagal), *Ubah proses atau antarmuka* (H2 lolos, H3 gagal), *Ubah produk atau berhenti* (H1 atau H2 gagal/tidak sah). Selain itu: *Belum bisa diputuskan*, dengan daftar yang ditunggu.
+- **Kelengkapan per hari** (lengkap, sebagian, tanpa data) dan **Unduh laporan** (CSV per order plus ringkasan).
+- *Pratinjau dengan data simulasi* ikut menghitung catatan simulasi untuk mencoba halaman; putusannya diberi label SIMULASI.
+- Logika ada di `packages/core/src/pilot/pilot.js`, ambang di `PILOT` dan `BT`.
 
 ### 7. Login dan halaman Tugas Saya (driver)
 Lacakin satu situs dengan **login**; peran menentukan halaman yang dibuka. Tidak ada aplikasi terpisah.
@@ -318,7 +334,8 @@ apps/
           DataPage.jsx           Data & Validasi (order, armada, vendor, master lokasi)
           Resources.jsx          Armada & Vendor, dengan panel MarginPanel.jsx, VendorScore.jsx, TarifBook.jsx
           Shadow.jsx, Backtest.jsx
-                                 Mode Bayangan dan uji mundur dengan riwayat
+                                 Mode Bayangan (penilaian dispatcher) dan uji mundur dengan riwayat
+          Pilot.jsx              Pilot Bayangan: langkah harian, kartu H1–H5, aturan keputusan
           Report.jsx             Laporan & Validasi, dengan panel DayEnd.jsx, SavingsReport.jsx, AuditTrail.jsx
         laka/                    LAKA: Laka.jsx (halaman), useLaka.js (state), TarifFlow.jsx, inboxCards.js, DecisionCard.jsx
         driver/                  DriverShell.jsx, MyTasks.jsx (stop, berbagi lokasi, laporan masalah)
@@ -342,7 +359,8 @@ packages/
                                  roads.js (matriks jarak -> km(a, b)), tracking.js (telemetri simulasi), steps.js (langkah pindai)
       pricing/                   margin.js, tarifBook.js (buku tarif vendor), vendorScore.js (skor keandalan),
                                  savings.js (laporan penghematan, decision_record)
-      pilot/                     shadow.js (mode bayangan), backtest.js (uji mundur), dayEnd.js (penutup hari)
+      pilot/                     shadow.js (mode bayangan), backtest.js (uji mundur), pilot.js (pilot bayangan,
+                                 hipotesis dan aturan keputusan), dayEnd.js (penutup hari)
       ingest/                    validate.js (CSV order), importFleet.js (CSV armada dan vendor), locations.js (master lokasi)
       conditions/                weather.js (Open-Meteo, PetaBencana, BMKG), traffic.js, vision.js (hasil CCTV AI),
                                  cctv.js, cctv-catalog.js (kamera per hub, katalog BPJT Jabodetabek)

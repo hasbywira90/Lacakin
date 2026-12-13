@@ -1,22 +1,51 @@
-import { useMemo, useRef, useState } from 'react'
-import { Eye, EyeOff, FileUp, FileDown, ShieldCheck, TriangleAlert, Info, Trash2 } from 'lucide-react'
+import { Fragment, useMemo, useRef, useState } from 'react'
+import { Eye, EyeOff, FileUp, FileDown, ShieldCheck, TriangleAlert, Info, Trash2, Lock, Check } from 'lucide-react'
 import { useApp } from '../../shared/components/ui.jsx'
 import { fmtJt, fmtRp, fmtN } from '@lacakin/core/data'
-import { actualTemplate, compareShadow, shadowCsv, dayStamp } from '@lacakin/core/pilot'
+import { actualTemplate, compareShadow, shadowCsv, dayStamp, FEEDBACK_REASONS, reasonLabel } from '@lacakin/core/pilot'
 import { downloadText } from '../../shared/utils/util.js'
 import Backtest from './Backtest.jsx'
 
+// penilaian dispatcher untuk satu order yang keputusannya berbeda dari usulan (ukuran H3 pilot)
+function FeedbackRow({ rec, onSave }) {
+  const fb = rec.feedback
+  const [ok, setOk] = useState(fb ? fb.reasonable : null)
+  const [reason, setReason] = useState(fb?.reason ?? '')
+  const [note, setNote] = useState(fb?.note ?? '')
+  const dirty = ok !== (fb ? fb.reasonable : null) || reason !== (fb?.reason ?? '') || note !== (fb?.note ?? '')
+  const valid = ok !== null && reason && (reason !== 'lain' || note.trim())
+  return (
+    <div className="sh-fb" role="group" aria-label={`Penilaian usulan untuk ${rec.orderId}`}>
+      <span className="sh-fb-q">Usulan Lacakin untuk order ini masuk akal?</span>
+      <div className="seg flat">
+        <button type="button" className={ok === true ? 'on' : ''} aria-pressed={ok === true} onClick={() => setOk(true)}>Masuk akal</button>
+        <button type="button" className={ok === false ? 'on' : ''} aria-pressed={ok === false} onClick={() => setOk(false)}>Tidak</button>
+      </div>
+      <select value={reason} onChange={(e) => setReason(e.target.value)} aria-label="Alasan keputusan nyata berbeda">
+        <option value="">Kenapa memilih yang lain?</option>
+        {FEEDBACK_REASONS.map((x) => <option key={x.id} value={x.id} title={x.hint}>{x.label}</option>)}
+      </select>
+      <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} placeholder={reason === 'lain' ? 'Catatan (wajib untuk Lainnya)' : 'Catatan (opsional)'} aria-label="Catatan" />
+      <button type="button" className="btn" disabled={!valid || !dirty} onClick={() => onSave(rec, { reasonable: ok, reason, note })}><Check size={13} /> Simpan</button>
+      {fb && !dirty && <small className="sh-fb-done">Dinilai {fb.by}: {fb.reasonable ? 'masuk akal' : 'tidak masuk akal'} · {reasonLabel(fb.reason)}</small>}
+    </div>
+  )
+}
+
 export default function Shadow() {
   const S = useApp()
-  const { shadow, setShadow, actual, loadActual, fillActualDemo, clearActual, plan, orders, vehicles, vendors } = S
+  const { shadow, setShadow, actual, loadActual, fillActualDemo, clearActual, plan, orders, vehicles, vendors, today, frozen, compareAssign, decisions, setFeedback } = S
   const fileRef = useRef(null)
   const [res, setRes] = useState(null)
   const [only, setOnly] = useState(true)
   const name = (id) => vendors.find((v) => v.id === id)?.name.replace(/^Vendor /, '') ?? id
   const { cost, km } = S.P.ctx
-  const cmp = useMemo(() => (plan && actual ? compareShadow({ orders, fleet: vehicles, vendors, cost, km }, plan.assign, actual.assign) : null), [plan, actual, orders, vehicles, vendors, cost, km])
+  const cmp = useMemo(() => (compareAssign && actual ? compareShadow({ orders, fleet: vehicles, vendors, cost, km }, compareAssign, actual.assign) : null), [compareAssign, actual, orders, vehicles, vendors, cost, km])
+  const recOf = useMemo(() => Object.fromEntries(decisions.filter((d) => d.day === today).map((d) => [d.orderId, d])), [decisions, today])
+  const canJudge = actual && !actual.simulated // penilaian hanya untuk keputusan nyata, bukan contoh simulasi
   const onFile = (f) => { if (!f) return; const r = new FileReader(); r.onload = () => setRes(loadActual(String(r.result), f.name)); r.readAsText(f) }
   const errs = res?.rows.filter((r) => r.level === 'error') ?? []
+  const warns = res?.rows.filter((r) => r.level === 'warn' && r.issue.startsWith('biaya_aktual')) ?? []
   const diffs = cmp ? cmp.diffs.filter((d) => !only || !d.same) : []
   const Row = ({ k, a, b, f, low = true }) => { const better = low ? b <= a : b >= a; return (
     <div className="sh-row" role="row"><span role="cell">{k}</span><span role="cell" className="mono">{f(a)}</span><span role="cell" className="mono">{f(b)}</span><span role="cell" className={`mono ${a === b ? '' : better ? 'good' : 'crit'}`}>{a === b ? 'sama' : `${b - a > 0 ? '+' : '−'}${f(Math.abs(b - a))}`}</span></div>) }
@@ -35,7 +64,7 @@ export default function Shadow() {
       <section className="card">
         <div className="ch"><FileUp size={16} color="#64748B" /><div><div className="eyebrow">Masuk data</div><div className="ttl">Keputusan nyata dispatcher</div></div></div>
         <div className="sh-body">
-          <p>Unggah CSV dua kolom: <code>order_id</code> dan <code>pelaksana</code> (kode kendaraan, kode vendor, atau nama vendor). Order tanpa pelaksana dilewati.</p>
+          <p>Unggah CSV <code>order_id</code>, <code>pelaksana</code> (kode kendaraan, kode vendor, atau nama vendor), dan opsional <code>biaya_aktual</code> (tagihan atau biaya sebenarnya, rupiah). Order tanpa pelaksana dilewati. Biaya aktual dipakai untuk memeriksa apakah model biaya Lacakin cocok dengan tagihan.</p>
           <div className="sh-act">
             <button className="btn primary" onClick={() => fileRef.current?.click()}><FileUp size={14} /> Unggah keputusan nyata</button>
             <input ref={fileRef} type="file" accept=".csv,text/csv" hidden onChange={(e) => { onFile(e.target.files[0]); e.target.value = '' }} />
@@ -43,8 +72,12 @@ export default function Shadow() {
             <button className="btn" onClick={fillActualDemo}>Isi contoh simulasi</button>
             {actual && <button className="btn" onClick={() => { clearActual(); setRes(null) }}><Trash2 size={14} /> Hapus</button>}
           </div>
-          {actual && <p className="sh-src"><b>{actual.name}</b> · {Object.keys(actual.assign).length} order{actual.simulated && <span className="pill gray">SIMULASI</span>}</p>}
+          {actual && <p className="sh-src"><b>{actual.name}</b> · {Object.keys(actual.assign).length} order{Object.keys(actual.costs ?? {}).length ? ` · ${Object.keys(actual.costs).length} dengan biaya aktual` : ''}{actual.simulated && <span className="pill gray">SIMULASI</span>}</p>}
+          {frozen
+            ? <p className="sh-src"><Lock size={13} /> Dibandingkan dengan usulan yang disetujui {frozen.by} pukul {new Date(frozen.at).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })} (skenario {frozen.scenario}); perubahan rencana sesudahnya tidak ikut dibandingkan.</p>
+            : <p className="sh-src warn"><TriangleAlert size={13} /> Usulan hari ini belum disetujui, jadi perbandingan memakai usulan terkini. Untuk pilot, setujui usulan di pagi hari sebelum memutuskan agar usulannya dibekukan.</p>}
           {res?.fatal && <div className="banner"><TriangleAlert size={16} /><span>{res.fatal}</span></div>}
+          {warns.length > 0 && <div className="banner"><TriangleAlert size={16} /><span><b>{warns.length} biaya aktual dilewati</b>: {warns.slice(0, 4).map((e) => `baris ${e.line}`).join(', ')}{warns.length > 4 ? '…' : ''}. Keputusannya tetap dihitung.</span></div>}
           {errs.length > 0 && <div className="banner"><TriangleAlert size={16} /><span><b>{errs.length} baris ditolak</b>: {errs.slice(0, 4).map((e) => `baris ${e.line} (${e.issue})`).join('; ')}{errs.length > 4 ? '…' : ''}</span></div>}
         </div>
       </section>
@@ -76,12 +109,15 @@ export default function Shadow() {
           <div className="sh-table" role="table" aria-label="Order yang berbeda">
             <div className="sh-d h" role="row"><span role="columnheader">Order</span><span role="columnheader">Nyata</span><span role="columnheader">Usulan</span><span role="columnheader">Biaya nyata → usulan</span></div>
             {diffs.slice(0, 40).map((d) => (
-              <div className="sh-d" role="row" key={d.order.id}>
-                <span role="cell"><b>{d.order.id}</b><small>{d.order.dest} · {fmtN(d.order.kg)} kg</small></span>
-                <span role="cell">{name(d.actual)}{d.lateActual && <em className="crit"> telat</em>}</span>
-                <span role="cell">{name(d.proposed)}{d.lateProposed && <em className="crit"> telat</em>}</span>
-                <span role="cell" className="mono">{fmtRp(d.costActual)} → {fmtRp(d.costProposed)}</span>
-              </div>
+              <Fragment key={d.order.id}>
+                <div className="sh-d" role="row">
+                  <span role="cell"><b>{d.order.id}</b><small>{d.order.dest} · {fmtN(d.order.kg)} kg</small></span>
+                  <span role="cell">{name(d.actual)}{d.lateActual && <em className="crit"> telat</em>}{actual.costs?.[d.order.id] != null && <small>aktual {fmtRp(actual.costs[d.order.id])}</small>}</span>
+                  <span role="cell">{name(d.proposed)}{d.lateProposed && <em className="crit"> telat</em>}</span>
+                  <span role="cell" className="mono">{fmtRp(d.costActual)} → {fmtRp(d.costProposed)}</span>
+                </div>
+                {canJudge && !d.same && recOf[d.order.id] && <FeedbackRow rec={recOf[d.order.id]} onSave={setFeedback} key={`${recOf[d.order.id].baselineDecision}|${recOf[d.order.id].feedback?.at ?? 0}`} />}
+              </Fragment>
             ))}
             {!diffs.length && <div className="sh-empty">Semua keputusan sama dengan usulan.</div>}
             {diffs.length > 40 && <div className="sh-empty">Menampilkan 40 pertama; unduh CSV untuk semuanya.</div>}

@@ -3,9 +3,11 @@
 // perkiraan model, bukan tagihan sungguhan. Bukti penghematan akhir tetap perlu data biaya aktual dari pelanggan.
 import { replay } from '../planning/solver.js'
 import { parseCsv } from '../ingest/validate.js'
+import { parseRupiah } from '../pricing/margin.js'
 import { toCsv } from './dayEnd.js'
 
-export const actualTemplate = (orders) => ['order_id,pelaksana', ...orders.map((o) => `${o.id},`)].join('\n')
+// biaya_aktual opsional: tagihan atau biaya sebenarnya per order (rupiah), untuk memeriksa apakah model biaya cocok
+export const actualTemplate = (orders) => ['order_id,pelaksana,biaya_aktual', ...orders.map((o) => `${o.id},,`)].join('\n')
 
 // pelaksana boleh kode kendaraan, kode vendor, atau nama vendor (dengan atau tanpa awalan "Vendor"); tidak peka huruf besar-kecil
 export function executorResolver(vehicles, vendors) {
@@ -20,10 +22,11 @@ export function parseActual(text, { orders, vehicles, vendors }) {
   const { header, rows } = parseCsv(text)
   const ci = header.indexOf('order_id')
   const ri = header.includes('pelaksana') ? header.indexOf('pelaksana') : header.indexOf('dialokasikan_ke')
-  if (ci < 0 || ri < 0) return { fatal: 'Kolom wajib: order_id dan pelaksana (atau dialokasikan_ke).', rows: [], assign: {} }
+  const bi = header.indexOf('biaya_aktual')
+  if (ci < 0 || ri < 0) return { fatal: 'Kolom wajib: order_id dan pelaksana (atau dialokasikan_ke).', rows: [], assign: {}, costs: {} }
   const known = new Set(orders.map((o) => o.id))
   const resolve = executorResolver(vehicles, vendors)
-  const assign = {}, out = [], seen = new Set()
+  const assign = {}, costs = {}, out = [], seen = new Set()
   for (const r of rows) {
     const id = r.cells[ci] ?? '', raw = r.cells[ri] ?? ''
     const row = { line: r.line, id, raw, level: 'ok', issue: '' }
@@ -31,10 +34,15 @@ export function parseActual(text, { orders, vehicles, vendors }) {
     else if (!known.has(id)) { row.level = 'error'; row.issue = 'order tidak ada di data aktif' }
     else if (seen.has(id)) { row.level = 'error'; row.issue = 'order_id duplikat' }
     else if (!resolve(raw)) { row.level = 'error'; row.issue = `pelaksana "${raw}" tidak dikenal` }
-    else { assign[id] = resolve(raw); seen.add(id) }
+    else {
+      assign[id] = resolve(raw); seen.add(id)
+      const c = bi >= 0 ? parseRupiah(String(r.cells[bi] ?? '').replace(/^"|"$/g, '')) : null // "Rp 450.000" dari spreadsheet
+      if (c === undefined) { row.level = 'warn'; row.issue = `biaya_aktual "${r.cells[bi]}" bukan angka rupiah: dilewati` }
+      else if (c != null) costs[id] = c
+    }
     out.push(row)
   }
-  return { fatal: null, rows: out, assign }
+  return { fatal: null, rows: out, assign, costs }
 }
 
 const metrics = (p) => ({
@@ -42,10 +50,11 @@ const metrics = (p) => ({
   nVendor: p.totals.nVendor, emptyKm: p.totals.ownEmptyKm, violations: p.totals.violations, co2: p.totals.co2,
 })
 
-// bandingkan hanya order yang punya keputusan nyata; keduanya dihitung di himpunan order yang sama, dengan asumsi biaya
-// (cost) dan jarak (km) yang sama dengan solver
+// bandingkan hanya order yang punya keputusan nyata DAN usulan (usulan yang dibekukan pagi hari bisa tidak memuat order
+// yang ditambahkan belakangan); keduanya dihitung di himpunan order yang sama, dengan asumsi biaya (cost) dan jarak (km)
+// yang sama dengan solver
 export function compareShadow({ orders, fleet, vendors, cost, km }, planAssign, actualAssign) {
-  const sub = orders.filter((o) => actualAssign[o.id])
+  const sub = orders.filter((o) => actualAssign[o.id] && planAssign[o.id])
   if (!sub.length) return null
   const ctx = { orders: sub, vehicles: fleet, vendors, cost, km }
   const only = (a) => Object.fromEntries(sub.map((o) => [o.id, a[o.id]]))

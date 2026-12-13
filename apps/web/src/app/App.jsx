@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { LayoutGrid, SlidersHorizontal, Radar, Database, Truck, FileBarChart, ShieldCheck, FlaskConical, Power, TriangleAlert, Loader, FlaskRound, LogOut, Headset, Smartphone, Menu, MessageCircle, Eye, Route, Cloud, CloudOff } from 'lucide-react'
+import { ClipboardCheck, LayoutGrid, SlidersHorizontal, Radar, Database, Truck, FileBarChart, ShieldCheck, FlaskConical, Power, TriangleAlert, Loader, FlaskRound, LogOut, Headset, Smartphone, Menu, MessageCircle, Eye, Route, Cloud, CloudOff } from 'lucide-react'
 import { Ctx, Logo } from '../shared/components/ui.jsx'
 import Login from '../features/auth/Login.jsx'
 import DriverShell from '../features/driver/DriverShell.jsx'
@@ -14,7 +14,7 @@ import { computeReplan, replay, solve, manualPlan, PRESETS } from '@lacakin/core
 import { postChat, publishPlan, getSession, setSession, clearSession } from '@lacakin/core/store'
 import { genOrders, VEHICLES, VENDORS, DRIVERS, CS_ACCOUNT, COMPANY, COMPANIES, activeCompanyId, switchCompany } from '@lacakin/core/data'
 import { validateCsv, parseLocations, parseFleet, parseVendors } from '@lacakin/core/ingest'
-import { parseActual, compareShadow } from '@lacakin/core/pilot'
+import { parseActual, compareShadow, cleanPilot, reasonLabel } from '@lacakin/core/pilot'
 import { planRecords, comparisonRecords, mergeRecords, sampleHistory, dayKey, scoreAll, relFracMap, seedEvents, DEFAULT_WEIGHTS, defaultAssumptions, cleanAssumptions, orderMargins, marginSummary, sampleTariffs, makeQuote, seedQuotes, latestFlags, assess, refPrice, DEFAULT_THRESHOLD } from '@lacakin/core/pricing'
 import { me as fetchMe, logout as serverLogout, UNAUTH_EVENT } from '../shared/server/api.js'
 import { loadState, initial, remote, flush, initialAudit, appendAudit, saveDecisions as postDecisions, clearSimulatedDecisions, saveOrders, getSaveStatus, subscribeSave } from '../shared/server/serverState.js'
@@ -26,6 +26,7 @@ import DataPage from '../features/dispatcher/DataPage.jsx'
 import Resources from '../features/dispatcher/Resources.jsx'
 import Report from '../features/dispatcher/Report.jsx'
 import Shadow from '../features/dispatcher/Shadow.jsx'
+import Pilot from '../features/dispatcher/Pilot.jsx'
 import Laka from '../features/laka/Laka.jsx'
 import { useLaka } from '../features/laka/useLaka.js'
 import { buildInboxCards } from '../features/laka/inboxCards.js'
@@ -39,9 +40,12 @@ const NAV = [
   { k: 'data', I: Database, id: ['Data & Validasi', 'Order · tarif · CSV', 'Order, armada, dan tarif: apa yang layak dihitung'], en: ['Data & Validation', 'Orders · rates · CSV', 'Orders, fleet, and rates: what is fit to compute'] },
   { k: 'resources', I: Truck, id: ['Armada & Vendor', 'Utilisasi · kartu tarif', 'Utilisasi armada sendiri dan kartu tarif vendor'], en: ['Fleet & Vendors', 'Utilisation · rate cards', 'Own-fleet utilisation and vendor rate cards'] },
   { k: 'shadow', I: Eye, id: ['Mode Bayangan', 'Usulan · keputusan nyata', 'Bandingkan usulan Lacakin dengan keputusan nyata dispatcher tanpa mengubah operasional'], en: ['Shadow Mode', 'Proposal · actual decisions', "Compare Lacakin's proposal with the dispatcher's real decisions without touching operations"] },
+  { k: 'pilot', I: ClipboardCheck, id: ['Pilot Bayangan', 'Harian · hipotesis', 'Langkah harian pilot dan putusan hipotesis dari data nyata'], en: ['Shadow Pilot', 'Daily · hypotheses', 'Daily pilot steps and hypothesis verdicts from real data'] },
   { k: 'tickets', I: Headset, id: ['Layanan Pelanggan', 'Laporan driver · tiket', 'Semua laporan driver masuk ke sini dan ditangani Customer Service'], en: ['Customer Service', 'Driver reports · tickets', 'All driver reports are routed here and handled by Customer Service'] },
   { k: 'report', I: FileBarChart, id: ['Laporan & Validasi', 'Selisih · hipotesis', 'Selisih terhadap rencana manual dan hipotesis yang diuji'], en: ['Report & Validation', 'Delta · hypotheses', 'Delta against the manual plan and the hypotheses under test'] },
 ]
+
+const sameAssign = (a, b) => { const ka = Object.keys(a ?? {}), kb = Object.keys(b ?? {}); return ka.length === kb.length && ka.every((k) => a[k] === b[k]) }
 
 function useClock() {
   const [t, setT] = useState(new Date())
@@ -95,7 +99,13 @@ function Console({ onLogout, me }) {
   const [vendorSrc, setVendorSrc] = useState(null)
   const [log, setLog] = useState(() => initialAudit())
   const [shadow, setShadow0] = useState(() => remote.get('shadow', false))
-  const [actual, setActual0] = useState(() => remote.get('actual', null)) // { assign, name, ts, simulated }
+  const [actualDoc, setActual0] = useState(() => remote.get('actual', null)) // { day, assign, costs, name, ts, simulated }
+  const today = dayKey()
+  const actual = actualDoc?.day === today ? actualDoc : null // keputusan nyata hari lain tidak dibandingkan dengan order hari ini
+  // pilot bayangan: periode dan status H4/H5 (dokumen 'pilot'); usulan pagi yang dibekukan saat disetujui ('frozenPlan')
+  const [pilot, setPilot0] = useState(() => cleanPilot(remote.get('pilot', null)))
+  const [frozenDoc, setFrozen0] = useState(() => remote.get('frozenPlan', null)) // { day, assign, scenario, at, by }
+  const frozen = frozenDoc?.day === today ? frozenDoc : null
   const [planReason, setPlanReason] = useState('')
   const [tariffs, setTariffs0] = useState(() => remote.get('clientTariffs', { map: {}, simulated: false })) // tarif klien per order; kosong = belum diisi
   const [assump, setAssump0] = useState(() => cleanAssumptions(remote.get('costAssump', null)))
@@ -150,7 +160,8 @@ function Console({ onLogout, me }) {
     const t = setTimeout(() => setProposal(computeReplan({ orders: P.ctx.orders, vehicles: P.ctx.vehicles, vendors: P.ctx.vendors, cost: P.ctx.cost, km: P.ctx.km, weights: scenario === 'kustom' ? custom : PRESETS[scenario], plan, wx: wxAll, relFrac })), 500)
     return () => clearTimeout(t)
   }, [P.ready, P.ctx, plan, wxAll, scenario, custom, relFrac]) // eslint-disable-line
-  const approved = !!sig && approvedSig === sig
+  // persetujuan hari ini bertahan setelah muat ulang. Dibandingkan per order, bukan lewat JSON: jsonb di PostgreSQL menyusun ulang kunci.
+  const approved = !!sig && (approvedSig === sig || (!!frozen && sameAssign(frozen.assign, plan.assign)))
   const demo = broken.length > 0
   const drivers = useShared('drivers')
   const tickets = useShared('tickets')
@@ -175,7 +186,19 @@ function Console({ onLogout, me }) {
   const decide = (id, text, reason) => { setDone((d) => [...d, id]); addLog(text, reason ? { reason } : {}) }
   const saveDecisions = (incoming) => { setDecisions((ds) => mergeRecords(ds, incoming)); postDecisions(incoming) }
   const dctx = (extra = {}) => ({ day: dayKey(), scenario: scenLabel, who: me.name, at: Date.now(), approved, mode: shadow ? 'shadow' : 'live', simulated: source.kind === 'contoh', ...extra })
-  const recordActual = (assign, simulated) => { const cmp = plan && compareShadow({ orders, fleet, vendors, cost: P.ctx.cost, km: P.ctx.km }, plan.assign, assign); if (cmp) saveDecisions(comparisonRecords(cmp, dctx(), simulated)) }
+  // keputusan nyata dibandingkan dengan usulan yang dibekukan pagi ini (bila ada), bukan usulan yang mungkin berubah sesudahnya
+  const compareAssign = frozen?.assign ?? plan?.assign
+  const recordActual = (assign, simulated, actualCosts = {}) => {
+    const cmp = compareAssign && compareShadow({ orders, fleet, vendors, cost: P.ctx.cost, km: P.ctx.km }, compareAssign, assign)
+    if (cmp) saveDecisions(comparisonRecords(cmp, dctx(frozen ? { scenario: frozen.scenario } : {}), simulated, { actualCosts, frozen: !!frozen }))
+  }
+  // penilaian dispatcher atas usulan yang berbeda dari keputusan nyatanya (ukuran H3); tercatat juga di jejak keputusan
+  const setFeedback = (rec, fb) => {
+    const feedback = { reasonable: !!fb.reasonable, reason: fb.reason || null, note: String(fb.note ?? '').trim().slice(0, 500), by: me.name, at: Date.now() }
+    saveDecisions([{ ...rec, feedback }])
+    addLog(`Penilaian usulan ${rec.orderId}: ${feedback.reasonable ? 'masuk akal' : 'tidak masuk akal'}`, feedback.note || feedback.reason ? { reason: [feedback.reason && reasonLabel(feedback.reason), feedback.note].filter(Boolean).join(' · ') } : {})
+  }
+  const savePilot = (p, text) => { const c = cleanPilot(p); setPilot0(c); remote.set('pilot', c); if (text) addLog(text) }
   const makeSampleHistory = () => { if (!plan || !P.manual) return; saveDecisions(sampleHistory({ plan, manual: P.manual, scenario: scenLabel, who: me.name })); addLog('Riwayat contoh 4 minggu dibuat (simulasi)') }
   // hanya catatan simulasi yang dihapus; catatan dari keputusan nyata adalah bukti pilot dan tetap tersimpan
   const clearDecisions = () => { setDecisions((ds) => ds.filter((d) => !d.simulated)); clearSimulatedDecisions(); addLog('Riwayat simulasi laporan penghematan dihapus') }
@@ -184,6 +207,8 @@ function Console({ onLogout, me }) {
     const reason = planReason.trim()
     setApprovedSig(sig); setPlanReason('')
     saveDecisions(planRecords(plan, dctx({ approved: true })))
+    const fz = { day: today, assign: plan.assign, scenario: scenLabel, at: Date.now(), by: me.name } // dibekukan untuk perbandingan pilot
+    setFrozen0(fz); remote.set('frozenPlan', fz)
     addLog(`Rencana "${scenLabel}" disetujui${shadow ? '; tidak dikirim ke driver' : ' dan siap diekspor'}`, reason ? { reason } : {})
   }
   const saveTariffs = (t) => { setTariffs0(t); remote.set('clientTariffs', t) }
@@ -193,10 +218,14 @@ function Console({ onLogout, me }) {
   const setAssump = (a) => { const c = cleanAssumptions(a); setAssump0(c); remote.set('costAssump', c) }
   const resetAssump = () => { setAssump0(defaultAssumptions()); remote.set('costAssump', null) }
   const setShadow = (on) => { setShadow0(on); remote.set('shadow', on); setApprovedSig(null); addLog(on ? 'Mode bayangan dinyalakan: usulan tidak dikirim ke driver' : 'Mode bayangan dimatikan: persetujuan kembali meneruskan rencana ke driver') }
-  const saveActual = (a) => { setActual0(a); remote.set('actual', a) }
+  const saveActual = (a) => { const d = { ...a, day: today }; setActual0(d); remote.set('actual', d) }
   const loadActual = (text, name) => {
     const v = parseActual(text, { orders, vehicles: fleet, vendors })
-    if (!v.fatal && Object.keys(v.assign).length) { saveActual({ assign: v.assign, name, ts: Date.now(), simulated: false }); recordActual(v.assign, false); addLog(`Keputusan nyata diunggah (${name}): ${Object.keys(v.assign).length} order`) }
+    if (!v.fatal && Object.keys(v.assign).length) {
+      saveActual({ assign: v.assign, costs: v.costs, name, ts: Date.now(), simulated: false }); recordActual(v.assign, false, v.costs)
+      const nc = Object.keys(v.costs).length
+      addLog(`Keputusan nyata diunggah (${name}): ${Object.keys(v.assign).length} order${nc ? `, ${nc} dengan biaya aktual` : ''}`)
+    }
     return v
   }
   const fillActualDemo = () => { if (!P.manual) return; saveActual({ assign: { ...P.manual.assign }, name: 'Contoh simulasi (rencana manual)', ts: Date.now(), simulated: true }); recordActual(P.manual.assign, true); addLog('Keputusan nyata diisi dengan contoh simulasi') }
@@ -251,7 +280,7 @@ function Console({ onLogout, me }) {
 
   const cur = NAV.find((n) => n.k === tab)
   const L = cur[lang]
-  const S = { drivers, tickets, lang, orders, source, broken, toggleBroken, scenario, setScenario, custom, setCustom, P, plan, manual: P.manual, approved, approvePlan, log, decide, done, loadCsv, resetSample, demo, go: setTab, vehicles: fleet, fleetSrc, vendorSrc, importFleet, importVendors, resetFleetVendors, shadow, setShadow, decisions, makeSampleHistory, clearDecisions, actual, loadActual, fillActualDemo, clearActual, planReason, setPlanReason, tariffs, setTariff, fillSampleTariffs, clearTariffs, assump, setAssump, resetAssump, margins, marginSum, vendors, vendorScores, scoreWeights, setScoreWeights, updateVendor, recordQuote, quotes, threshold, setThreshold, tarifFlags, laka, roads, locations, importLocations, clearLocations, replan: { proposal: visibleProposal, accept: acceptReplan, dismiss: dismissReplan, rev, adopted } }
+  const S = { drivers, tickets, lang, orders, source, broken, toggleBroken, scenario, setScenario, custom, setCustom, P, plan, manual: P.manual, approved, approvePlan, log, decide, done, loadCsv, resetSample, demo, go: setTab, vehicles: fleet, fleetSrc, vendorSrc, importFleet, importVendors, resetFleetVendors, shadow, setShadow, decisions, makeSampleHistory, clearDecisions, actual, loadActual, fillActualDemo, clearActual, today, pilot, savePilot, frozen, compareAssign, setFeedback, planReason, setPlanReason, tariffs, setTariff, fillSampleTariffs, clearTariffs, assump, setAssump, resetAssump, margins, marginSum, vendors, vendorScores, scoreWeights, setScoreWeights, updateVendor, recordQuote, quotes, threshold, setThreshold, tarifFlags, laka, roads, locations, importLocations, clearLocations, replan: { proposal: visibleProposal, accept: acceptReplan, dismiss: dismissReplan, rev, adopted } }
   const pendingCount = buildInboxCards(S).length
   const save = useSyncExternalStore(subscribeSave, getSaveStatus)
   const busy = !P.ready || (scenario === 'kustom' && !P.custom)
@@ -274,7 +303,7 @@ function Console({ onLogout, me }) {
               <div className="r"><span><FlaskRound size={11} style={{ verticalAlign: -1 }} /> {lang === 'id' ? 'Sumber data' : 'Data source'}</span><span style={{ color: 'var(--shell-warn)' }}>● {source.kind === 'contoh' ? (lang === 'id' ? 'Simulasi' : 'Simulated') : (lang === 'id' ? 'Unggahan' : 'Uploaded')}</span></div>
               <div className="r" title={save.error ? `Gagal menyimpan: ${save.error}` : save.at ? `Tersimpan ${new Date(save.at).toLocaleTimeString('en-GB')}` : ''}><span>{save.error ? <CloudOff size={11} style={{ verticalAlign: -1 }} /> : <Cloud size={11} style={{ verticalAlign: -1 }} />} {lang === 'id' ? 'Penyimpanan' : 'Storage'}</span><span style={{ color: save.error ? 'var(--shell-warn)' : 'var(--shell-good)' }}>● {save.error ? (lang === 'id' ? 'Gagal' : 'Failed') : save.pending ? (lang === 'id' ? 'Menyimpan…' : 'Saving…') : 'Server'}</span></div>
               <div className="r" title={roads.error ?? (roads.host ? `Mesin rute: ${roads.host}${roads.unreachable ? `; ${roads.unreachable} pasangan titik tidak terjangkau memakai garis lurus × 1,3` : ''}` : 'ROUTING_URL belum diisi di apps/api/.env')}><span><Route size={11} style={{ verticalAlign: -1 }} /> {lang === 'id' ? 'Jarak' : 'Distance'}</span><span style={{ color: roads.mode === 'jalan' ? 'var(--shell-good)' : 'var(--shell-warn)' }}>● {roadsLabel(roads, lang)}</span></div>
-              <div className={`fallback ${demo || !approved ? 'on' : ''}`}>{demo ? <TriangleAlert size={13} /> : <ShieldCheck size={13} />}{demo ? (lang === 'id' ? 'Menghitung ulang: kendaraan rusak' : 'Recomputing: vehicle down') : shadow ? (lang === 'id' ? 'Mode bayangan: tidak ke driver' : 'Shadow mode: not sent to drivers') : (lang === 'id' ? 'Menunggu persetujuan Anda' : 'Awaiting your approval')}</div>
+              <div className={`fallback ${demo || !approved ? 'on' : ''}`}>{demo ? <TriangleAlert size={13} /> : <ShieldCheck size={13} />}{demo ? (lang === 'id' ? 'Menghitung ulang: kendaraan rusak' : 'Recomputing: vehicle down') : shadow ? (lang === 'id' ? 'Mode bayangan: tidak ke driver' : 'Shadow mode: not sent to drivers') : approved ? (lang === 'id' ? 'Rencana disetujui' : 'Plan approved') : (lang === 'id' ? 'Menunggu persetujuan Anda' : 'Awaiting your approval')}</div>
             </div>
             <button className="demo" onClick={onLogout}><LogOut size={14} /> {lang === 'id' ? 'Keluar' : 'Sign out'} · {me.name}</button>
             <button className={`demo ${demo ? 'on' : ''}`} onClick={() => setBroken(demo ? [] : [fleet.find((v) => v.type === 'CDD')?.id ?? fleet[0]?.id])}>
@@ -308,6 +337,7 @@ function Console({ onLogout, me }) {
             {tab === 'data' && <DataPage />}
             {tab === 'resources' && <Resources />}
             {tab === 'shadow' && <Shadow />}
+            {tab === 'pilot' && <Pilot />}
             {tab === 'tickets' && <Tickets staff={{ name: me.name }} go={setTab} />}
             {tab === 'report' && <Report />}
           </div>

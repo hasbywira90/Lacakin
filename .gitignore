@@ -6,8 +6,8 @@ dist
 !.env.example
 .DS_Store
 
-# dokumen perusahaan untuk LAKA (rahasia, jangan di-commit)
-knowledge/
+# dokumen perusahaan untuk LAKA (rahasia, jangan di-commit) - hanya di akar repo, bukan modul apps/api/src/modules/knowledge
+/knowledge/
 
 # PostgreSQL lokal untuk pengembangan (scripts/pg-local.mjs)
 .pgdata/

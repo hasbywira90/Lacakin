@@ -140,7 +140,9 @@ Ini daftar lengkap apa yang sekarang di `localStorage` dan padanannya di backend
 | `decisions` | `decision_record` per order per hari | `decision_record` (digabung dengan `mergeRecords` di server; hanya catatan simulasi yang bisa dihapus) |
 | order harian | Unggahan CSV order (atau data contoh berlabel simulasi) | `order_upload` (semua unggahan disimpan; yang terakhir per hari berlaku) |
 | `fleet`, `vendors` | Armada dan vendor yang diimpor atau diperbarui | `company_doc` |
-| `actual`, `shadow` | Keputusan nyata yang diunggah, status mode bayangan | `company_doc` |
+| `actual`, `shadow` | Keputusan nyata yang diunggah (dengan `day` dan `costs` biaya aktual), status mode bayangan | `company_doc` |
+| `pilot` | Periode pilot bayangan (`start`, `weeks`) dan status manual H4/H5 (`{status, note}`) | `company_doc` |
+| `frozenPlan` | Usulan yang dibekukan saat disetujui: `day`, `assign`, `scenario`, `at`, `by` | `company_doc` |
 | `quotes`, `tariffThreshold` | Buku tarif vendor, ambang peringatan | `company_doc` (usulan berikutnya: `vendor_quote`) |
 | `vendorEvents`, `scoreWeights` | Kejadian pengiriman dan balasan vendor, bobot skor | `company_doc` (usulan berikutnya: `vendor_event`) |
 | `clientTariffs`, `costAssump` | Tarif klien per order, asumsi biaya (dipakai margin **dan** solver) | `company_doc` |
@@ -166,14 +168,14 @@ Bentuk yang dipakai kode sekarang (nama kolom Usulan mengikuti ini, Rupiah dalam
 | `vendor` | `id`, `name`, `base`, `perKm`, `perKg`, `min`, `reliability` (0–1), `maxKg`, `slots`, `rateAgeDays` |
 | `hub` / `zone` / `client` | `hub`: `id`, `name`, `pos[lat,lng]`; `zone`: nama → `pos`; `client`: nama → penalti SLA per jam |
 | `plan` (keluaran solver) | `assign {orderId: resourceId}`, `rows[]`, `routes[]`, `vendorTrips[]`, `totals` |
-| `decision_record` | `id` (`hari|orderId`), `day`, `orderId`, `recommendedScenario`, `recommendedResource`, `recommendedCostIdr`, `baselineDecision`, `baselineCostIdr` (boleh null), `baselineSimulated`, `chosenBy`, `chosenAt`, `approved`, `mode` (`shadow`/`live`), `simulated` |
+| `decision_record` | `id` (`hari|orderId`), `day`, `orderId`, `recommendedScenario`, `recommendedResource`, `recommendedCostIdr`, `baselineDecision`, `baselineCostIdr` (boleh null), `baselineSimulated`, `chosenBy`, `chosenAt`, `approved`, `mode` (`shadow`/`live`), `simulated`; pilot: `frozen`, `lateRecommended`, `lateBaseline`, `actualCostIdr` (boleh null), `feedback {reasonable, reason, note, by, at}` |
 | `vendor_quote` | `id`, `vendorId`, `priceIdr` (harga acuan), `rates {base,perKm,perKg,min}`, `quotedAt`, `validUntil`, `source` (`manual`/`csv`/`agent_reply`), `requestId`, `note`, `simulated`, `origin`/`destination`/`vehicleType` (belum dipakai, null) |
 | `vendor_event` | `id`, `vendorId`, `orderId`, `promisedAt`, `deliveredAt`, `quoteRequestedAt`, `quoteRepliedAt`, `simulated` |
 | `driver_status` | `driverId`, `vehicle`, `lat`, `lng`, `speed`, `phase`, `stopIdx`, `source` (`sim`/`gps`), `accuracy`, `ts` |
 | `ticket` | `id` (`TKT-0001`), `status` (baru/diproses/selesai), `priority`, `category`, `description`, `driverId`, `orderId`, `messages[]`, `firstReplyTs` |
 | `audit_entry` | `ts`, `who`, `scenario`, `text`, `reason` (opsional) |
 
-Aturan dalam kode yang harus dipertahankan: patokan lama pada `decision_record` tidak boleh terhapus oleh catatan tanpa patokan (`mergeRecords`), dan order tanpa patokan tidak dihitung dalam penghematan.
+Aturan dalam kode yang harus dipertahankan: patokan lama pada `decision_record` tidak boleh terhapus oleh catatan tanpa patokan (`mergeRecords`), catatan nyata yang sudah punya patokan tidak boleh ditimpa catatan simulasi, `feedback` dan `actualCostIdr` bertahan selama pasangan usulan/keputusan nyata sama, dan order tanpa patokan tidak dihitung dalam penghematan.
 
 ## 6. Usulan rancangan backend
 
