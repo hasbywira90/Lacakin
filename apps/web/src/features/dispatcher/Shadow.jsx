@@ -1,9 +1,12 @@
 import { Fragment, useMemo, useRef, useState } from 'react'
-import { Eye, EyeOff, FileUp, FileDown, ShieldCheck, TriangleAlert, Info, Trash2, Lock, Check } from 'lucide-react'
-import { useApp } from '../../shared/components/ui.jsx'
+import { Eye, EyeOff, FileUp, FileDown, ShieldCheck, TriangleAlert, Trash2, Lock, Check } from 'lucide-react'
+import { useApp, HowTo } from '../../shared/components/ui.jsx'
 import { fmtJt, fmtRp, fmtN } from '@lacakin/core/data'
-import { actualTemplate, compareShadow, shadowCsv, dayStamp, FEEDBACK_REASONS, reasonLabel } from '@lacakin/core/pilot'
+import { compareShadow, shadowCsv, dayStamp, FEEDBACK_REASONS, reasonLabel } from '@lacakin/core/pilot'
 import { downloadText } from '../../shared/utils/util.js'
+import { templateSpecs } from '@lacakin/core/ingest'
+import { TemplateButtons, UploadNote, useTableUpload } from '../../shared/components/TableFile.jsx'
+import { TABLE_ACCEPT } from '../../shared/utils/sheet.js'
 import Backtest from './Backtest.jsx'
 
 // penilaian dispatcher untuk satu order yang keputusannya berbeda dari usulan (ukuran H3 pilot)
@@ -43,7 +46,9 @@ export default function Shadow() {
   const cmp = useMemo(() => (compareAssign && actual ? compareShadow({ orders, fleet: vehicles, vendors, cost, km }, compareAssign, actual.assign) : null), [compareAssign, actual, orders, vehicles, vendors, cost, km])
   const recOf = useMemo(() => Object.fromEntries(decisions.filter((d) => d.day === today).map((d) => [d.orderId, d])), [decisions, today])
   const canJudge = actual && !actual.simulated // penilaian hanya untuk keputusan nyata, bukan contoh simulasi
-  const onFile = (f) => { if (!f) return; const r = new FileReader(); r.onload = () => setRes(loadActual(String(r.result), f.name)); r.readAsText(f) }
+  const up = useTableUpload((text, name) => setRes(loadActual(text, name)))
+  const onFile = up.read
+  const tplSpec = useMemo(() => templateSpecs({ vehicles, vendors, orders }).keputusan, [vehicles, vendors, orders])
   const errs = res?.rows.filter((r) => r.level === 'error') ?? []
   const warns = res?.rows.filter((r) => r.level === 'warn' && r.issue.startsWith('biaya_aktual')) ?? []
   const diffs = cmp ? cmp.diffs.filter((d) => !only || !d.same) : []
@@ -55,7 +60,7 @@ export default function Shadow() {
       <section className={`card shadow-card ${shadow ? 'on' : ''}`}>
         <div className="ch"><Eye size={16} color="#64748B" /><div><div className="eyebrow">Pilot tanpa risiko</div><div className="ttl">Mode bayangan</div></div></div>
         <div className="sh-body">
-          <p>Lacakin tetap menyusun usulan tiap hari, tetapi <b>tidak mengubah operasional</b>: persetujuan hanya dicatat dan tidak dikirim ke driver. Dispatcher bekerja seperti biasa, lalu keputusan nyatanya dibandingkan dengan usulan di bawah.</p>
+          <p>Lacakin menyusun usulan, tetapi <b>tidak mengubah operasional</b>: persetujuan hanya dicatat, tidak dikirim ke driver.</p>
           <button className={`btn ${shadow ? '' : 'primary'}`} onClick={() => setShadow(!shadow)} aria-pressed={shadow}>{shadow ? <><EyeOff size={14} /> Matikan mode bayangan</> : <><Eye size={14} /> Nyalakan mode bayangan</>}</button>
           <span className={`sh-state ${shadow ? 'on' : ''}`}><ShieldCheck size={13} /> {shadow ? 'Menyala: usulan tidak dikirim ke driver' : 'Mati: persetujuan diteruskan ke driver'}</span>
         </div>
@@ -64,25 +69,27 @@ export default function Shadow() {
       <section className="card">
         <div className="ch"><FileUp size={16} color="#64748B" /><div><div className="eyebrow">Masuk data</div><div className="ttl">Keputusan nyata dispatcher</div></div></div>
         <div className="sh-body">
-          <p>Unggah CSV <code>order_id</code>, <code>pelaksana</code> (kode kendaraan, kode vendor, atau nama vendor), dan opsional <code>biaya_aktual</code> (tagihan atau biaya sebenarnya, rupiah). Order tanpa pelaksana dilewati. Biaya aktual dipakai untuk memeriksa apakah model biaya Lacakin cocok dengan tagihan.</p>
+          <p>Unggah keputusan yang benar-benar dijalankan hari ini (siapa mengantar order apa, dan biayanya bila ada).</p>
           <div className="sh-act">
             <button className="btn primary" onClick={() => fileRef.current?.click()}><FileUp size={14} /> Unggah keputusan nyata</button>
-            <input ref={fileRef} type="file" accept=".csv,text/csv" hidden onChange={(e) => { onFile(e.target.files[0]); e.target.value = '' }} />
-            <button className="btn" onClick={() => downloadText('template-keputusan-nyata.csv', actualTemplate(orders))}><FileDown size={14} /> Unduh template</button>
+            <input ref={fileRef} type="file" accept={TABLE_ACCEPT} hidden onChange={(e) => { onFile(e.target.files[0]); e.target.value = '' }} />
+            <TemplateButtons spec={tplSpec} />
             <button className="btn" onClick={fillActualDemo}>Isi contoh simulasi</button>
             {actual && <button className="btn" onClick={() => { clearActual(); setRes(null) }}><Trash2 size={14} /> Hapus</button>}
           </div>
+          <UploadNote note={up.note} />
+          <HowTo label="Cara mengisi">Unggah berkas Excel atau CSV berisi <code>order_id</code>, <code>pelaksana</code> (kode kendaraan, kode vendor, atau nama vendor), dan opsional <code>biaya_aktual</code> (tagihan atau biaya sebenarnya, rupiah). Order tanpa pelaksana dilewati. Biaya aktual dipakai untuk memeriksa apakah model biaya Lacakin cocok dengan tagihan.</HowTo>
           {actual && <p className="sh-src"><b>{actual.name}</b> · {Object.keys(actual.assign).length} order{Object.keys(actual.costs ?? {}).length ? ` · ${Object.keys(actual.costs).length} dengan biaya aktual` : ''}{actual.simulated && <span className="pill gray">SIMULASI</span>}</p>}
           {frozen
             ? <p className="sh-src"><Lock size={13} /> Dibandingkan dengan usulan yang disetujui {frozen.by} pukul {new Date(frozen.at).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })} (skenario {frozen.scenario}); perubahan rencana sesudahnya tidak ikut dibandingkan.</p>
-            : <p className="sh-src warn"><TriangleAlert size={13} /> Usulan hari ini belum disetujui, jadi perbandingan memakai usulan terkini. Untuk pilot, setujui usulan di pagi hari sebelum memutuskan agar usulannya dibekukan.</p>}
+            : <p className="sh-src warn"><TriangleAlert size={13} /> Usulan hari ini belum disetujui, jadi dibandingkan dengan usulan terkini. Untuk pilot, setujui usulan di pagi hari agar dibekukan.</p>}
           {res?.fatal && <div className="banner"><TriangleAlert size={16} /><span>{res.fatal}</span></div>}
           {warns.length > 0 && <div className="banner"><TriangleAlert size={16} /><span><b>{warns.length} biaya aktual dilewati</b>: {warns.slice(0, 4).map((e) => `baris ${e.line}`).join(', ')}{warns.length > 4 ? '…' : ''}. Keputusannya tetap dihitung.</span></div>}
           {errs.length > 0 && <div className="banner"><TriangleAlert size={16} /><span><b>{errs.length} baris ditolak</b>: {errs.slice(0, 4).map((e) => `baris ${e.line} (${e.issue})`).join('; ')}{errs.length > 4 ? '…' : ''}</span></div>}
         </div>
       </section>
 
-      {!cmp && <div className="card sh-empty">Belum ada keputusan nyata. Unggah CSV atau pakai contoh simulasi untuk melihat perbandingannya.</div>}
+      {!cmp && <div className="card sh-empty">Belum ada keputusan nyata. Unggah berkas Excel atau CSV, atau pakai contoh simulasi untuk melihat perbandingannya.</div>}
       {cmp && (
         <section className="card">
           <div className="ch"><Eye size={16} color="#64748B" /><div><div className="eyebrow">Usulan Lacakin vs keputusan nyata · {cmp.n} dari {cmp.nTotal} order</div><div className="ttl">Selisih biaya menurut model</div></div></div>
@@ -122,7 +129,7 @@ export default function Shadow() {
             {!diffs.length && <div className="sh-empty">Semua keputusan sama dengan usulan.</div>}
             {diffs.length > 40 && <div className="sh-empty">Menampilkan 40 pertama; unduh CSV untuk semuanya.</div>}
           </div>
-          <p className="fine"><Info size={10} style={{ verticalAlign: -1 }} /> Kedua alokasi dihitung dengan model biaya dan tarif yang sama di konsol, jadi selisihnya adil tetapi tetap perkiraan, bukan tagihan. Bukti penghematan sebenarnya perlu biaya aktual dari pelanggan selama pilot.</p>
+          <HowTo label="Seberapa akurat selisih ini">Kedua alokasi dihitung dengan model biaya dan tarif yang sama di konsol, jadi selisihnya adil tetapi tetap perkiraan, bukan tagihan. Bukti penghematan sebenarnya perlu biaya aktual dari pelanggan selama pilot.</HowTo>
         </section>
       )}
       <Backtest />

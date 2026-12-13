@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { BookOpen, TriangleAlert, Plus, Info } from 'lucide-react'
-import { useApp } from '../../shared/components/ui.jsx'
+import { BookOpen, TriangleAlert, Plus } from 'lucide-react'
+import { useApp, FoldCard, HowTo } from '../../shared/components/ui.jsx'
 import { fmtRp } from '@lacakin/core/data'
 import { REF_KM, REF_KG, MIN_HISTORY, statusText } from '@lacakin/core/pricing'
 
@@ -9,7 +9,8 @@ const FIELDS = [['base', 'Tarif dasar'], ['perKm', 'per km'], ['perKg', 'per kg'
 const fmtDate = (t) => new Date(t).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: '2-digit' })
 
 export default function TarifBook() {
-  const { vendors, quotes, tarifFlags, threshold, setThreshold, recordQuote } = useApp()
+  const { vendors, quotes, tarifFlags, threshold, recordQuote } = useApp()
+  const nHigh = Object.values(tarifFlags).filter((f) => f?.status === 'high').length
   const [vid, setVid] = useState('all')
   const [form, setForm] = useState(null)
   const shown = vendors.filter((v) => vid === 'all' || v.id === vid)
@@ -20,13 +21,12 @@ export default function TarifBook() {
     recordQuote(form.vendorId, rates, 'manual', { note: 'Dimasukkan dispatcher' }); setForm(null)
   }
   return (
-    <section className="card tbook" aria-labelledby="tb-t">
-      <div className="ch"><BookOpen size={16} color="#64748B" /><div><div className="eyebrow">Riwayat tarif</div><div id="tb-t" className="ttl">Buku tarif vendor</div></div>
-        <span className="tb-ctl right">
-          <label>Vendor <select value={vid} onChange={(e) => setVid(e.target.value)}><option value="all">Semua</option>{vendors.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}</select></label>
-          <label>Ambang peringatan <input type="number" min="1" max="100" value={Math.round(threshold * 100)} onChange={(e) => setThreshold(Math.min(1, Math.max(0.01, Number(e.target.value) / 100 || 0.15)))} />%</label>
-        </span></div>
-      <p className="tb-note"><Info size={11} style={{ verticalAlign: -1 }} /> Tarif dibandingkan lewat <b>harga acuan</b>: biaya satu perjalanan standar {REF_KM} km dengan muatan {REF_KG.toLocaleString('id-ID')} kg. Peringatan muncul bila harga acuan terbaru lebih dari {Math.round(threshold * 100)}% di atas median riwayat vendor itu, dan hanya bila ada minimal {MIN_HISTORY} catatan sebelumnya. Riwayat di demo adalah simulasi.</p>
+    <FoldCard id="tarifbook" className="tbook" icon={BookOpen} eyebrow="Riwayat tarif" title="Buku tarif vendor"
+      meta={nHigh ? <span className="pill warn"><TriangleAlert size={11} /> {nHigh} tarif naik</span> : `${quotes.length} catatan tarif`}>
+      <div className="tb-top">
+        <label>Vendor <select value={vid} onChange={(e) => setVid(e.target.value)}><option value="all">Semua</option>{vendors.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}</select></label>
+        <HowTo>Tarif dibandingkan lewat <b>harga acuan</b>: biaya satu perjalanan standar {REF_KM} km dengan muatan {REF_KG.toLocaleString('id-ID')} kg. Peringatan muncul bila harga acuan terbaru lebih dari {Math.round(threshold * 100)}% di atas median riwayat vendor itu (ambang diatur di Pengaturan), dan hanya bila ada minimal {MIN_HISTORY} catatan sebelumnya. Riwayat di demo adalah simulasi.</HowTo>
+      </div>
       {shown.map((v) => {
         const hist = quotes.filter((q) => q.vendorId === v.id).sort((a, b) => b.quotedAt - a.quotedAt)
         const fl = tarifFlags[v.id]
@@ -58,6 +58,6 @@ export default function TarifBook() {
           </div>
         )
       })}
-    </section>
+    </FoldCard>
   )
 }

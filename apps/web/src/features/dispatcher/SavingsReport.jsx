@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { PiggyBank, Download, ShieldAlert, ChevronRight, Trash2 } from 'lucide-react'
-import { useApp } from '../../shared/components/ui.jsx'
+import { useApp, FoldCard, HowTo } from '../../shared/components/ui.jsx'
 import { fmtJt, fmtRp } from '@lacakin/core/data'
 import { buckets, summarize, savingsCsv } from '@lacakin/core/pricing'
 import { dayStamp, download } from '@lacakin/core/pilot'
@@ -19,11 +19,11 @@ export default function SavingsReport() {
   const sim = all.simulated || decisions.some((d) => d.simulated)
 
   return (
-    <section className="card savings" aria-labelledby="sv-t">
-      <div className="ch"><PiggyBank size={16} color="#64748B" /><div><div className="eyebrow">Bukti nilai · {shadow ? 'mode bayangan' : 'mode langsung'}</div><div id="sv-t" className="ttl">Laporan penghematan</div></div>
-        <button className="btn right" disabled={!decisions.length} onClick={() => download(`penghematan-${dayStamp()}.csv`, savingsCsv(decisions, nameOf))}><Download size={14} /> Unduh CSV</button></div>
-      {sim && <div className="banner sv-b"><ShieldAlert size={16} /><span><b>Data simulasi.</b> Angka di bawah dihitung model Lacakin pada data contoh. Ini bukan hasil lapangan dan jangan dikutip sebagai penghematan nyata.</span></div>}
-      <p className="sv-note">Penghematan = biaya patokan (keputusan nyata dispatcher) dikurangi biaya rekomendasi, <b>hanya untuk order yang kedua nilainya tercatat</b>. Order tanpa patokan tidak dihitung. Patokan masuk dari tab Mode Bayangan.</p>
+    <FoldCard id="savings" className="savings" icon={PiggyBank} eyebrow={`Bukti nilai · ${shadow ? 'mode bayangan' : 'mode langsung'}`} title="Laporan penghematan"
+      meta={<>{sim && <span className="pill gray">SIMULASI</span>} {decisions.length ? `${all.compared} order dibandingkan · ${signed(all.saving)}` : 'Belum ada catatan'}</>}
+      actions={<button className="btn" disabled={!decisions.length} onClick={() => download(`penghematan-${dayStamp()}.csv`, savingsCsv(decisions, nameOf))}><Download size={14} /> Unduh CSV</button>}>
+      {sim && <div className="banner sv-b"><ShieldAlert size={16} /><span><b>Data simulasi.</b> Bukan hasil lapangan; jangan dikutip sebagai penghematan nyata.</span></div>}
+      <HowTo className="sv-how">Penghematan = biaya patokan (keputusan nyata dispatcher) dikurangi biaya rekomendasi, <b>hanya untuk order yang kedua nilainya tercatat</b>. Order tanpa patokan tidak dihitung. Patokan masuk dari tab Mode Bayangan.</HowTo>
 
       {!decisions.length && (
         <div className="sv-empty">Belum ada catatan. Setujui rencana atau unggah keputusan nyata di Mode Bayangan.
@@ -70,6 +70,6 @@ export default function SavingsReport() {
           <button className="btn" onClick={clearDecisions}><Trash2 size={13} /> Hapus riwayat simulasi</button>
         </div>
       </>}
-    </section>
+    </FoldCard>
   )
 }

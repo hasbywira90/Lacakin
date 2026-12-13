@@ -1,5 +1,5 @@
-import { Menu, ClipboardList, LogOut, Radio, ShieldCheck } from 'lucide-react'
-import { Logo } from '../../shared/components/ui.jsx'
+import { Menu, ClipboardList, Radio, ShieldCheck } from 'lucide-react'
+import { Logo, UserRow } from '../../shared/components/ui.jsx'
 import MyTasks from './MyTasks.jsx'
 import { useState } from 'react'
 
@@ -10,25 +10,25 @@ export default function DriverShell({ me, onLogout }) {
   const [nav, setNav] = useState(false)
   return (
     <div className={`app ${nav ? 'nav-open' : ''}`}>
-      <aside className="side shell-surface">
+      <aside className="side">
         <div className="brand"><Logo size={32} />Lacakin</div>
-        <div className="sect">Konsol driver</div>
-        <nav>
-          <button className="nav active"><ClipboardList size={20} /><span><b>Tugas Saya</b><small>Stop · lokasi · laporan</small></span></button>
+        <nav aria-label="Menu driver">
+          <div className="sect">Konsol driver</div>
+          <button className="nav active" title="Stop · lokasi · laporan" aria-current="page"><ClipboardList size={17} /><span>Tugas Saya</span></button>
         </nav>
         <div className="foot">
           <div className="live-box">
-            <div className="r"><span><Radio size={11} style={{ verticalAlign: -1 }} /> Lokasi</span><span style={{ color: online ? 'var(--shell-good)' : 'var(--shell-muted)' }}>● {online ? (st.source === 'gps' ? 'GPS ponsel' : 'Simulasi') : 'Tidak dibagikan'}</span></div>
+            <div className="r"><span><Radio size={13} /> Lokasi</span><span className={`st ${online ? 'ok' : ''}`}>{online ? (st.source === 'gps' ? 'GPS ponsel' : 'Simulasi') : 'Tidak dibagikan'}</span></div>
             <div className="fallback"><ShieldCheck size={13} />Dispatcher menyetujui rencana</div>
           </div>
-          <button className="demo" onClick={onLogout}><LogOut size={14} /> Keluar · {me.name}</button>
+          <UserRow name={me.name} role="Driver" onLogout={onLogout} />
         </div>
       </aside>
       <div className="nav-scrim" onClick={() => setNav(false)} />
       <div className="col">
-        <header className="top shell-surface">
+        <header className="top">
           <button className="menu-btn" onClick={() => setNav(true)} aria-label="Buka menu"><Menu size={20} /></button>
-            <div>
+          <div>
             <h1>Tugas Saya <span className="livepill">Driver</span></h1>
             <div className="sub">Stop hari ini, berbagi lokasi, dan laporan kendala untuk {me.vehicle ?? 'kendaraan yang belum ditugaskan'}</div>
           </div>

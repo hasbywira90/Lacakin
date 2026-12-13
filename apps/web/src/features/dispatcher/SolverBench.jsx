@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Gauge, Play, Download, ShieldAlert } from 'lucide-react'
 import { fmtN } from '@lacakin/core/data'
 import { benchmark, PRESETS, MAX_ORDERS } from '@lacakin/core/planning'
+import { FoldCard, HowTo } from '../../shared/components/ui.jsx'
 import { dayStamp, download, toCsv } from '@lacakin/core/pilot'
 
 const pctTxt = (x) => (x == null ? '—' : `${(Math.abs(x) < 5e-4 ? 0 : x * 100).toFixed(1).replace('.', ',')}%`) // -0,0% dari pembulatan ditampilkan 0,0%
@@ -24,10 +25,10 @@ export default function SolverBench() {
   ]))
 
   return (
-    <section className="card sb" aria-labelledby="sb-t">
-      <div className="ch"><Gauge size={16} color="#64748B" /><div><div className="eyebrow">Kualitas solver · kasus kecil</div><div id="sb-t" className="ttl">Uji solver vs solusi optimal</div></div>
-        {res && <button className="btn right" onClick={csv}><Download size={14} /> Unduh CSV</button>}</div>
-      <p className="sb-note">Solver memakai heuristik: alokasi awal greedy dan dari rencana manual, lalu diperbaiki dengan memindah atau menukar order, menggabungkan beberapa order ke satu kendaraan, dan menutup rute; urutan stop memakai tetangga terdekat. Di sini hasilnya dibandingkan dengan solusi <b>optimal</b> dari pencarian lengkap: semua alokasi order ke kendaraan dan vendor, dan semua urutan stop, dengan model biaya dan batasan yang sama. Pencarian lengkap hanya mungkin untuk kasus kecil (maks {MAX_ORDERS} order).</p>
+    <FoldCard id="solverbench" className="sb" icon={Gauge} eyebrow="Kualitas solver · untuk tim teknis" title="Uji solver vs solusi optimal"
+      meta={s ? `${s.optimalHits} / ${s.compared} kasus optimal` : 'Belum dijalankan'}
+      actions={res ? <button className="btn" onClick={csv}><Download size={14} /> Unduh CSV</button> : null}>
+      <HowTo label="Cara kerja uji ini" className="sb-how">Solver memakai heuristik: alokasi awal greedy dan dari rencana manual, lalu diperbaiki dengan memindah atau menukar order, menggabungkan beberapa order ke satu kendaraan, dan menutup rute; urutan stop memakai tetangga terdekat. Di sini hasilnya dibandingkan dengan solusi <b>optimal</b> dari pencarian lengkap: semua alokasi order ke kendaraan dan vendor, dan semua urutan stop, dengan model biaya dan batasan yang sama. Pencarian lengkap hanya mungkin untuk kasus kecil (maks {MAX_ORDERS} order).</HowTo>
       <div className="sb-form">
         <label>Jumlah kasus<select value={opt.cases} onChange={(e) => setOpt({ ...opt, cases: Number(e.target.value) })}>{[6, 12, 24].map((x) => <option key={x}>{x}</option>)}</select></label>
         <label>Order per kasus<select value={opt.n} onChange={(e) => setOpt({ ...opt, n: Number(e.target.value) })}>{[5, 6, 7].map((x) => <option key={x}>{x}</option>)}</select></label>
@@ -63,6 +64,6 @@ export default function SolverBench() {
           <p className="fine pad">Z = biaya tertimbang skenario dalam Rupiah-ekuivalen (biaya, waktu, emisi, penalti SLA, keandalan vendor), sama dengan yang diminimalkan solver. Waktu = solver / pencarian lengkap.</p>
         </>
       )}
-    </section>
+    </FoldCard>
   )
 }

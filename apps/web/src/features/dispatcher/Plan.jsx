@@ -12,11 +12,10 @@ import PredictRoutes from './PredictRoutes.jsx'
 const COLORS = ['#0072BC', '#0E7490', '#475569', '#15803D', '#1E40AF', '#64748B']
 const HUBSVG = renderToStaticMarkup(<Warehouse size={14} color="#fff" />)
 const lnglat = (p) => [p[1], p[0]]
-const W = [['a', 'α', 'Biaya'], ['b', 'β', 'Waktu'], ['g', 'γ', 'Emisi (estimasi)'], ['d', 'δ', 'Risiko SLA']]
 
 export default function Plan() {
   const S = useApp()
-  const { plan, manual, scenario, setScenario, custom, setCustom, approved, approvePlan, P, planReason, setPlanReason, shadow } = S
+  const { plan, manual, scenario, setScenario, approved, approvePlan, P, planReason, setPlanReason, shadow } = S
   const wrap = useRef(null)
   const markers = useRef([])
   const [open, setOpen] = useState(true)
@@ -89,8 +88,6 @@ export default function Plan() {
   const sameAll = P.ready && new Set(Object.values(P.scen).map((p) => JSON.stringify(p.assign))).size === 1
   const tight = cur ? [...cur.rows].filter((r) => r.status !== 'tidak-layak').sort((a, b) => a.slack - b.slack).slice(0, 2) : []
   const staleUsed = cur ? S.vendors.filter((v) => v.rateAgeDays > 14 && cur.rows.some((r) => r.resId === v.id)) : []
-  const setW = (k, v) => { setCustom({ ...(scenario === 'kustom' ? custom : PRESETS[scenario]), [k]: v }); setScenario('kustom') }
-  const wNow = scenario === 'kustom' ? custom : PRESETS[scenario]
   const tableRows = busy ? [] : [['Rencana manual', manual], ...Object.entries(P.scen).map(([k, p]) => [PRESETS[k].label, p, k])]
 
   return (
@@ -114,16 +111,10 @@ export default function Plan() {
               </button>
             ))}
           </div>
-          <div className="wbox">
-            <div className="eyebrow" style={{ marginBottom: 4 }}>Bobot Z = αC + βT + γE + δR</div>
-            {W.map(([k, sym, name]) => (
-              <label className="wrow" key={k}>
-                <span><b>{sym}</b> {name}</span>
-                <input type="range" min="0" max="10" step="0.1" value={wNow[k]} onChange={(e) => setW(k, Number(e.target.value))} />
-                <span className="mono">{Number(wNow[k]).toFixed(1)}</span>
-              </label>
-            ))}
-            <div className="fine" style={{ marginTop: 6 }}>{scenario === 'kustom' ? (P.custom ? 'Bobot kustom dihitung ulang.' : 'Menghitung…') : (sameAll ? 'Di data ini semua bobot menghasilkan rencana yang sama.' : 'Geser bobot untuk skenario kustom.')}</div>
+          <div className="fp-custom">
+            {scenario === 'kustom'
+              ? <><b>Skenario kustom dipakai.</b> <button className="linkbtn" onClick={() => S.go('settings')}>Ubah bobot di Pengaturan</button></>
+              : <>{sameAll ? 'Di data ini ketiga skenario menghasilkan rencana yang sama. ' : ''}<button className="linkbtn" onClick={() => S.go('settings')}>Atur bobot sendiri</button></>}
           </div>
           {cur && cur.routes.some((r) => r.seq.length) && (
             <div className="rv">

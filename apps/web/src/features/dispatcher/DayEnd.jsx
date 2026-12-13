@@ -1,5 +1,5 @@
-import { Moon, TrendingDown, TrendingUp, Info, Download } from 'lucide-react'
-import { useApp } from '../../shared/components/ui.jsx'
+import { Moon, TrendingDown, TrendingUp, Download } from 'lucide-react'
+import { useApp, HowTo } from '../../shared/components/ui.jsx'
 import { fmtJt, fmtN } from '@lacakin/core/data'
 import { daySummary, ordersCsv, summaryCsv, dayStamp, download } from '@lacakin/core/pilot'
 
@@ -42,7 +42,7 @@ export default function DayEnd() {
         <button className="btn" onClick={() => download(`order-${dayStamp()}.csv`, ordersCsv(S, d))}><Download size={14} /> Unduh CSV per order ({S.plan.rows.length})</button>
         <button className="btn" onClick={() => download(`ringkasan-${dayStamp()}.csv`, summaryCsv(d, dayStamp()))}><Download size={14} /> Unduh CSV ringkasan</button>
       </div>
-      <p className="fine"><Info size={10} style={{ verticalAlign: -1 }} /> Pendapatan per order belum ada di data, jadi "untung/rugi" berarti selisih biaya terhadap rencana manual, bukan margin. Realisasi disimulasikan dari kecepatan kendaraan yang sama dengan peta Pelacakan Armada.</p>
+      <HowTo label="Arti untung/rugi di sini">Pendapatan per order belum ada di data, jadi "untung/rugi" berarti selisih biaya terhadap rencana manual, bukan margin. Realisasi disimulasikan dari kecepatan kendaraan yang sama dengan peta Pelacakan Armada.</HowTo>
     </section>
   )
 }

@@ -1,10 +1,13 @@
-import { useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { History, FileUp, FileDown, Play, Square, TriangleAlert, ShieldCheck, Info, Trash2 } from 'lucide-react'
-import { useApp } from '../../shared/components/ui.jsx'
+import { useApp, FoldCard, HowTo } from '../../shared/components/ui.jsx'
 import { fmtJt, fmtRp, fmtN } from '@lacakin/core/data'
 import { PRESETS, routePoints, fetchRoadKm } from '@lacakin/core/planning'
-import { parseHistory, backtestDay, summarizeBacktest, backtestCsv, historyTemplate, sampleHistoryCsv, VERDICT, BT, dayStamp } from '@lacakin/core/pilot'
+import { parseHistory, backtestDay, summarizeBacktest, backtestCsv, sampleHistoryCsv, VERDICT, BT, dayStamp } from '@lacakin/core/pilot'
 import { downloadText } from '../../shared/utils/util.js'
+import { templateSpecs } from '@lacakin/core/ingest'
+import { TemplateButtons, UploadNote, useTableUpload } from '../../shared/components/TableFile.jsx'
+import { TABLE_ACCEPT } from '../../shared/utils/sheet.js'
 
 // hasil terakhir disimpan di modul agar tidak hilang saat pindah layar (tidak disimpan ke penyimpanan browser)
 let last = { hist: null, run: null }
@@ -23,7 +26,9 @@ export default function Backtest() {
     const parsed = parseHistory(text, { locations: locations.items, vehicles, vendors })
     setHist({ name: nm, simulated, parsed }); setRun(null)
   }
-  const onFile = (f) => { if (!f) return; const r = new FileReader(); r.onload = () => load(String(r.result), f.name, false); r.readAsText(f) }
+  const up = useTableUpload((text, nm) => load(text, nm, false))
+  const onFile = up.read
+  const tplSpec = useMemo(() => templateSpecs({ vehicles, vendors }).riwayat, [vehicles, vendors])
 
   const start = async () => {
     const days = Object.keys(hist.parsed.days).sort()
@@ -52,18 +57,22 @@ export default function Backtest() {
   const nDays = p ? Object.keys(p.days).length : 0
 
   return (
-    <section className="card bt-card">
-      <div className="ch"><History size={16} color="#64748B" /><div><div className="eyebrow">Sebelum pilot</div><div className="ttl">Uji mundur dengan riwayat</div></div></div>
+    <FoldCard id="backtest" className="bt-card" icon={History} eyebrow="Sebelum pilot · opsional" title="Uji mundur dengan riwayat"
+      meta={run?.status === 'selesai' && v ? v.label : hist ? hist.name : 'Belum dijalankan'} defaultOpen={!!hist}>
       <div className="sh-body">
-        <p>Jalankan Lacakin pada riwayat beberapa minggu, lalu bandingkan usulannya dengan <b>keputusan nyata</b> tiap hari. Hipotesis lolos bila biaya per order turun minimal {BT.PASS * 100}% <b>tanpa</b> menambah order telat atau pelanggaran batas, dan model biaya cocok dengan biaya aktual (selisih paling besar ±{BT.CALIB_MAX_BIAS * 100}%).</p>
-        <p>Kolom CSV: <code>tanggal</code>, kolom order seperti unggahan biasa (<code>tujuan</code>, <code>kode_lokasi</code>, atau <code>tujuan_lat</code>/<code>tujuan_lng</code>), <code>pelaksana</code>, dan <code>biaya_aktual</code> (Rupiah; boleh kosong, tetapi tanpa itu model biaya tidak bisa dicek).</p>
+        <p>Jalankan Lacakin pada riwayat beberapa minggu dan bandingkan dengan keputusan nyata tiap hari.</p>
         <div className="sh-act">
           <button className="btn primary" onClick={() => fileRef.current?.click()} disabled={run?.status === 'jalan'}><FileUp size={14} /> Unggah riwayat</button>
-          <input ref={fileRef} type="file" accept=".csv,text/csv" hidden onChange={(e) => { onFile(e.target.files[0]); e.target.value = '' }} />
-          <button className="btn" onClick={() => downloadText('template-riwayat.csv', historyTemplate())}><FileDown size={14} /> Unduh template</button>
+          <input ref={fileRef} type="file" accept={TABLE_ACCEPT} hidden onChange={(e) => { onFile(e.target.files[0]); e.target.value = '' }} />
+          <TemplateButtons spec={tplSpec} />
           <button className="btn" onClick={() => load(sampleHistoryCsv({ vehicles, vendors }), 'Riwayat contoh 20 hari kerja', true)} disabled={run?.status === 'jalan'}>Isi riwayat contoh (simulasi)</button>
           {hist && run?.status !== 'jalan' && <button className="btn" onClick={() => { setHist(null); setRun(null) }}><Trash2 size={14} /> Hapus</button>}
         </div>
+        <UploadNote note={up.note} />
+        <HowTo label="Syarat lolos dan kolom berkas">
+          <p>Jalankan Lacakin pada riwayat beberapa minggu, lalu bandingkan usulannya dengan <b>keputusan nyata</b> tiap hari. Hipotesis lolos bila biaya per order turun minimal {BT.PASS * 100}% <b>tanpa</b> menambah order telat atau pelanggaran batas, dan model biaya cocok dengan biaya aktual (selisih paling besar ±{BT.CALIB_MAX_BIAS * 100}%).</p>
+          <p>Kolom (Excel atau CSV): <code>tanggal</code>, kolom order seperti unggahan biasa (<code>tujuan</code>, <code>kode_lokasi</code>, atau <code>tujuan_lat</code>/<code>tujuan_lng</code>), <code>pelaksana</code>, dan <code>biaya_aktual</code> (Rupiah; boleh kosong, tetapi tanpa itu model biaya tidak bisa dicek).</p>
+        </HowTo>
         {hist && <p className="sh-src"><b>{hist.name}</b> · {nDays} hari · {fmtN(p.counts.ok - p.counts.noExecutor)} order dibandingkan · {fmtN(p.counts.withCost)} dengan biaya aktual{hist.simulated && <span className="pill gray">SIMULASI</span>}</p>}
         {p?.fatal && <div className="banner"><TriangleAlert size={16} /><span>{p.fatal}</span></div>}
         {errs.length > 0 && <div className="banner"><TriangleAlert size={16} /><span><b>{errs.length} baris ditolak</b>: {errs.slice(0, 4).map((e) => `baris ${e.line} (${e.issues[0]})`).join('; ')}{errs.length > 4 ? '…' : ''}</span></div>}
@@ -139,7 +148,7 @@ export default function Backtest() {
           <p className="fine" style={{ margin: '10px 16px 16px' }}><Info size={10} style={{ verticalAlign: -1 }} /> Keputusan nyata dan usulan dihitung dengan model biaya, tarif vendor, asumsi biaya, dan jarak yang sama, jadi selisihnya adil tetapi tetap perkiraan. Angka penghematan baru layak dipakai bila kalibrasi lolos: model biaya cocok dengan tagihan dan biaya armada yang sebenarnya.</p>
         </>
       )}
-    </section>
+    </FoldCard>
   )
 }
 

@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { ClipboardCheck, LayoutGrid, SlidersHorizontal, Radar, Database, Truck, FileBarChart, ShieldCheck, FlaskConical, Power, TriangleAlert, Loader, FlaskRound, LogOut, Headset, Smartphone, Menu, MessageCircle, Eye, Route, Cloud, CloudOff } from 'lucide-react'
-import { Ctx, Logo } from '../shared/components/ui.jsx'
+import { Fragment, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { ClipboardCheck, LayoutGrid, SlidersHorizontal, Radar, Database, Truck, FileBarChart, ShieldCheck, FlaskConical, Power, TriangleAlert, Loader, FlaskRound, Headset, Smartphone, Menu, MessageCircle, Eye, Route, Cloud, CloudOff, Settings2 } from 'lucide-react'
+import { Ctx, Logo, UserRow } from '../shared/components/ui.jsx'
 import Login from '../features/auth/Login.jsx'
 import DriverShell from '../features/driver/DriverShell.jsx'
 import CsShell from '../features/customer-service/CsShell.jsx'
@@ -25,6 +25,7 @@ import Track from '../features/dispatcher/Track.jsx'
 import DataPage from '../features/dispatcher/DataPage.jsx'
 import Resources from '../features/dispatcher/Resources.jsx'
 import Report from '../features/dispatcher/Report.jsx'
+import Settings from '../features/dispatcher/Settings.jsx'
 import Shadow from '../features/dispatcher/Shadow.jsx'
 import Pilot from '../features/dispatcher/Pilot.jsx'
 import Laka from '../features/laka/Laka.jsx'
@@ -42,7 +43,15 @@ const NAV = [
   { k: 'shadow', I: Eye, id: ['Mode Bayangan', 'Usulan · keputusan nyata', 'Bandingkan usulan Lacakin dengan keputusan nyata dispatcher tanpa mengubah operasional'], en: ['Shadow Mode', 'Proposal · actual decisions', "Compare Lacakin's proposal with the dispatcher's real decisions without touching operations"] },
   { k: 'pilot', I: ClipboardCheck, id: ['Pilot Bayangan', 'Harian · hipotesis', 'Langkah harian pilot dan putusan hipotesis dari data nyata'], en: ['Shadow Pilot', 'Daily · hypotheses', 'Daily pilot steps and hypothesis verdicts from real data'] },
   { k: 'tickets', I: Headset, id: ['Layanan Pelanggan', 'Laporan driver · tiket', 'Semua laporan driver masuk ke sini dan ditangani Customer Service'], en: ['Customer Service', 'Driver reports · tickets', 'All driver reports are routed here and handled by Customer Service'] },
+  { k: 'settings', I: Settings2, id: ['Pengaturan', 'Bobot · asumsi biaya', 'Angka yang mengatur cara Lacakin menghitung'], en: ['Settings', 'Weights · cost assumptions', 'The numbers that drive how Lacakin computes'] },
   { k: 'report', I: FileBarChart, id: ['Laporan & Validasi', 'Selisih · hipotesis', 'Selisih terhadap rencana manual dan hipotesis yang diuji'], en: ['Report & Validation', 'Delta · hypotheses', 'Delta against the manual plan and the hypotheses under test'] },
+]
+
+// menu berkelompok: kerja harian, data masukan, lalu pilot dan laporan
+const NAV_GROUPS = [
+  { id: 'Harian', en: 'Daily', keys: ['command', 'laka', 'plan', 'track', 'drivers', 'tickets'] },
+  { id: 'Data', en: 'Data', keys: ['data', 'resources'] },
+  { id: 'Pilot & laporan', en: 'Pilot & reports', keys: ['shadow', 'pilot', 'report'] },
 ]
 
 const sameAssign = (a, b) => { const ka = Object.keys(a ?? {}), kb = Object.keys(b ?? {}); return ka.length === kb.length && ka.every((k) => a[k] === b[k]) }
@@ -300,35 +309,41 @@ function Console({ onLogout, me }) {
   return (
     <Ctx.Provider value={S}>
       <div className={`app ${navOpen ? 'nav-open' : ''}`}>
-        <aside className="side shell-surface">
+        <aside className="side">
           <div className="brand"><Logo size={32} /><span>Lacakin<small className="brand-co">{COMPANY.short} · {COMPANY.region}</small></span></div>
-          <div className="sect">{lang === 'id' ? 'Konsol dispatcher' : 'Dispatcher console'}</div>
-          <nav>
-            {NAV.map((n) => (
-              <button key={n.k} className={`nav ${tab === n.k ? 'active' : ''}`} onClick={() => setTab(n.k)}>
-                <n.I size={20} /><span><b>{n[lang][0]}</b><small>{n[lang][1]}</small></span>{n.k === 'tickets' && openTickets > 0 && <i className="nbadge">{openTickets}</i>}{n.k === 'laka' && pendingCount > 0 && <i className="nbadge">{pendingCount}</i>}
-              </button>
+          <nav aria-label={lang === 'id' ? 'Menu konsol dispatcher' : 'Dispatcher console menu'}>
+            {NAV_GROUPS.map((g) => (
+              <Fragment key={g.id}>
+                <div className="sect">{g[lang]}</div>
+                {g.keys.map((k) => NAV.find((n) => n.k === k)).map((n) => (
+                  <button key={n.k} className={`nav ${tab === n.k ? 'active' : ''}`} onClick={() => setTab(n.k)} title={n[lang][1]} aria-current={tab === n.k ? 'page' : undefined}>
+                    <n.I size={17} /><span>{n[lang][0]}</span>{n.k === 'tickets' && openTickets > 0 && <i className="nbadge">{openTickets}</i>}{n.k === 'laka' && pendingCount > 0 && <i className="nbadge">{pendingCount}</i>}
+                  </button>
+                ))}
+              </Fragment>
             ))}
           </nav>
           <div className="foot">
+            {(() => { const n = NAV.find((x) => x.k === 'settings'); return (
+              <button className={`nav ${tab === n.k ? 'active' : ''}`} onClick={() => setTab(n.k)} title={n[lang][1]} aria-current={tab === n.k ? 'page' : undefined}><n.I size={17} /><span>{n[lang][0]}</span></button>
+            ) })()}
             <div className="live-box">
-              <div className="r"><span><FlaskRound size={11} style={{ verticalAlign: -1 }} /> {lang === 'id' ? 'Sumber data' : 'Data source'}</span><span style={{ color: 'var(--shell-warn)' }}>● {source.kind === 'contoh' ? (lang === 'id' ? 'Simulasi' : 'Simulated') : (lang === 'id' ? 'Unggahan' : 'Uploaded')}</span></div>
-              <div className="r" title={save.error ? `Gagal menyimpan: ${save.error}` : save.at ? `Tersimpan ${new Date(save.at).toLocaleTimeString('en-GB')}` : ''}><span>{save.error ? <CloudOff size={11} style={{ verticalAlign: -1 }} /> : <Cloud size={11} style={{ verticalAlign: -1 }} />} {lang === 'id' ? 'Penyimpanan' : 'Storage'}</span><span style={{ color: save.error ? 'var(--shell-warn)' : 'var(--shell-good)' }}>● {save.error ? (lang === 'id' ? 'Gagal' : 'Failed') : save.pending ? (lang === 'id' ? 'Menyimpan…' : 'Saving…') : 'Server'}</span></div>
-              <div className="r" title={roads.error ?? (roads.host ? `Mesin rute: ${roads.host}${roads.unreachable ? `; ${roads.unreachable} pasangan titik tidak terjangkau memakai garis lurus × 1,3` : ''}` : 'ROUTING_URL belum diisi di apps/api/.env')}><span><Route size={11} style={{ verticalAlign: -1 }} /> {lang === 'id' ? 'Jarak' : 'Distance'}</span><span style={{ color: roads.mode === 'jalan' ? 'var(--shell-good)' : 'var(--shell-warn)' }}>● {roadsLabel(roads, lang)}</span></div>
-              <div className={`fallback ${demo || !approved ? 'on' : ''}`}>{demo ? <TriangleAlert size={13} /> : <ShieldCheck size={13} />}{demo ? (lang === 'id' ? 'Menghitung ulang: kendaraan rusak' : 'Recomputing: vehicle down') : shadow ? (lang === 'id' ? 'Mode bayangan: tidak ke driver' : 'Shadow mode: not sent to drivers') : approved ? (lang === 'id' ? 'Rencana disetujui' : 'Plan approved') : (lang === 'id' ? 'Menunggu persetujuan Anda' : 'Awaiting your approval')}</div>
+              <div className="r"><span><FlaskRound size={13} /> {lang === 'id' ? 'Sumber data' : 'Data source'}</span><span className={`st ${source.kind === 'contoh' ? 'warn' : 'ok'}`}>{source.kind === 'contoh' ? (lang === 'id' ? 'Simulasi' : 'Simulated') : (lang === 'id' ? 'Unggahan' : 'Uploaded')}</span></div>
+              <div className="r" title={save.error ? `Gagal menyimpan: ${save.error}` : save.at ? `Tersimpan ${new Date(save.at).toLocaleTimeString('en-GB')}` : ''}><span>{save.error ? <CloudOff size={13} /> : <Cloud size={13} />} {lang === 'id' ? 'Penyimpanan' : 'Storage'}</span><span className={`st ${save.error ? 'warn' : 'ok'}`}>{save.error ? (lang === 'id' ? 'Gagal' : 'Failed') : save.pending ? (lang === 'id' ? 'Menyimpan…' : 'Saving…') : 'Server'}</span></div>
+              <div className="r" title={roads.error ?? (roads.host ? `Mesin rute: ${roads.host}${roads.unreachable ? `; ${roads.unreachable} pasangan titik tidak terjangkau memakai garis lurus × 1,3` : ''}` : 'ROUTING_URL belum diisi di apps/api/.env')}><span><Route size={13} /> {lang === 'id' ? 'Jarak' : 'Distance'}</span><span className={`st ${roads.mode === 'jalan' ? 'ok' : 'warn'}`}>{roadsLabel(roads, lang)}</span></div>
             </div>
-            <button className="demo" onClick={onLogout}><LogOut size={14} /> {lang === 'id' ? 'Keluar' : 'Sign out'} · {me.name}</button>
             <button className={`demo ${demo ? 'on' : ''}`} onClick={() => setBroken(demo ? [] : [fleet.find((v) => v.type === 'CDD')?.id ?? fleet[0]?.id])}>
-              {demo ? <Loader size={14} /> : <FlaskConical size={14} />}
-              {demo ? (lang === 'id' ? 'Pulihkan kendaraan' : 'Restore vehicle') : (lang === 'id' ? 'Demo: simulasikan kendaraan rusak' : 'Demo: simulate a breakdown')}
+              {demo ? <Loader size={15} /> : <FlaskConical size={15} />}
+              {demo ? (lang === 'id' ? 'Pulihkan kendaraan' : 'Restore vehicle') : (lang === 'id' ? 'Demo: kendaraan rusak' : 'Demo: vehicle breakdown')}
             </button>
+            <UserRow name={me.name} role="Dispatcher" onLogout={onLogout} label={lang === 'id' ? 'Keluar' : 'Sign out'} />
           </div>
         </aside>
         <div className="nav-scrim" onClick={() => setNavOpen(false)} />
         <div className="col">
-          <header className="top shell-surface">
+          <header className="top">
             <button className="menu-btn" onClick={() => setNavOpen(true)} aria-label="Buka menu"><Menu size={20} /></button>
-          <div>
+            <div>
               <h1>{L[0]} {source.kind === 'contoh' && <span className="livepill">{lang === 'id' ? 'Simulasi' : 'Simulated'}</span>}{shadow && <span className="livepill shadow">{lang === 'id' ? 'Bayangan' : 'Shadow'}</span>}</h1>
               <div className="sub">{L[2]}</div>
             </div>
@@ -352,6 +367,7 @@ function Console({ onLogout, me }) {
             {tab === 'pilot' && <Pilot />}
             {tab === 'tickets' && <Tickets staff={{ name: me.name }} go={setTab} />}
             {tab === 'report' && <Report />}
+            {tab === 'settings' && <Settings />}
           </div>
         </div>
       </div>

@@ -369,8 +369,8 @@ apps/
                                  live.js (data langsung: SSE, ambil ulang bagian yang berubah, kirim posisi/pindaian/pesan/tiket)
         map/useBasemap.js        peta vektor MapLibre + gedung 3D
         utils/util.js            helper umum (unduh, persen)
-      styles/                    base, polish, lacakin, calm, track, type (skala tipografi), account, refine,
-                                 responsive (gaya ponsel, dimuat paling akhir)
+      styles/                    tokens (warna, ukuran, font), components (kartu, tombol, tabel), shell (sidebar,
+                                 header, halaman), track (peta), account, features, responsive (paling akhir)
 packages/
   core/                          @lacakin/core: logika dan data murni, tanpa React dan Express
     src/

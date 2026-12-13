@@ -2,8 +2,7 @@
 // keputusan. Semua angka dari @lacakin/core/pilot; halaman ini hanya menampilkan dan mencatat status manual H4/H5.
 import { useMemo, useState } from 'react'
 import { ClipboardCheck, CircleCheck, Circle, ChevronRight, Download, ShieldAlert, Flag, Scale } from 'lucide-react'
-import { useApp } from '../../shared/components/ui.jsx'
-import Calibrate from './Calibrate.jsx'
+import { useApp, FoldCard, HowTo } from '../../shared/components/ui.jsx'
 import { fmtJt, fmtN } from '@lacakin/core/data'
 import { PILOT, BT, H_LABEL, RULES, MANUAL_STATUS, pilotSummary, dayProgress, todayChecklist, pilotDays, pilotCsv, download, dayStamp } from '@lacakin/core/pilot'
 
@@ -36,8 +35,7 @@ function ManualH({ id, title, test, value, onSave }) {
   return (
     <div className={`pl-h ${tone(value.status)}`}>
       <div className="pl-h-top"><b>{id}. {title}</b><span className={`pill ${tone(value.status)}`}>{H_LABEL[value.status]}</span></div>
-      <p className="pl-test">{test}</p>
-      <p className="pl-src">Tidak bisa diukur aplikasi; dicatat tim setelah percakapan dengan pelanggan.</p>
+      <HowTo label="Syarat lolos" className="pl-test">{test} Tidak bisa diukur aplikasi; dicatat tim setelah percakapan dengan pelanggan.</HowTo>
       <div className="pl-manual">
         <select value={status} onChange={(e) => setStatus(e.target.value)} aria-label={`Status ${id}`}>{MANUAL_STATUS.map((s) => <option key={s} value={s}>{H_LABEL[s]}</option>)}</select>
         <input value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} placeholder="Bukti singkat (siapa, kapan, apa katanya)" aria-label={`Catatan ${id}`} />
@@ -103,7 +101,7 @@ export default function Pilot() {
       <section className="card">
         <div className="ch"><Scale size={16} color="#64748B" /><div><div className="eyebrow">Aturan keputusan · {fmtN(s.n)} order dibandingkan dalam {s.days.length} hari</div><div className="ttl">Putusan saat ini</div></div></div>
         <div className={`de-verdict ${outTone} pl-verdict`}><Flag size={20} aria-hidden="true" /><div><b>{s.simulated ? 'SIMULASI · ' : ''}{o.label}</b><span>{o.when}</span></div></div>
-        <div className="pl-rules">{RULES.map((r) => <div key={r.id} className={o.id === r.id ? 'on' : ''}><b>{r.label}</b><span>{r.when}</span></div>)}</div>
+        <HowTo label="Arti keempat putusan" className="pl-howto"><div className="pl-rules">{RULES.map((r) => <div key={r.id} className={o.id === r.id ? 'on' : ''}><b>{r.label}</b><span>{r.when}</span></div>)}</div></HowTo>
       </section>
 
       <section className="card">
@@ -111,13 +109,13 @@ export default function Pilot() {
         <div className="pl-hs">
           <div className={`pl-h ${tone(s.h1.code)}`}>
             <div className="pl-h-top"><b>H1. Data dispatch nyata masuk</b><span className={`pill ${tone(s.h1.code)}`}>{H_LABEL[s.h1.code]}</span></div>
-            <p className="pl-test">Lolos bila minimal {BT.MIN_DAYS} hari kerja punya keputusan nyata yang dibandingkan.</p>
+            <HowTo label="Syarat lolos" className="pl-test">Lolos bila minimal {BT.MIN_DAYS} hari kerja punya keputusan nyata yang dibandingkan.</HowTo>
             <div className="pl-big">{s.h1.days}<small> / {BT.MIN_DAYS} hari</small></div>
           </div>
 
           <div className={`pl-h ${tone(s.h2.code)}`}>
             <div className="pl-h-top"><b>H2. Usulan lebih murah</b><span className={`pill ${tone(s.h2.code)}`}>{H_LABEL[s.h2.code]}</span></div>
-            <p className="pl-test">Lolos bila biaya per order turun ≥ {BT.PASS * 100}%, gagal bila &lt; {BT.FAIL * 100}%; tidak sah bila usulan menambah order telat; model harus meleset ≤ ±{BT.CALIB_MAX_BIAS * 100}% dari biaya aktual (minimal {BT.MIN_CALIB} order).</p>
+            <HowTo label="Syarat lolos" className="pl-test">Lolos bila biaya per order turun ≥ {BT.PASS * 100}%, gagal bila &lt; {BT.FAIL * 100}%; tidak sah bila usulan menambah order telat; model harus meleset ≤ ±{BT.CALIB_MAX_BIAS * 100}% dari biaya aktual (minimal {BT.MIN_CALIB} order).</HowTo>
             <div className={`pl-big ${s.h2.saving >= 0 ? 'good' : 'crit'}`}>{pct(s.h2.savingPct)}<small> {s.h2.saving >= 0 ? 'lebih hemat' : 'lebih mahal'} · {fmtJt(Math.abs(s.h2.saving))}</small></div>
             <dl className="pl-dl">
               <div><dt>Order dibandingkan</dt><dd>{fmtN(s.n)} / {BT.MIN_ORDERS}</dd></div>
@@ -130,7 +128,7 @@ export default function Pilot() {
 
           <div className={`pl-h ${tone(s.h3.code)}`}>
             <div className="pl-h-top"><b>H3. Dispatcher menyetujui usulan</b><span className={`pill ${tone(s.h3.code)}`}>{H_LABEL[s.h3.code]}</span></div>
-            <p className="pl-test">Disetujui = keputusan nyata sama dengan usulan, atau berbeda tetapi dispatcher menilai usulannya masuk akal. Lolos ≥ {PILOT.H3_PASS * 100}%, gagal &lt; {PILOT.H3_FAIL * 100}%, dinilai setelah {PILOT.MIN_JUDGED} order (ambang jumlah ini asumsi tim).</p>
+            <HowTo label="Syarat lolos" className="pl-test">Disetujui = keputusan nyata sama dengan usulan, atau berbeda tetapi dispatcher menilai usulannya masuk akal. Lolos ≥ {PILOT.H3_PASS * 100}%, gagal &lt; {PILOT.H3_FAIL * 100}%, dinilai setelah {PILOT.MIN_JUDGED} order (ambang jumlah ini asumsi tim).</HowTo>
             <div className="pl-big">{pct(s.h3.rate, 0)}<small> {s.h3.accepted} dari {s.h3.judged} order dinilai</small></div>
             <dl className="pl-dl">
               <div><dt>Sama persis</dt><dd>{s.h3.same}</dd></div>
@@ -152,8 +150,7 @@ export default function Pilot() {
         </div>
       </section>
 
-      <section className="card">
-        <div className="ch"><div><div className="eyebrow">Per hari kerja</div><div className="ttl">Kelengkapan data pilot</div></div></div>
+      <FoldCard id="pilotdays" eyebrow="Per hari kerja" title="Kelengkapan data pilot" meta={`${days.filter((d) => d.status === 'lengkap').length} lengkap · ${days.filter((d) => d.status === 'sebagian').length} sebagian · ${days.filter((d) => d.status === 'kosong').length} tanpa data`}>
         <div className="sh-table pl-days" role="table" aria-label="Kelengkapan data per hari">
           <div className="pl-d h" role="row"><span role="columnheader">Hari</span><span role="columnheader">Status</span><span role="columnheader">Order</span><span role="columnheader">Sama</span><span role="columnheader">Selisih</span><span role="columnheader">Biaya aktual</span><span role="columnheader">Alasan</span></div>
           {days.map((d) => {
@@ -171,10 +168,9 @@ export default function Pilot() {
             )
           })}
         </div>
-        <p className="fine">Selisih = biaya model keputusan nyata dikurangi biaya model usulan, dibagi biaya model keputusan nyata. Hari tanpa data tidak ikut dihitung; hari Minggu tidak termasuk.</p>
-      </section>
+        <HowTo>Selisih = biaya model keputusan nyata dikurangi biaya model usulan, dibagi biaya model keputusan nyata. Hari tanpa data tidak ikut dihitung; hari Minggu tidak termasuk.</HowTo>
+      </FoldCard>
 
-      <Calibrate />
     </>
   )
 }

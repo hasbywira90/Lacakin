@@ -1,5 +1,5 @@
-import { Menu, Headset, LogOut, ShieldCheck } from 'lucide-react'
-import { Logo } from '../../shared/components/ui.jsx'
+import { Menu, Headset, ShieldCheck } from 'lucide-react'
+import { Logo, UserRow } from '../../shared/components/ui.jsx'
 import Tickets from './Tickets.jsx'
 import { useState } from 'react'
 import { useShared } from '../../shared/hooks/useShared.js'
@@ -12,23 +12,23 @@ export default function CsShell({ me, onLogout }) {
   const urgent = tickets.filter((t) => t.status !== 'selesai' && t.priority === 'tinggi').length
   return (
     <div className={`app ${nav ? 'nav-open' : ''}`}>
-      <aside className="side shell-surface">
+      <aside className="side">
         <div className="brand"><Logo size={32} />Lacakin</div>
-        <div className="sect">Layanan pelanggan</div>
-        <nav>
-          <button className="nav active"><Headset size={20} /><span><b>Tiket Laporan</b><small>Laporan driver · balasan</small></span>{open > 0 && <i className="nbadge">{open}</i>}</button>
+        <nav aria-label="Menu layanan pelanggan">
+          <div className="sect">Layanan pelanggan</div>
+          <button className="nav active" title="Laporan driver · balasan" aria-current="page"><Headset size={17} /><span>Tiket Laporan</span>{open > 0 && <i className="nbadge">{open}</i>}</button>
         </nav>
         <div className="foot">
           <div className="live-box">
-            <div className="r"><span>Tiket terbuka</span><span style={{ color: open ? 'var(--shell-warn)' : 'var(--shell-good)' }}>● {open}</span></div>
+            <div className="r"><span>Tiket terbuka</span><span className={`st ${open ? 'warn' : 'ok'}`}>{open}</span></div>
             <div className="fallback"><ShieldCheck size={13} />{urgent ? `${urgent} prioritas tinggi` : 'Tidak ada yang mendesak'}</div>
           </div>
-          <button className="demo" onClick={onLogout}><LogOut size={14} /> Keluar · {me.name}</button>
+          <UserRow name={me.name} role="Layanan pelanggan" onLogout={onLogout} />
         </div>
       </aside>
       <div className="nav-scrim" onClick={() => setNav(false)} />
       <div className="col">
-        <header className="top shell-surface">
+        <header className="top">
           <button className="menu-btn" onClick={() => setNav(true)} aria-label="Buka menu"><Menu size={20} /></button>
           <div>
             <h1>Tiket Laporan <span className="livepill">Layanan pelanggan</span></h1>

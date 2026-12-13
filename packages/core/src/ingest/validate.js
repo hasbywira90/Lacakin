@@ -10,12 +10,66 @@ import { straightKm } from '../data/geo.js'
 const hubByShort = Object.fromEntries(HUBS.map((h) => [h.short.toLowerCase(), h.id]))
 export const MAX_KM_FROM_HUB = 150 // koordinat lebih jauh dari ini dari hub mana pun dianggap salah (mis. lat dan lng tertukar)
 
+// Baris contoh di template diawali kode "CONTOH-" (mis. order_id CONTOH-001). Baris itu dilewati saat dibaca agar
+// template yang diunggah tanpa dihapus contohnya tidak ikut masuk sebagai data; jumlahnya dilaporkan (examples).
+export const EXAMPLE_PREFIX = 'CONTOH-'
+const isExample = (cells) => cells.some((c) => c.startsWith(EXAMPLE_PREFIX))
+
+// pecah teks CSV menjadi baris sel (RFC 4180): tanda kutip ganda, koma/titik koma di dalam kutip, dan baris baru di
+// dalam kutip. Setiap baris membawa nomor baris aslinya di berkas (baris kosong tetap dihitung).
+function splitRecords(text, sep) {
+  const out = []
+  let row = [], cell = '', quoted = false, line = 1, start = 1
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i]
+    if (quoted) {
+      if (ch === '"') { if (text[i + 1] === '"') { cell += '"'; i++ } else quoted = false }
+      else { if (ch === '\n') line++; cell += ch }
+    } else if (ch === '"' && cell.trim() === '') { quoted = true; cell = '' }
+    else if (ch === sep) { row.push(cell); cell = '' }
+    else if (ch === '\n') { row.push(cell); out.push({ line: start, cells: row }); row = []; cell = ''; line++; start = line }
+    else if (ch !== '\r') cell += ch
+  }
+  if (cell !== '' || row.length) { row.push(cell); out.push({ line: start, cells: row }) }
+  return out
+}
+
+// pemisah: koma, atau titik koma (Excel berbahasa Indonesia menyimpan CSV dengan ";"); dipilih dari baris judul
+export function detectSeparator(headerLine) {
+  let comma = 0, semi = 0, q = false
+  for (const ch of headerLine) { if (ch === '"') q = !q; else if (!q && ch === ',') comma++; else if (!q && ch === ';') semi++ }
+  return semi > comma ? ';' : ','
+}
+
+// teks CSV -> { header, rows: [{ line, cells }], examples, sep }. BOM dan baris "sep=;" (Excel) dilewati.
 export function parseCsv(text) {
-  const lines = text.replace(/\r/g, '').split('\n').filter((l) => l.trim())
-  if (!lines.length) return { header: [], rows: [] }
-  const header = lines[0].split(',').map((x) => x.trim().toLowerCase())
-  const rows = lines.slice(1).map((l, i) => ({ line: i + 2, cells: l.split(',').map((x) => x.trim()) }))
-  return { header, rows }
+  let t = String(text ?? '').replace(/^\uFEFF/, '')
+  let forced = null
+  const m = t.match(/^sep=(.)\r?\n/i)
+  let offset = 0
+  if (m) { forced = m[1]; t = t.slice(m[0].length); offset = 1 }
+  const first = t.split('\n').find((l) => l.trim()) ?? ''
+  const sep = forced ?? detectSeparator(first)
+  const recs = splitRecords(t, sep).map((r) => ({ line: r.line + offset, cells: r.cells.map((c) => c.trim()) })).filter((r) => r.cells.some((c) => c !== ''))
+  if (!recs.length) return { header: [], rows: [], examples: 0, sep }
+  const header = recs[0].cells.map((x) => x.toLowerCase())
+  let examples = 0
+  const rows = []
+  for (const r of recs.slice(1)) { if (isExample(r.cells)) examples++; else rows.push(r) }
+  return { header, rows, examples, sep }
+}
+
+// angka dari spreadsheet berbahasa Indonesia: "1.200" (titik ribuan), "0,93" (koma desimal), "Rp 82.000", "1.250,5".
+// Excel yang menyimpan CSV menulis angka seperti tampilannya, jadi titik ribuan harus dibaca sebagai ribuan, bukan
+// desimal (kalau tidak, 1.200 kg menjadi 1,2 kg tanpa peringatan). Bukan untuk koordinat: 106.813 bukan ribuan.
+// Kosong -> NaN.
+export function parseNum(text) {
+  let t = String(text ?? '').trim().replace(/^rp\.?\s*/i, '').replace(/\s/g, '')
+  if (t === '') return NaN
+  if (t.includes('.') && t.includes(',')) t = t.lastIndexOf(',') > t.lastIndexOf('.') ? t.replace(/\./g, '').replace(',', '.') : t.replace(/,/g, '')
+  else if (/^-?\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, '')
+  else t = t.replace(',', '.')
+  return Number(t)
 }
 
 // batas jam: "14", "14.5", "14,5", atau "14:30" -> jam desimal; null bila bukan waktu yang sah
@@ -51,7 +105,7 @@ export function checkOrderRow(get, locations = {}) {
   let level = 'ok'
   const bump = (l, msg) => { issues.push(msg); if (l === 'error') level = 'error'; else if (level === 'ok') level = 'warn' }
   const id = get('order_id'), client = get('klien'), hubName = get('asal_hub'), destName = get('tujuan')
-  const kg = Number(get('kg')), dl = parseHour(get('batas_jam'))
+  const kg = parseNum(get('kg')), dl = parseHour(get('batas_jam'))
   if (!id) bump('error', 'order_id kosong')
   const hub = hubByShort[hubName.toLowerCase()]
   if (!hub) bump('error', `asal_hub "${hubName}" tidak dikenal`)

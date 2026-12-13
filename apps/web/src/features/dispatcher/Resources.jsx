@@ -1,5 +1,5 @@
 import { Truck, Building2 } from 'lucide-react'
-import { useApp } from '../../shared/components/ui.jsx'
+import { useApp, HowTo } from '../../shared/components/ui.jsx'
 import { HUBS, RATE_STALE_DAYS, fmtRp, fmtN } from '@lacakin/core/data'
 import { K } from '@lacakin/core/planning'
 import TarifBook from './TarifBook.jsx'
@@ -33,7 +33,7 @@ export default function Resources() {
             </div>
           )
         })}
-        <p className="fine pad">Kendaraan yang ditandai rusak dikeluarkan dan solver menghitung ulang; hasilnya masuk kotak masuk sebagai usulan, bukan tindakan otomatis.</p>
+        <p className="fine pad">Tandai rusak: solver menghitung ulang dan hasilnya masuk kotak masuk sebagai usulan, bukan tindakan otomatis.</p>
       </div>
 
       <div className="card">
@@ -46,7 +46,7 @@ export default function Resources() {
             <span><span className={`pill ${x.rateAgeDays > RATE_STALE_DAYS ? 'warn' : 'good'}`}>{x.rateAgeDays} hari{x.rateAgeDays > RATE_STALE_DAYS ? ' · usang' : ''}</span></span>
           </div>
         ))}
-        <p className="fine pad">Harga per order = maks(minimum, dasar + per km × jarak + per kg × muatan). Lacakin tidak menjual truk dan tidak menghubungi atau menawar vendor; peringkat memakai biaya total dan SLA, bukan komisi.</p>
+        <HowTo label="Cara hitung harga vendor">Harga per order = maks(minimum, dasar + per km × jarak + per kg × muatan). Lacakin tidak menjual truk dan tidak menghubungi atau menawar vendor; peringkat memakai biaya total dan SLA, bukan komisi.</HowTo>
       </div>
       <MarginPanel />
       <VendorScore />

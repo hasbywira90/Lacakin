@@ -4,3 +4,4 @@
 export * from './importFleet.js'
 export * from './locations.js'
 export * from './validate.js'
+export * from './templates.js'

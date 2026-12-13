@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { CheckCircle2, Search, FileDown } from 'lucide-react'
-import { useApp, StatusPill } from '../../shared/components/ui.jsx'
+import { useApp, HowTo, StatusPill } from '../../shared/components/ui.jsx'
 import { buildInboxCards } from '../laka/inboxCards.js'
 import DecisionCard from '../laka/DecisionCard.jsx'
 import { fmtJt, fmtRp, fmtN, fmtJam } from '@lacakin/core/data'
@@ -14,12 +14,15 @@ const COLS = '160px 88px minmax(140px, 1fr) 92px 118px 84px'
 function MarginCell({ m, id, onSet }) {
   const [edit, setEdit] = useState(false)
   const commit = (v) => { onSet(id, v); setEdit(false) }
-  if (!m || m.state === 'unknown' || edit) {
+  // tarif klien belum ada: cukup tautan kecil; kolom isian baru muncul saat diklik
+  if ((!m || m.state === 'unknown') && !edit) {
+    return <div className="mcell"><button className="madd" onClick={() => setEdit(true)} title="Isi tarif klien untuk menghitung margin order ini">+ tarif klien</button></div>
+  }
+  if (edit) {
     return (
       <div className="mcell">
-        <input type="number" min="0" className="mi" aria-label={`Tarif klien ${id} (Rp)`} placeholder="tarif klien, Rp" defaultValue={m?.tariff ?? ''} autoFocus={edit}
-          onBlur={(e) => (e.target.value || edit) && commit(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') e.target.blur(); if (e.key === 'Escape') setEdit(false) }} />
-        {!edit && <div className="sm">tarif klien belum diisi</div>}
+        <input type="number" min="0" className="mi" aria-label={`Tarif klien ${id} (Rp)`} placeholder="Rp" defaultValue={m?.tariff ?? ''} autoFocus
+          onBlur={(e) => (e.target.value ? commit(e.target.value) : setEdit(false))} onKeyDown={(e) => { if (e.key === 'Enter') e.target.blur(); if (e.key === 'Escape') setEdit(false) }} />
       </div>
     )
   }
@@ -93,7 +96,7 @@ export default function Command() {
               {!rows.length && <div style={{ padding: 24, color: 'var(--muted)' }}>Tidak ada order yang cocok.</div>}
             </div>
           </div>
-          <p className="note">Emisi: sekitar <b>{fmtN(t.co2 / K.co2PerLiter)} liter</b> solar × {K.co2PerLiter.toString().replace('.', ',')} kg/L (faktor solar CN 51 dari ESDM; perlakuan biodiesel belum dicek). {dCo2 <= 0 ? 'Lebih rendah' : 'Lebih tinggi'} {fmtPct(Math.abs(dCo2)).replace('+', '')} dari rencana manual.</p>
+          <HowTo label="Cara hitung emisi" className="note">Emisi: sekitar <b>{fmtN(t.co2 / K.co2PerLiter)} liter</b> solar × {K.co2PerLiter.toString().replace('.', ',')} kg/L (faktor solar CN 51 dari ESDM; perlakuan biodiesel belum dicek). {dCo2 <= 0 ? 'Lebih rendah' : 'Lebih tinggi'} {fmtPct(Math.abs(dCo2)).replace('+', '')} dari rencana manual.</HowTo>
         </div>
 
         <section className="inbox" aria-label="Keputusan menunggu">

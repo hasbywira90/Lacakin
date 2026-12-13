@@ -1,5 +1,5 @@
-import { FileBarChart, ShieldAlert } from 'lucide-react'
-import { useApp, Compare } from '../../shared/components/ui.jsx'
+import { FileBarChart, ShieldAlert, Info } from 'lucide-react'
+import { useApp, Compare, FoldCard, HowTo } from '../../shared/components/ui.jsx'
 import { fmtJt, fmtRp, fmtN } from '@lacakin/core/data'
 import { PRESETS } from '@lacakin/core/planning'
 import { fmtPct, pct } from '../../shared/utils/util.js'
@@ -16,12 +16,10 @@ export default function Report() {
 
   return (
     <>
-      <div className="banner"><ShieldAlert size={16} /><span><b>Ini keluaran prototipe pada data simulasi, bukan hasil lapangan.</b> Target penghematan 5–10% per pengiriman adalah hipotesis; ukur pada data nyata. Rencana manual di sini adalah asumsi dispatcher berpengalaman, bukan data pelanggan. Untuk bukti dengan keputusan nyata, pakai tab Mode Bayangan.</span></div>
+      <div className="banner rp-b"><ShieldAlert size={16} /><span><b>SIMULASI · keluaran prototipe, bukan hasil lapangan.</b> Bukti dengan keputusan nyata ada di Mode Bayangan.
+        <HowTo label="Selengkapnya">Target penghematan 5–10% per pengiriman adalah hipotesis; ukur pada data nyata. Rencana manual di sini adalah asumsi dispatcher berpengalaman, bukan data pelanggan.</HowTo></span></div>
 
       <DayEnd />
-      <SavingsReport />
-      <AuditTrail />
-      <SolverBench />
 
       <div className="page-title2"><FileBarChart size={16} color="#64748B" /><div><div className="eyebrow">Laporan selisih · skenario {label}</div><div className="ttl">Solver vs rencana manual</div></div></div>
       <div className="grid4">
@@ -31,8 +29,8 @@ export default function Report() {
         <Compare label="Estimasi emisi" manual={m.co2} solver={t.co2} fmt={(n) => fmtN(n)} unit=" kg CO₂e" />
       </div>
 
-      <div className="card">
-        <div className="ch"><div><div className="eyebrow">Rincian</div><div className="ttl">Dari mana selisihnya</div></div></div>
+      <div className="rp-more">Detail</div>
+      <FoldCard id="rincian" icon={Info} eyebrow="Rincian selisih" title="Dari mana selisihnya" meta={`Biaya per order ${fmtPct(pct(t.total / plan.rows.length, m.total / plan.rows.length))} vs manual`}>
         <div className="gr h" style={{ gridTemplateColumns: '1.4fr 1fr 1fr 1fr' }}><span>Komponen</span><span style={{ textAlign: 'right' }}>Manual</span><span style={{ textAlign: 'right' }}>Solver</span><span style={{ textAlign: 'right' }}>Selisih</span></div>
         {[['Biaya operasional', m.cost, t.cost, fmtJt], ['Penalti SLA (nilai harapan)', m.pen, t.pen, fmtJt], ['Biaya per order', m.total / plan.rows.length, t.total / plan.rows.length, fmtRp], ['Order ke vendor', m.nVendor, t.nVendor, (n) => n], ['Jam kendaraan', m.hours, t.hours, (n) => `${fmtN(n, 1)} jam`], ['Pelanggaran constraint', m.violations, t.violations, (n) => n]].map(([k, a, b, f]) => (
           <div className="gr" key={k} style={{ gridTemplateColumns: '1.4fr 1fr 1fr 1fr' }}>
@@ -41,7 +39,10 @@ export default function Report() {
           </div>
         ))}
         <div className="gr" style={{ gridTemplateColumns: '1.4fr 3fr' }}><span>Waktu planning</span><span className="sm">Belum diukur — dibandingkan sebelum dan sesudah pada pilot (dispatcher manual vs peninjauan solver).</span></div>
-      </div>
+      </FoldCard>
+      <SavingsReport />
+      <AuditTrail />
+      <SolverBench />
     </>
   )
 }

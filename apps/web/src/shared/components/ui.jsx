@@ -1,7 +1,47 @@
-import { createContext, useContext } from 'react'
+import { createContext, useContext, useState } from 'react'
+import { LogOut, ChevronDown, Info } from 'lucide-react'
 
 export const Ctx = createContext(null)
 export const useApp = () => useContext(Ctx)
+
+// Baris pengguna di kaki sidebar: siapa yang masuk, perannya, dan tombol keluar.
+export const UserRow = ({ name, role, onLogout, label = 'Keluar' }) => (
+  <div className="me">
+    <span className="av" aria-hidden="true">{(name ?? '?').trim().charAt(0).toUpperCase()}</span>
+    <span className="who"><b>{name}</b><small>{role}</small></span>
+    <button className="out" onClick={onLogout} title={label} aria-label={label}><LogOut size={16} /></button>
+  </div>
+)
+
+// Penjelasan cara hitung atau latar belakang: tertutup sampai diklik, agar halaman kerja tetap ringkas.
+export const HowTo = ({ label = 'Cara hitung', children, className = '' }) => (
+  <details className={`howto ${className}`}>
+    <summary><Info size={13} aria-hidden="true" /> {label}</summary>
+    <div className="howto-b">{children}</div>
+  </details>
+)
+
+// Kartu yang bisa dilipat: judul dan ringkasan satu baris (meta) selalu terlihat, isinya hanya saat dibuka.
+// Status buka/tutup diingat selama sesi (di memori, bukan penyimpanan browser) agar tidak menutup sendiri saat pindah menu.
+const foldMem = new Map()
+export function FoldCard({ id, icon: I, eyebrow, title, meta, actions, defaultOpen = false, className = '', children }) {
+  const [open, setOpen0] = useState(() => (foldMem.has(id) ? foldMem.get(id) : defaultOpen))
+  const setOpen = (v) => { foldMem.set(id, v); setOpen0(v) }
+  return (
+    <section className={`card fold ${open ? 'open' : ''} ${className}`} aria-labelledby={`fold-${id}`}>
+      <div className="ch fold-h">
+        <button type="button" className="fold-t" aria-expanded={open} aria-controls={`fold-b-${id}`} onClick={() => setOpen(!open)}>
+          {I && <I size={16} color="#64748B" aria-hidden="true" />}
+          <span><span className="eyebrow">{eyebrow}</span><span id={`fold-${id}`} className="ttl">{title}</span></span>
+          {meta != null && <span className="fold-meta">{meta}</span>}
+          <ChevronDown size={16} className="fold-ic" aria-hidden="true" />
+        </button>
+        {open && actions}
+      </div>
+      {open && <div id={`fold-b-${id}`} className="fold-b">{children}</div>}
+    </section>
+  )
+}
 
 // Logo Lacakin: burung hantu LAKA gelap, di atas ubin putih agar terbaca di latar navy (sumber: /lacakin-ikon.svg).
 export const Logo = ({ size = 32 }) => (

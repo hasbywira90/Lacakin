@@ -14,7 +14,9 @@ export function useBasemap(containerRef, { center, zoom, onLoad }) {
   const cb = useRef(onLoad); cb.current = onLoad
 
   useEffect(() => {
-    const map = new maplibregl.Map({ container: containerRef.current, style: STYLE, center, zoom, attributionControl: false, maxPitch: 70 })
+    const el = containerRef.current
+    el.dataset.loading = '' // keadaan memuat: ditampilkan lewat CSS sampai ubin pertama selesai digambar
+    const map = new maplibregl.Map({ container: el, style: STYLE, center, zoom, attributionControl: false, maxPitch: 70 })
     mapRef.current = map
     map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: 'Data simulasi' }), 'bottom-right')
     map.on('load', () => {
@@ -24,6 +26,7 @@ export function useBasemap(containerRef, { center, zoom, onLoad }) {
         paint: { 'fill-extrusion-color': '#dde3ea', 'fill-extrusion-height': ['coalesce', ['get', 'render_height'], 6], 'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0], 'fill-extrusion-opacity': 0.9 },
       })
       cb.current?.(map)
+      delete el.dataset.loading
       setReady(true)
     })
     return () => { map.remove(); mapRef.current = null; setReady(false) }
