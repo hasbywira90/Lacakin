@@ -48,3 +48,19 @@ test('perbandingan: selisih = alokasi + urutan, tidak negatif; ringkasan konsist
   assert.throws(() => benchmark({ n: 9 }), /maks 8/)
   assert.ok(BIG >= 1e9)
 })
+
+test('perbaikan alokasi: solver tidak lebih buruk dari rencana manual, dan dekat optimal di kasus kecil', async () => {
+  const D = await import('../src/data/data.js')
+  const { manualPlan, weightedZ, evalPlan } = await import('../src/planning/solver.js')
+  for (const seed of [undefined, 77, 1234]) {
+    const ctx = { orders: D.genOrders(undefined, seed), vehicles: D.VEHICLES, vendors: D.VENDORS }
+    const m = evalPlan(ctx, manualPlan(ctx).assign).totals
+    for (const p of Object.values(PRESETS)) {
+      const t = solve(ctx, p).totals
+      assert.ok(weightedZ(p, t) + t.violations * BIG <= weightedZ(p, m) + m.violations * BIG + 1e-6)
+    }
+  }
+  // sebelum langkah gabung dan tutup rute: rata-rata ±17% (Seimbang, 5 order); sekarang ±4%
+  const s = benchmark({ cases: 12, n: 5 }).summary
+  assert.ok(s.meanGap < 0.08, `rata-rata selisih ${s.meanGap}`)
+})

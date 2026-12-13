@@ -27,7 +27,7 @@ export default function SolverBench() {
     <section className="card sb" aria-labelledby="sb-t">
       <div className="ch"><Gauge size={16} color="#64748B" /><div><div className="eyebrow">Kualitas solver · kasus kecil</div><div id="sb-t" className="ttl">Uji solver vs solusi optimal</div></div>
         {res && <button className="btn right" onClick={csv}><Download size={14} /> Unduh CSV</button>}</div>
-      <p className="sb-note">Solver memakai heuristik (greedy, pindah dan tukar order, urutan stop tetangga terdekat). Di sini hasilnya dibandingkan dengan solusi <b>optimal</b> dari pencarian lengkap: semua alokasi order ke kendaraan dan vendor, dan semua urutan stop, dengan model biaya dan batasan yang sama. Pencarian lengkap hanya mungkin untuk kasus kecil (maks {MAX_ORDERS} order).</p>
+      <p className="sb-note">Solver memakai heuristik: alokasi awal greedy dan dari rencana manual, lalu diperbaiki dengan memindah atau menukar order, menggabungkan beberapa order ke satu kendaraan, dan menutup rute; urutan stop memakai tetangga terdekat. Di sini hasilnya dibandingkan dengan solusi <b>optimal</b> dari pencarian lengkap: semua alokasi order ke kendaraan dan vendor, dan semua urutan stop, dengan model biaya dan batasan yang sama. Pencarian lengkap hanya mungkin untuk kasus kecil (maks {MAX_ORDERS} order).</p>
       <div className="sb-form">
         <label>Jumlah kasus<select value={opt.cases} onChange={(e) => setOpt({ ...opt, cases: Number(e.target.value) })}>{[6, 12, 24].map((x) => <option key={x}>{x}</option>)}</select></label>
         <label>Order per kasus<select value={opt.n} onChange={(e) => setOpt({ ...opt, n: Number(e.target.value) })}>{[5, 6, 7].map((x) => <option key={x}>{x}</option>)}</select></label>
@@ -45,7 +45,7 @@ export default function SolverBench() {
             <div><small>Median · terburuk</small><b>{pctTxt(s.medianGap)} · {pctTxt(s.maxGap)}</b></div>
             <div><small>Dari alokasi · dari urutan stop</small><b>{pctTxt(s.meanAssignGap)} · {pctTxt(s.meanSeqGap)}</b></div>
           </div>
-          {s.meanAssignGap > 0.02 && <p className="sb-note"><b>Cara membaca:</b> sebagian besar selisih datang dari <b>alokasi</b>, bukan urutan stop. Pola yang sering muncul: solver mengirim order ke vendor padahal menggabungkan beberapa order di satu kendaraan sendiri lebih murah, karena langkah perbaikannya hanya memindah satu order sekaligus dan biaya tetap harian kendaraan membuat langkah pertama selalu tampak lebih mahal.</p>}
+          <p className="sb-note"><b>Cara membaca:</b> selisih dari <b>alokasi</b> berarti order ditaruh di kendaraan atau vendor yang kurang tepat; selisih dari <b>urutan stop</b> berarti rutenya bisa disusun lebih pendek. Kasus dengan selisih besar biasanya butuh memindah seluruh rute ke kendaraan lain sekaligus, langkah yang tidak dicoba solver agar tetap cepat pada 30–60 order.</p>
           {s.infeasible > 0 && <p className="sb-note">{s.infeasible} kasus tidak punya solusi yang memenuhi semua batasan; tidak dihitung dalam selisih.</p>}
           <div className="sb-rows">
             <div className="sb-r h"><span>Kasus</span><span>Z solver</span><span>Z optimal</span><span>Selisih</span><span>Alokasi</span><span>Waktu</span></div>

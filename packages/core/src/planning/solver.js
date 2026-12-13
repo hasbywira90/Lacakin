@@ -145,16 +145,71 @@ export function evalPlan(ctx, assign, optimizeSeq = true) {
 }
 const Z = (w, t) => w.a * t.cost + w.b * t.hours * K.vot + w.g * t.co2 * K.co2Shadow + w.d * t.pen + (w.r ?? 0) * (t.rel ?? 0)
 
-// ---- Solver: greedy + local search (pindah & tukar), multi-start; `seeds` = rencana awal tambahan ----
+// ---- Solver: greedy + local search, multi-start; `seeds` = rencana awal tambahan ----
+// Langkah perbaikan: pindah satu order, tukar dua order, GABUNG (beberapa order sekaligus ke satu kendaraan) dan
+// TUTUP RUTE (semua order satu kendaraan dipindah). Dua yang terakhir perlu karena biaya tetap harian kendaraan:
+// memindah satu order ke kendaraan yang belum dipakai hampir selalu tampak lebih mahal, walau memindah beberapa
+// order sekaligus lebih murah. Diukur terhadap solusi optimal di benchmark.js.
+export const CONSOLIDATE = { near: 6, maxAdd: 12 } // kandidat terdekat yang dicoba per langkah; order tambahan maks per gabung
 export function solve(ctx, w, seeds = []) {
   const resources = [...ctx.vehicles.map((v) => v.id), ...ctx.vendors.map((v) => v.id)]
   const score = (a) => { const e = evalPlan(ctx, a); return { e, z: Z(w, e.totals) + e.totals.violations * 1e9 } }
+  const env = envOf(ctx)
+  // GABUNG: bangun himpunan order untuk kendaraan v satu per satu (pilih kandidat terdekat yang paling menurunkan
+  // skor, walau sementara naik), lalu terima awalan terbaik bila lebih baik dari rencana sekarang
+  const consolidate = (assign, cur) => {
+    let improved = false
+    for (const v of ctx.vehicles) {
+      const base = { ...assign }
+      const pts = [hubPos(v.hub), ...ctx.orders.filter((o) => base[o.id] === v.id).map(zonePos)]
+      let pool = ctx.orders.filter((o) => base[o.id] !== v.id)
+      let bestPrefix = null, bestZ = cur.z
+      const trial = { ...base }
+      let load = ctx.orders.filter((o) => base[o.id] === v.id).reduce((x, o) => x + o.kg, 0)
+      for (let step = 0; step < CONSOLIDATE.maxAdd && pool.length; step++) {
+        const near = pool.filter((o) => load + o.kg <= v.capKg)
+          .map((o) => ({ o, d: Math.min(...pts.map((p) => env.km(p, zonePos(o)))) }))
+          .sort((x, y) => x.d - y.d).slice(0, CONSOLIDATE.near)
+        if (!near.length) break
+        let pick = null
+        for (const { o } of near) {
+          const keep = trial[o.id]; trial[o.id] = v.id
+          const sc = score(trial)
+          if (!pick || sc.z < pick.s.z) pick = { o, s: sc }
+          trial[o.id] = keep
+        }
+        trial[pick.o.id] = v.id; load += pick.o.kg; pts.push(zonePos(pick.o)); pool = pool.filter((o) => o !== pick.o)
+        if (pick.s.z < bestZ - 1) { bestZ = pick.s.z; bestPrefix = { assign: { ...trial }, s: pick.s } }
+      }
+      if (bestPrefix) { Object.assign(assign, bestPrefix.assign); cur = bestPrefix.s; improved = true }
+    }
+    return { cur, improved }
+  }
+  // TUTUP RUTE: pindahkan semua order satu kendaraan, satu per satu ke sumber daya lain terbaik
+  const closeRoute = (assign, cur) => {
+    let improved = false
+    for (const v of ctx.vehicles) {
+      const mine = ctx.orders.filter((o) => assign[o.id] === v.id)
+      if (!mine.length) continue
+      const trial = { ...assign }
+      let s = null
+      for (const o of mine) {
+        let bz = Infinity, br = null
+        for (const r of resources) { if (r === v.id) continue; trial[o.id] = r; const sc = score(trial); if (sc.z < bz) { bz = sc.z; br = r; s = sc } }
+        trial[o.id] = br
+        if (br === null) break
+      }
+      s = score(trial)
+      if (s.z < cur.z - 1) { Object.assign(assign, trial); cur = s; improved = true }
+    }
+    return { cur, improved }
+  }
   const orderings = [
     [...ctx.orders].sort((a, b) => b.kg - a.kg),
     [...ctx.orders].sort((a, b) => a.deadline - b.deadline || b.kg - a.kg),
   ]
-  const search = (assign, seq) => {
-    let cur = score(assign)
+  // tahap 1 (klasik): pindah satu order dan tukar dua order, sampai 3 putaran
+  const classic = (assign, seq, cur) => {
     for (let pass = 0; pass < 3; pass++) {
       let improved = false
       for (const o of seq) { // pindah satu order
@@ -176,6 +231,18 @@ export function solve(ctx, w, seeds = []) {
       }
       if (!improved) break
     }
+    return cur
+  }
+  // tahap 2 baru dijalankan dari hasil tahap 1, dan hanya menerima perbaikan: hasil tidak pernah lebih buruk dari
+  // local search klasik dengan titik awal yang sama
+  const search = (assign, seq) => {
+    let cur = classic(assign, seq, score(assign))
+    for (let round = 0; round < 3; round++) {
+      let improved = false
+      for (const step of [consolidate, closeRoute]) { const r = step(assign, cur); cur = r.cur; improved ||= r.improved }
+      if (!improved) break
+      cur = classic(assign, seq, cur)
+    }
     return { z: cur.z, assign: { ...assign } }
   }
   let best = null
@@ -189,7 +256,8 @@ export function solve(ctx, w, seeds = []) {
     }
     consider(search(assign, seq))
   }
-  for (const sd of seeds) consider(search({ ...sd }, orderings[0]))
+  // titik awal tambahan: rencana manual (order ke kendaraan di hub asalnya), sering dekat dengan pengelompokan yang baik
+  for (const sd of [manualPlan(ctx).assign, ...seeds]) consider(search({ ...sd }, orderings[0]))
   return finish(ctx, best.assign, true)
 }
 
