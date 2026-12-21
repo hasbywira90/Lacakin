@@ -60,4 +60,55 @@ export async function table(env, points, fetchFn = fetch) {
   const unreachable = km.reduce((s, row, i) => s + row.filter((v, j) => i !== j && v == null).length, 0)
   return { source: 'OSRM', host: st.host, ts: now, km, unreachable }
 }
-export const _clearCache = () => cache.clear()
+export const _clearCache = () => { cache.clear(); geoCache?.clear() }
+
+// ---- bentuk jalan per ruas (Route service), untuk menggambar rute dan menggerakkan kendaraan menyusuri jalan ----
+export const MAX_LEGS = 200
+const geoCache = new Map() // "a>b" -> { t, line: [[lat, lng], ...] | null }
+const GEO_MAX = 5000
+
+// respons Route service -> [[lat, lng], ...]; titik yang berjarak < ±10 m dari titik sebelumnya dibuang agar ringan
+export function parseRouteLine(json) {
+  const c = json?.code === 'Ok' ? json.routes?.[0]?.geometry?.coordinates : null
+  if (!Array.isArray(c) || c.length < 2) return null
+  const out = []
+  for (const [lng, lat] of c) {
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null
+    const p = [+lat.toFixed(5), +lng.toFixed(5)], q = out[out.length - 1]
+    if (!q || Math.abs(q[0] - p[0]) + Math.abs(q[1] - p[1]) > 0.0001) out.push(p)
+  }
+  const last = [+c[c.length - 1][1].toFixed(5), +c[c.length - 1][0].toFixed(5)]
+  if (out.length < 2 || out[out.length - 1][0] !== last[0] || out[out.length - 1][1] !== last[1]) out.push(last)
+  return out
+}
+
+// legs: [[[lat, lng], [lat, lng]], ...]. Hasil lines sejajar dengan legs; null = tidak ada jalan (gambar garis lurus).
+export async function geometry(env, legs, fetchFn = fetch) {
+  const st = routingStatus(env)
+  if (!st.enabled) throw fail(503, 'ROUTING_URL belum diisi di apps/api/.env; rute digambar garis lurus')
+  if (!Array.isArray(legs)) throw fail(400, 'legs harus berupa larik [[[lat, lng], [lat, lng]], ...]')
+  if (legs.length > MAX_LEGS) throw fail(413, `terlalu banyak ruas (maks ${MAX_LEGS} per panggilan)`)
+  const ok = (p) => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1]) && Math.abs(p[0]) <= 90 && Math.abs(p[1]) <= 180
+  if (!legs.every((l) => Array.isArray(l) && l.length === 2 && ok(l[0]) && ok(l[1]))) throw fail(400, 'setiap ruas harus [[lat, lng], [lat, lng]]')
+  const base = env.ROUTING_URL.replace(/\/$/, ''), profile = encodeURIComponent(st.profile), now = Date.now()
+  const lines = new Array(legs.length).fill(null)
+  let i = 0, failed = 0
+  const one = async (n) => {
+    const [a, b] = legs[n], k = `${key(a)}>${key(b)}`, hit = geoCache.get(k)
+    if (hit && now - hit.t < TTL) { lines[n] = hit.line; return }
+    if (key(a) === key(b)) { lines[n] = [a, b]; return }
+    let line = null
+    try {
+      const res = await fetchFn(`${base}/route/v1/${profile}/${a[1]},${a[0]};${b[1]},${b[0]}?overview=full&geometries=geojson&steps=false`, { signal: AbortSignal.timeout(15000) })
+      if (res.status === 429) throw fail(429, 'Mesin rute menolak karena terlalu banyak permintaan; coba lagi nanti')
+      line = res.ok ? parseRouteLine(await res.json().catch(() => null)) : null
+    } catch (e) { if (e.status === 429) throw e; failed++; return } // gagal jaringan: jangan di-cache
+    if (geoCache.size >= GEO_MAX) geoCache.delete(geoCache.keys().next().value)
+    geoCache.set(k, { t: now, line })
+    lines[n] = line
+  }
+  const worker = async () => { while (i < legs.length) await one(i++) }
+  await Promise.all(Array.from({ length: Math.min(6, legs.length) }, worker))
+  if (failed === legs.length && legs.length) throw fail(502, 'Mesin rute tidak bisa dihubungi')
+  return { source: 'OSRM', host: st.host, ts: now, lines }
+}

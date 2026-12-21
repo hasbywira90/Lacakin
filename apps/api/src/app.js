@@ -20,7 +20,7 @@ import { knowledgeRoutes } from './modules/knowledge/knowledge.routes.js'
 import { visionRoutes } from './modules/vision/vision.routes.js'
 import { weatherRoutes } from './modules/weather/weather.routes.js'
 import { trafficRoutes } from './modules/traffic/traffic.routes.js'
-import { routingRoutes } from './modules/routing/routing.routes.js'
+import { routingRoutes, routeGeometryRoutes } from './modules/routing/routing.routes.js'
 import { liveRoutes } from './modules/live/live.routes.js'
 import { teamRoutes } from './modules/team/team.routes.js'
 
@@ -40,6 +40,7 @@ export function createApp(env, { db, serveDir = null } = {}) {
   // ---- semua /api di bawah ini butuh sesi ----
   app.use('/api', requireSession(db))
   app.use('/api/live', liveRoutes(db)) // dispatcher, driver, dan CS; isi disaring menurut role
+  app.use('/api/route', routeGeometryRoutes(env)) // bentuk jalan: dispatcher dan driver
 
   // ---- konsol dispatcher: driver dan CS ditolak (403) ----
   app.use('/api', requireRole('dispatcher'))

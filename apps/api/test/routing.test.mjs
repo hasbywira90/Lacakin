@@ -49,3 +49,22 @@ test('routing: lebih dari satu blok dipecah dengan sources/destinations; jawaban
   await assert.rejects(table(E, pts.slice(0, 3), bad), (e) => e.status === 502)
   assert.equal(parseTable({ code: 'Ok', distances: [[0, null], [1500, 0]] }, 2, 2)[0][1], null)
 })
+
+// ---- bentuk jalan per ruas ----
+const R2 = await import('../src/modules/routing/routing.service.js')
+test('geometry: bentuk jalan OSRM dibaca, di-cache, dan dikembalikan sejajar ruas', async () => {
+  R2._clearCache?.()
+  let calls = 0
+  const fake = async (url) => {
+    calls++
+    assert.match(url, /\/route\/v1\/driving\/106\.8,-6\.2;106\.9,-6\.3\?overview=full&geometries=geojson/)
+    return { ok: true, status: 200, json: async () => ({ code: 'Ok', routes: [{ geometry: { coordinates: [[106.8, -6.2], [106.80001, -6.20001], [106.85, -6.21], [106.9, -6.3]] } }] }) }
+  }
+  const env = { ROUTING_URL: 'http://osrm.test' }
+  const r = await R2.geometry(env, [[[-6.2, 106.8], [-6.3, 106.9]]], fake)
+  assert.deepEqual(r.lines[0], [[-6.2, 106.8], [-6.21, 106.85], [-6.3, 106.9]]) // titik yang terlalu rapat dibuang
+  await R2.geometry(env, [[[-6.2, 106.8], [-6.3, 106.9]]], fake)
+  assert.equal(calls, 1)
+  await assert.rejects(() => R2.geometry({}, []), (e) => e.status === 503)
+  await assert.rejects(() => R2.geometry(env, [[[-6.2, 106.8]]]), (e) => e.status === 400)
+})

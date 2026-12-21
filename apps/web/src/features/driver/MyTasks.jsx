@@ -6,6 +6,7 @@ import { setAck, postDriver, clearDriver, createTicket, addMessage, postScan, po
 import { useShared } from '../../shared/hooks/useShared.js'
 import Thread, { fmtWhen } from '../../shared/components/Thread.jsx'
 import { useBasemap, maplibregl } from '../../shared/map/useBasemap.js'
+import { useRoadLines } from '../../shared/map/useRoadLines.js'
 
 const PHASE = { idle: 'Belum mulai', drive: 'Menuju stop', service: 'Bongkar', return: 'Kembali ke hub', done: 'Selesai' }
 const SPEEDS = [[60, '1 mnt/dtk'], [300, '5 mnt/dtk'], [900, '15 mnt/dtk']]
@@ -16,7 +17,10 @@ export default function MyTasks({ me, onStatus }) {
   const plan = useShared('plan')
   const route = plan?.routes?.find((r) => r.id === me.vehicle) ?? null
   const approved = !!plan?.approved && !!route
-  const tr = useMemo(() => (route ? buildTrack({ kind: 'own', id: route.id, path: route.path, seq: route.seq, km: 0 }, {}, route.id) : null), [route])
+  // simulasi posisi menyusuri jalan (bentuk jalan dari mesin rute; garis lurus bila tidak tersedia)
+  const legs = useMemo(() => (route ? route.path.slice(0, -1).map((p, i) => [p, route.path[i + 1]]) : []), [route])
+  const road = useRoadLines(legs)
+  const tr = useMemo(() => (route ? buildTrack({ kind: 'own', id: route.id, path: route.path, seq: route.seq, km: 0 }, {}, route.id, road.lineOf) : null), [route, road.lineOf])
 
   const [job, setJob] = useState({ mode: null, phase: 'idle', stopIdx: 0 })
   const [gps, setGps] = useState({ state: 'idle', msg: '', acc: null })
@@ -54,7 +58,7 @@ export default function MyTasks({ me, onStatus }) {
   const wrap = useRef(null)
   const markers = useRef([])
   const youRef = useRef(null)
-  const { mapRef, ready } = useBasemap(wrap, { center: COMPANY.driverCenter, zoom: COMPANY.driverZoom })
+  const { mapRef, ready } = useBasemap(wrap, { center: COMPANY.center, zoom: 11 })
 
   const stopSharing = () => {
     if (watch.current != null) { navigator.geolocation.clearWatch(watch.current); watch.current = null }
@@ -162,6 +166,11 @@ export default function MyTasks({ me, onStatus }) {
     })
     map.fitBounds(b, { padding: 50, duration: 0, maxZoom: 13 })
   }, [ready, route, mapRef])
+  // garis rute menyusuri jalan begitu bentuk jalan tersedia (tanpa mengubah posisi kamera)
+  useEffect(() => {
+    if (!ready || !tr) return
+    mapRef.current.getSource('my-route')?.setData({ type: 'FeatureCollection', features: [{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: tr.path.map(lnglat) } }] })
+  }, [ready, tr, mapRef])
 
   useEffect(() => {
     if (!ready) return
