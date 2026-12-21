@@ -3,7 +3,7 @@ import { History, FileUp, FileDown, Play, Square, TriangleAlert, ShieldCheck, In
 import { useApp, FoldCard, HowTo } from '../../shared/components/ui.jsx'
 import { fmtJt, fmtRp, fmtN } from '@lacakin/core/data'
 import { PRESETS, routePoints, fetchRoadKm } from '@lacakin/core/planning'
-import { parseHistory, backtestDay, summarizeBacktest, backtestCsv, sampleHistoryCsv, VERDICT, BT, dayStamp } from '@lacakin/core/pilot'
+import { parseHistory, backtestDay, summarizeBacktest, backtestCsv, VERDICT, BT, dayStamp } from '@lacakin/core/pilot'
 import { downloadText } from '../../shared/utils/util.js'
 import { templateSpecs } from '@lacakin/core/ingest'
 import { TemplateButtons, UploadNote, useTableUpload } from '../../shared/components/TableFile.jsx'
@@ -65,7 +65,6 @@ export default function Backtest() {
           <button className="btn primary" onClick={() => fileRef.current?.click()} disabled={run?.status === 'jalan'}><FileUp size={14} /> Unggah riwayat</button>
           <input ref={fileRef} type="file" accept={TABLE_ACCEPT} hidden onChange={(e) => { onFile(e.target.files[0]); e.target.value = '' }} />
           <TemplateButtons spec={tplSpec} />
-          <button className="btn" onClick={() => load(sampleHistoryCsv({ vehicles, vendors }), 'Riwayat contoh 20 hari kerja', true)} disabled={run?.status === 'jalan'}>Isi riwayat contoh (simulasi)</button>
           {hist && run?.status !== 'jalan' && <button className="btn" onClick={() => { setHist(null); setRun(null) }}><Trash2 size={14} /> Hapus</button>}
         </div>
         <UploadNote note={up.note} />

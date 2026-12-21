@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { Scale, Lock, CheckCircle2, Info, Plus, Minus, Navigation, Box, Layers, Warehouse, ChevronLeft, ChevronRight, ChevronDown, ChevronUp } from 'lucide-react'
+import { Scale, Lock, CheckCircle2, Info, Plus, Minus, Navigation, Box, Layers, Warehouse, ChevronLeft, ChevronRight, ChevronDown, ChevronUp, TrafficCone } from 'lucide-react'
 import { useApp, Logo } from '../../shared/components/ui.jsx'
 import { COMPANY, HUBS, orderPos, fmtJt, fmtN, fmtJam } from '@lacakin/core/data'
 import { PRESETS } from '@lacakin/core/planning'
 import { fmtPct, pct } from '../../shared/utils/util.js'
 import { useBasemap, maplibregl } from '../../shared/map/useBasemap.js'
+import { useTrafficLayer } from '../../shared/map/useTrafficLayer.js'
 import CctvPanel from '../cctv/CctvPanel.jsx'
 import PredictRoutes from './PredictRoutes.jsx'
 
@@ -24,6 +25,8 @@ export default function Plan() {
   const [selRoute, setSelRoute] = useState(null) // satu kendaraan yang disorot
   const [cctvHub, setCctvHub] = useState(null)
   const { mapRef, ready, threeD, setThreeD } = useBasemap(wrap, { center: COMPANY.center, zoom: COMPANY.zoom })
+  const [trafficOn, setTrafficOn] = useState(false) // lalu lintas langsung (TomTom lewat server)
+  useTrafficLayer(mapRef, ready, trafficOn, 'plan-vendor')
 
   const cur = plan || P.scen.seimbang || null
   const vehColor = useMemo(() => Object.fromEntries((cur?.routes ?? []).map((r, i) => [r.id, COLORS[i % COLORS.length]])), [cur])
@@ -150,6 +153,7 @@ export default function Plan() {
         <div className="grp">
           <button className={threeD ? 'on' : ''} onClick={() => setThreeD(!threeD)} aria-label="3D"><Box size={15} /></button>
           <button className={routesOn ? 'on' : ''} onClick={() => setRoutesOn(!routesOn)} aria-label="Tampilkan semua rute" title="Semua rute sekaligus"><Layers size={15} /></button>
+          <button className={trafficOn ? 'on' : ''} onClick={() => setTrafficOn(!trafficOn)} aria-pressed={trafficOn} aria-label="Lalu lintas langsung" title="Lalu lintas langsung (hijau lancar, merah macet)"><TrafficCone size={15} /></button>
         </div>
       </div>
 
@@ -180,7 +184,7 @@ export default function Plan() {
             {staleUsed.length > 0 && <> {staleUsed.map((v) => v.name).join(', ')} memakai tarif usang; konfirmasi dulu.</>}
             {t.violations > 0 && <> Ada {t.violations} pelanggaran constraint — ditandai, bukan dihitung diam-diam.</>}
             {wNow.r > 0 && <> Penalti keandalan vendor aktif (bobot {wNow.r}): biaya vendor × (100 − skor) ÷ 100 × {wNow.r}, {Object.values(S.vendorScores).map((s) => `${S.vendors.find((v) => v.id === s.vendorId)?.name.replace(/^Vendor /, '')} ${s.score != null ? `skor ${s.score}` : 'data belum cukup (tanpa penalti)'}`).join(', ')}.</>}
-            {sameAll && <> Di data contoh ketiga skenario menghasilkan rencana sama; ubah bobot untuk melihat trade-off.</>}
+            {sameAll && <> Di data ini ketiga skenario menghasilkan rencana sama; ubah bobot untuk melihat trade-off.</>}
           </p>
           <p className="fine"><Info size={10} style={{ verticalAlign: -1 }} /> Angka dari solver. Teks dari templat (LLM belum dipasang). Manual = asumsi dispatcher berpengalaman: armada sendiri di hub asal selama muat dan tepat waktu, sisanya vendor layak termurah.</p>
           <PredictRoutes />

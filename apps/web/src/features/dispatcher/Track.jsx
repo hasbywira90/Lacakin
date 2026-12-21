@@ -5,8 +5,10 @@ import { useApp } from '../../shared/components/ui.jsx'
 import { COMPANY, HUBS, fmtN, fmtJam } from '@lacakin/core/data'
 import { isFresh } from '@lacakin/core/store'
 import { buildTrack, trackAt, fmtClock } from '@lacakin/core/planning'
-import { camsAlongRoute, setWxDemo, isWxDemo, SEV_COLOR, LEVELS as TLEVELS } from '@lacakin/core/conditions'
+import { camsAlongRoute, SEV_COLOR, LEVELS as TLEVELS } from '@lacakin/core/conditions'
 import { useBasemap, maplibregl } from '../../shared/map/useBasemap.js'
+import { useTrafficLayer, INCIDENT_LABEL } from '../../shared/map/useTrafficLayer.js'
+import { useRoadLines, planLegs } from '../../shared/map/useRoadLines.js'
 import CctvPanel from '../cctv/CctvPanel.jsx'
 import { useWeather } from '../../shared/hooks/useWeather.js'
 import { useVision } from '../../shared/hooks/useVision.js'
@@ -58,6 +60,7 @@ export default function Track() {
   const [cctvHub, setCctvHub] = useState(null)
   const [routeCctv, setRouteCctv] = useState(null)
   const [wxOn, setWxOn] = useState(true)
+  const [liveOn, setLiveOn] = useState(true) // lapisan lalu lintas langsung (warna jalan + insiden)
   const [cvOn, setCvOn] = useState(true)
   const [ptab, setPtab] = useState('trip')
   const last = useRef(performance.now())
@@ -74,13 +77,16 @@ export default function Track() {
     return () => clearInterval(i)
   }, [playing, sp])
 
+  // bentuk jalan tiap ruas dari OSRM: kendaraan dan rute menyusuri jalan (garis lurus bila mesin rute tidak ada)
+  const legs = useMemo(() => planLegs(plan), [plan])
+  const road = useRoadLines(legs)
   const tracks = useMemo(() => {
     if (!plan) return []
     const byId = Object.fromEntries(orders.map((o) => [o.id, o]))
-    const own = plan.routes.filter((r) => r.seq.length).map((r) => ({ ...buildTrack(r, byId, r.id), cat: VEHICLES.find((v) => v.id === r.id)?.type ?? 'CDE' }))
-    const ven = plan.vendorTrips.map((r) => ({ ...buildTrack(r, byId, VENDORS.find((v) => v.id === r.id)?.name?.replace(/^Vendor /, '') + ' · ' + r.orderId), cat: 'vendor' }))
+    const own = plan.routes.filter((r) => r.seq.length).map((r) => ({ ...buildTrack(r, byId, r.id, road.lineOf), cat: VEHICLES.find((v) => v.id === r.id)?.type ?? 'CDE' }))
+    const ven = plan.vendorTrips.map((r) => ({ ...buildTrack(r, byId, VENDORS.find((v) => v.id === r.id)?.name?.replace(/^Vendor /, '') + ' · ' + r.orderId, road.lineOf), cat: 'vendor' }))
     return [...own, ...ven]
-  }, [plan, orders, VEHICLES, VENDORS])
+  }, [plan, orders, VEHICLES, VENDORS, road.lineOf])
 
   // posisi: simulasi dari jadwal rencana, kecuali driver kendaraan itu sedang online (GPS ponsel atau simulasi driver)
   const PH = { idle: 'wait', drive: 'drive', service: 'service', return: 'return', done: 'done' }
@@ -113,9 +119,9 @@ export default function Track() {
 
   // ---- cuaca & banjir: data bersama (@lacakin/core/conditions), satu sumber gagal tidak mematikan yang lain ----
   const wx = useWeather()
-  const [wxDemoOn, setWxDemoOn] = useState(isWxDemo())
   const cv = useVision()
   const tf = useTraffic()
+  const inc = useTrafficLayer(mapRef, ready, liveOn, 'routes-all')
   const jam = useMemo(() => tf.items.filter((t) => t.level !== 'lancar').sort((a, b) => a.ratio - b.ratio), [tf.items])
 
   const wet = useMemo(() => wx.rain.filter((r) => r.level).sort((a, b) => b.rate - a.rate), [wx.rain])
@@ -207,7 +213,7 @@ export default function Track() {
   useEffect(() => {
     if (!ready) return
     const map = mapRef.current
-    map.getSource('routes-all')?.setData({ type: 'FeatureCollection', features: tracks.map((tr) => ({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: (tr.route.kind === 'own' ? tr.route.path : [tr.route.path[0], tr.route.path[1], tr.route.path[0]]).map(lnglat) } })) })
+    map.getSource('routes-all')?.setData({ type: 'FeatureCollection', features: tracks.map((tr) => ({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: tr.path.map(lnglat) } })) })
     for (const l of ['routes-all']) map.setLayoutProperty(l, 'visibility', routesOn ? 'visible' : 'none')
   }, [ready, tracks, routesOn, mapRef])
 
@@ -230,7 +236,7 @@ export default function Track() {
     const map = mapRef.current
     const f = (c) => ({ type: 'FeatureCollection', features: c })
     if (!cur) { for (const id of ['route-sel', 'trail-sel', 'stops-sel']) map.getSource(id)?.setData(f([])); return }
-    const path = cur.tr.route.kind === 'own' ? cur.tr.route.path : [cur.tr.route.path[0], cur.tr.route.path[1], cur.tr.route.path[0]]
+    const path = cur.tr.path
     map.getSource('route-sel')?.setData(f([{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: path.map(lnglat) } }]))
     map.getSource('trail-sel')?.setData(f(cur.s.trail.length > 1 ? [{ type: 'Feature', properties: { c: colorOf(cur.s) }, geometry: { type: 'LineString', coordinates: cur.s.trail.map(lnglat) } }] : []))
     map.getSource('stops-sel')?.setData(f(cur.s.stops.map((st, i) => ({ type: 'Feature', properties: { n: String(i + 1), c: st.status === 'done' ? '#15803D' : st.slack < 0 ? RISK : '#334155' }, geometry: { type: 'Point', coordinates: lnglat(cur.tr.route.kind === 'own' ? cur.tr.route.path[i + 1] : cur.tr.route.path[1]) } }))))
@@ -307,7 +313,7 @@ export default function Track() {
       {open ? (
         <aside className="fp">
           <div className="fp-head">
-            <p className="fp-meta" style={{ margin: 0 }}>{tracks.length} perjalanan · {live.filter(active).length} di jalan · {risky} berisiko · {live.filter((x) => x.s.driverLive).length} driver</p>
+            <p className="fp-meta" style={{ margin: 0 }}>{tracks.length} perjalanan · {live.filter(active).length} di jalan · {risky} berisiko · {live.filter((x) => x.s.driverLive).length} driver{road.status === 'loading' ? ' · memuat bentuk jalan…' : road.status === 'off' || road.status === 'error' ? ' · rute digambar lurus (mesin rute tidak tersedia)' : ''}</p>
             <button className="iconbtn" onClick={() => setOpen(false)} aria-label="Tutup panel"><ChevronLeft size={16} /></button>
           </div>
           <div className="fp-tabs" role="tablist">
@@ -389,10 +395,6 @@ export default function Track() {
             {ptab === 'wx' && <>
           <div className="fp-sec"><span>Lapisan di peta</span><button className={`fp-all ${wxOn ? '' : 'off'}`} onClick={() => setWxOn(!wxOn)}>{wxOn ? 'Tampil' : 'Tersembunyi'}</button></div>
           <div className="wxbox">
-            <div className="cv-bar">
-              <button className={`btn ${wxDemoOn ? 'primary' : ''}`} aria-pressed={wxDemoOn} onClick={() => { setWxDemo(!wxDemoOn); setWxDemoOn(!wxDemoOn) }}><CloudRain size={13} /> {wxDemoOn ? 'Demo hujan & banjir: aktif' : 'Coba demo hujan & banjir'}</button>
-            </div>
-            {wx.demo && <div className="cv-sim"><TriangleAlert size={12} /> SIMULASI: titik hujan dan banjir di bawah dibuat untuk demo, bukan cuaca nyata di {COMPANY.region}.</div>}
             {wx.loading ? <div className="fine">Memuat data cuaca…</div> : <>
               <div className="wxsum">
                 <span><CloudRain size={13} /> <b>{wet.length}</b> titik hujan</span>
@@ -400,7 +402,15 @@ export default function Track() {
               </div>
               {wet.slice(0, 5).map((r) => <div className="wxrow" key={r.id}><i style={{ background: r.level.color }} /><b>{r.name}</b><span>{r.level.label}{r.thunder ? ' · petir' : ''}</span></div>)}
               {!wet.length && !wx.errs.includes('Hujan (Open-Meteo)') && <div className="fine">Tidak ada hujan di titik yang dipantau.</div>}
-              <div className="fp-sec"><span>Lalu lintas langsung</span></div>
+              <div className="fp-sec"><span>Lalu lintas langsung di peta</span><button className={`fp-all ${liveOn ? '' : 'off'}`} onClick={() => setLiveOn(!liveOn)}>{liveOn ? 'Tampil' : 'Tersembunyi'}</button></div>
+              {liveOn && <>
+                <div className="tf-legend"><i className="g" />Lancar<i className="o" />Padat<i className="r" />Macet<i className="d" />Macet parah</div>
+                {inc.status === 'off' && <div className="fine">Belum aktif: server belum punya kunci API lalu lintas (TRAFFIC_API_KEY).</div>}
+                {inc.status === 'error' && <div className="wxerr">Insiden gagal dimuat: {inc.error}</div>}
+                {inc.status === 'zoom' && <div className="fine">Perbesar peta untuk melihat insiden (kecelakaan, penutupan, pekerjaan jalan).</div>}
+                {inc.status === 'ok' && <div className="fine"><b>{inc.items.length}</b> insiden di area peta{inc.items.length ? `: ${Object.entries(inc.items.reduce((a, x) => ({ ...a, [x.kind]: (a[x.kind] ?? 0) + 1 }), {})).map(([k, n]) => `${n} ${INCIDENT_LABEL[k].toLowerCase()}`).join(', ')}` : ''}. Sumber TomTom, diperbarui tiap 2 menit.</div>}
+              </>}
+              <div className="fp-sec"><span>Titik pantau (untuk prediksi)</span></div>
               {tf.status === 'loading' && <div className="fine">Memuat lalu lintas…</div>}
               {tf.status === 'off' && <div className="fine">Belum aktif: server belum punya kunci API lalu lintas (TRAFFIC_API_KEY). Tidak ada angka yang dikarang; prediksi memakai cuaca dan CCTV saja.</div>}
               {tf.status === 'error' && <div className="wxerr">Lalu lintas gagal dimuat: {tf.error}</div>}
@@ -420,14 +430,12 @@ export default function Track() {
           <div className="fp-sec"><span>Lapisan di peta</span><button className={`fp-all ${cvOn ? '' : 'off'}`} onClick={() => setCvOn(!cvOn)}>{cvOn ? 'Tampil' : 'Tersembunyi'}</button></div>
           <div className="wxbox">
             <div className="cv-bar">
-              <button className="btn primary" disabled={cv.scanning || cv.demo} onClick={cv.scanNow}>{cv.scanning ? <><Loader size={13} className="spin" /> Memindai…</> : <><ScanEye size={13} /> Pindai CCTV</>}</button>
-              <label><input type="checkbox" checked={cv.auto} disabled={cv.demo} onChange={(e) => cv.setAuto(e.target.checked)} /> Auto 10 mnt</label>
-              <label className="demo"><input type="checkbox" checked={cv.demo} onChange={(e) => cv.setDemo(e.target.checked)} /> Mode demo (simulasi)</label>
+              <button className="btn primary" disabled={cv.scanning} onClick={cv.scanNow}>{cv.scanning ? <><Loader size={13} className="spin" /> Memindai…</> : <><ScanEye size={13} /> Pindai CCTV</>}</button>
+              <label><input type="checkbox" checked={cv.auto} onChange={(e) => cv.setAuto(e.target.checked)} /> Auto 10 mnt</label>
             </div>
-            {cv.demo && <div className="cv-sim"><TriangleAlert size={12} /> SIMULASI: kejadian di bawah dibuat untuk demo, bukan hasil deteksi.</div>}
-            <div className="wxsum"><span><ScanEye size={13} /> <b>{cv.items.length}</b> kamera terbaca</span><span><TriangleAlert size={13} /> <b>{cv.flagged.length}</b> macet / ada kejadian</span>{!cv.demo && cv.offline.length > 0 && <span>{cv.offline.length} offline</span>}</div>
+            <div className="wxsum"><span><ScanEye size={13} /> <b>{cv.items.length}</b> kamera terbaca</span><span><TriangleAlert size={13} /> <b>{cv.flagged.length}</b> macet / ada kejadian</span>{cv.offline.length > 0 && <span>{cv.offline.length} offline</span>}</div>
             {cv.err && <div className="wxerr">Gagal: {cv.err}</div>}
-            {!cv.demo && !cv.ts && !cv.items.length && !cv.scanning && <div className="fine">Belum ada hasil. Klik "Pindai CCTV" untuk mengambil frame dari kamera dan menganalisisnya (±15 detik).</div>}
+            {!cv.ts && !cv.items.length && !cv.scanning && <div className="fine">Belum ada hasil. Klik "Pindai CCTV" untuk mengambil frame dari kamera dan menganalisisnya (±15 detik).</div>}
             {[...cv.items].sort((a, b) => ['rendah', 'sedang', 'tinggi'].indexOf(b.info.sev) - ['rendah', 'sedang', 'tinggi'].indexOf(a.info.sev)).map((r) => (
               <div className="cv-row" key={r.id}>
                 <button className="cv-main" onClick={() => mapRef.current?.flyTo({ center: [r.lng, r.lat], zoom: 14, duration: 800, padding: { left: open ? 380 : 0 } })}>

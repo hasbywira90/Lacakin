@@ -18,7 +18,7 @@ export function useBasemap(containerRef, { center, zoom, onLoad }) {
     el.dataset.loading = '' // keadaan memuat: ditampilkan lewat CSS sampai ubin pertama selesai digambar
     const map = new maplibregl.Map({ container: el, style: STYLE, center, zoom, attributionControl: false, maxPitch: 70 })
     mapRef.current = map
-    map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: 'Data simulasi' }), 'bottom-right')
+    map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: 'Lalu lintas © TomTom' }), 'bottom-right')
     map.on('load', () => {
       map.addLayer({
         id: 'bld3d', type: 'fill-extrusion', source: 'openmaptiles', 'source-layer': 'building', minzoom: 13,

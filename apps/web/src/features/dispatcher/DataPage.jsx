@@ -1,14 +1,17 @@
 import { useMemo, useRef, useState } from 'react'
-import { Database, Truck, FileUp, RotateCcw, CheckCircle2, TriangleAlert, XCircle, Clock } from 'lucide-react'
+import { Database, Truck, FileUp, CheckCircle2, TriangleAlert, XCircle, Clock } from 'lucide-react'
 import { useApp, FoldCard, HowTo } from '../../shared/components/ui.jsx'
 import { templateSpecs } from '@lacakin/core/ingest'
 import { HUBS, RATE_STALE_DAYS, fmtN, fmtJam } from '@lacakin/core/data'
 import { TemplateButtons, UploadButton, UploadNote, useTableUpload } from '../../shared/components/TableFile.jsx'
 import { TABLE_ACCEPT } from '../../shared/utils/sheet.js'
 
-// satu kolom impor (armada atau vendor): unggah, template, dan ringkasan hasil
-function ImportCol({ title, spec, onText, src, unit }) {
-  const up = useTableUpload(onText)
+// satu kolom impor data induk: unggah, template, dan ringkasan hasil. src dari App (armada, vendor) atau dari unggahan
+// terakhir di halaman ini (hub, klien). count = jumlah yang sudah tersimpan saat ini.
+function ImportCol({ title, spec, onText, src: given, unit, count }) {
+  const [own, setOwn] = useState(null)
+  const up = useTableUpload((text, name) => { const r = onText(text, name); if (r) setOwn({ name, ...r }); return r })
+  const src = given ?? own
   return (
     <div className="imp-col">
       <b>{title}</b>
@@ -17,6 +20,7 @@ function ImportCol({ title, spec, onText, src, unit }) {
         <TemplateButtons spec={spec} label="Template (data saat ini)" />
       </div>
       <UploadNote note={up.note} />
+      {!src && <p className="imp-res">{count ? `${count} ${unit} tersimpan.` : `Belum ada ${unit}.`}</p>}
       {src?.fatal && <span className="pill crit"><XCircle size={12} /> {src.fatal}</span>}
       {src && !src.fatal && (
         <p className="imp-res"><b>{src.name}</b>: {src.items.length} {unit} diterima{src.rows.filter((r) => r.level === 'error').length ? `, ${src.rows.filter((r) => r.level === 'error').length} ditolak` : ''}.
@@ -29,13 +33,14 @@ function ImportCol({ title, spec, onText, src, unit }) {
 const LV = { ok: ['good', 'Diterima'], warn: ['warn', 'Ditandai'], error: ['crit', 'Ditolak'] }
 
 export default function DataPage() {
-  const { source, loadCsv, resetSample, orders, vendors, vehicles, fleetSrc, vendorSrc, importFleet, importVendors, resetFleetVendors, locations, importLocations, clearLocations, roads } = useApp()
+  const { source, loadCsv, orders, vendors, vehicles, P, fleetSrc, vendorSrc, importFleet, importVendors, locations, importLocations, clearLocations, roads, hubs, clients, importHubs, importClients } = useApp()
   const [locSrc, setLocSrc] = useState(null)
   const nLoc = Object.keys(locations.items).length
   const fileRef = useRef(null)
   const [drag, setDrag] = useState(false)
   const v = source.validation
-  const specs = useMemo(() => templateSpecs({ vehicles, vendors, orders }), [vehicles, vendors, orders])
+  const specs = useMemo(() => templateSpecs({ vehicles, vendors, orders }), [vehicles, vendors, orders, hubs, clients, locations]) // eslint-disable-line
+  const missing = [!hubs.length && 'hub', !vehicles.length && 'armada'].filter(Boolean)
   const orderUp = useTableUpload(loadCsv)
   const locUp = useTableUpload((text, name) => setLocSrc({ name, ...importLocations(text, name) }))
   const onFile = orderUp.read
@@ -46,8 +51,8 @@ export default function DataPage() {
   return (
     <>
       <div className="kpis">
-        <div className="kpi"><div className="ic"><Database size={18} /></div><div><small>Sumber aktif</small><b style={{ fontSize: 16 }}>{source.name}</b><div className="sub">{source.kind === 'contoh' ? 'data simulasi' : 'diunggah pengguna'}</div></div></div>
-        <div className="kpi"><div className="ic"><CheckCircle2 size={18} /></div><div><small>Order dihitung solver</small><b>{orders.length}</b><div className="sub">lolos validasi</div></div></div>
+        <div className="kpi"><div className="ic"><Database size={18} /></div><div><small>Sumber aktif</small><b style={{ fontSize: 16 }}>{source.name}</b><div className="sub">{source.kind === 'contoh' ? 'data simulasi' : source.kind === 'kosong' ? 'unggah order hari ini' : 'diunggah pengguna'}</div></div></div>
+        <div className="kpi"><div className="ic"><CheckCircle2 size={18} /></div><div><small>Order dihitung solver</small><b>{P.ctx.orders.length}</b><div className="sub">lolos validasi</div></div></div>
         <div className="kpi"><div className="ic"><TriangleAlert size={18} /></div><div><small>Ditandai · Ditolak</small><b>{v ? `${warnN} · ${errN}` : '—'}</b><div className="sub">{v ? 'dari unggahan terakhir' : 'belum ada unggahan'}</div></div></div>
         <div className="kpi"><div className="ic"><Clock size={18} /></div><div><small>Tarif usang</small><b>{stale.length}</b><div className="sub">lebih dari {RATE_STALE_DAYS} hari</div></div></div>
       </div>
@@ -65,8 +70,9 @@ export default function DataPage() {
             </div>
             <div className="actions">
               <TemplateButtons spec={specs.order} />
-              <button className="btn" onClick={resetSample}><RotateCcw size={13} /> Pakai data contoh</button>
             </div>
+            {(P.skipped?.orders.length > 0 || P.skipped?.vehicles.length > 0) && <p className="imp-i error">Tidak dihitung solver karena hub atau tujuannya tidak ada di data induk: {[P.skipped.orders.length && `${P.skipped.orders.length} order`, P.skipped.vehicles.length && `${P.skipped.vehicles.length} kendaraan`].filter(Boolean).join(' dan ')}. Periksa data hub dan lokasi, atau unggah ulang.</p>}
+            {missing.length > 0 && <p className="imp-i warn">Unggah data {missing.join(' dan ')} dulu (Data induk di bawah): order dicocokkan dengan hub, dan solver butuh armada.</p>}
             <UploadNote note={orderUp.note} />
             <HowTo label="Apa yang terjadi setelah unggah">Baris yang tidak layak ditandai dan tidak dioptimasi diam-diam. Hanya baris diterima atau ditandai yang masuk ke solver. Order yang diterima disimpan di server perusahaan Anda (setiap unggahan disimpan, yang terakhir berlaku untuk hari ini){roads.mode === 'jalan' || roads.mode === 'memuat' ? <>; koordinat hub dan tujuan juga dikirim ke mesin rute <b>{roads.host}</b> untuk menghitung jarak jalan</> : ''}.</HowTo>
           </div>
@@ -87,12 +93,13 @@ export default function DataPage() {
         </div>
       </div>
 
-      <FoldCard id="masterdata" icon={Truck} eyebrow="Data induk · jarang berubah" title="Armada, vendor, dan lokasi pelanggan" meta={`${vehicles.length} kendaraan · ${vendors.length} vendor · ${nLoc} lokasi`}>
+      <FoldCard id="masterdata" icon={Truck} eyebrow="Data induk · jarang berubah" title="Hub, klien, lokasi, armada, dan vendor" defaultOpen={!hubs.length || !vehicles.length}
+        meta={`${hubs.length} hub · ${clients.length} klien · ${nLoc} lokasi · ${vehicles.length} kendaraan · ${vendors.length} vendor`}>
         <div className="pad imp">
-          <ImportCol title="Armada sendiri" spec={specs.armada} onText={importFleet} src={fleetSrc} unit="kendaraan" />
-          <ImportCol title="Vendor dan kartu tarif" spec={specs.vendor} onText={importVendors} src={vendorSrc} unit="vendor" />
+          <ImportCol title="1. Hub dan depo" spec={specs.hub} onText={importHubs} unit="hub" count={hubs.length} />
+          <ImportCol title="2. Klien dan penalti telat" spec={specs.klien} onText={importClients} unit="klien" count={clients.length} />
           <div className="imp-col">
-            <b>Master lokasi pelanggan</b>
+            <b>3. Lokasi pelanggan</b>
             <div className="imp-act">
               <UploadButton onFile={locUp.read} label="Unggah" />
               <TemplateButtons spec={specs.lokasi} label="Template" />
@@ -106,9 +113,10 @@ export default function DataPage() {
                 {locSrc.rows.filter((r) => r.issue).slice(0, 3).map((r) => <span key={r.line} className={`imp-i ${r.level}`}>baris {r.line}: {r.issue}</span>)}</p>
             )}
           </div>
+          <ImportCol title="4. Armada sendiri" spec={specs.armada} onText={importFleet} src={fleetSrc} unit="kendaraan" count={vehicles.length} />
+          <ImportCol title="5. Vendor dan kartu tarif" spec={specs.vendor} onText={importVendors} src={vendorSrc} unit="vendor" count={vendors.length} />
         </div>
         <div className="pad" style={{ paddingTop: 0 }}>
-          <button className="btn" onClick={resetFleetVendors}><RotateCcw size={13} /> Pakai armada dan vendor contoh</button>
           <HowTo label="Apa yang terjadi setelah unggah">Daftar yang diunggah menggantikan daftar saat ini, dan rencana dihitung ulang. Akun driver dihubungkan ke kendaraan lewat kode; kendaraan baru belum punya akun driver. API untuk sinkronisasi otomatis menyusul setelah ada mitra.</HowTo>
         </div>
       </FoldCard>
@@ -119,7 +127,7 @@ export default function DataPage() {
         {v?.fatal && <div className="pad"><span className="pill crit"><XCircle size={12} /> {v.fatal}</span></div>}
         {!v && <div className="pad" style={{ color: 'var(--muted)', fontSize: 13 }}>{source.savedAt
           ? <>Tersimpan di server: {orders.length} order{source.kind === 'contoh' ? ' (simulasi)' : ''}, diunggah {source.by ? `oleh ${source.by} ` : ''}pukul {new Date(source.savedAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}. Unggah lagi untuk melihat hasil validasi per baris.</>
-          : <>Unggah berkas Excel atau CSV untuk melihat hasil validasi per baris. Saat ini solver memakai {orders.length} order data contoh (simulasi, belum disimpan).</>}</div>}
+          : <>Belum ada order hari ini. Unggah berkas Excel atau CSV untuk melihat hasil validasi per baris.</>}</div>}
         {v && !v.fatal && (
           <div className="ctbl">
             <div className="gr h" style={{ gridTemplateColumns: '60px 110px 1fr 120px 80px 80px 120px 1.4fr' }}><span>Baris</span><span>Order</span><span>Klien</span><span>Tujuan</span><span>kg</span><span>Batas</span><span>Status</span><span>Catatan</span></div>

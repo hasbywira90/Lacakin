@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { ClipboardCheck, LayoutGrid, SlidersHorizontal, Radar, Database, Truck, FileBarChart, ShieldCheck, FlaskConical, Power, TriangleAlert, Loader, FlaskRound, Headset, Smartphone, Menu, MessageCircle, Eye, Route, Cloud, CloudOff, Settings2 } from 'lucide-react'
+import { ClipboardCheck, LayoutGrid, SlidersHorizontal, Radar, Database, Truck, FileBarChart, ShieldCheck, Power, TriangleAlert, Loader, FlaskRound, Headset, Smartphone, Menu, MessageCircle, Eye, Route, Cloud, CloudOff, Settings2 } from 'lucide-react'
 import { Ctx, Logo, UserRow } from '../shared/components/ui.jsx'
 import Login from '../features/auth/Login.jsx'
 import DriverShell from '../features/driver/DriverShell.jsx'
@@ -10,11 +10,11 @@ import { useWeather } from '../shared/hooks/useWeather.js'
 import { useRoads, roadsLabel } from '../shared/hooks/useRoads.js'
 import { useVision } from '../shared/hooks/useVision.js'
 import { useTraffic } from '../shared/hooks/useTraffic.js'
-import { computeReplan, replay, solve, manualPlan, PRESETS } from '@lacakin/core/planning'
-import { genOrders, VEHICLES, VENDORS, COMPANY, COMPANIES, activeCompanyId, switchCompany } from '@lacakin/core/data'
-import { validateCsv, parseLocations, parseFleet, parseVendors } from '@lacakin/core/ingest'
+import { computeReplan, replay, solve, manualPlan, PRESETS, setOperational, cleanOps, plannable } from '@lacakin/core/planning'
+import { COMPANY, activeCompanyId, switchCompany, setMaster } from '@lacakin/core/data'
+import { validateCsv, parseLocations, parseFleet, parseVendors, parseHubs, parseClients, clientMap } from '@lacakin/core/ingest'
 import { parseActual, compareShadow, cleanPilot, reasonLabel } from '@lacakin/core/pilot'
-import { planRecords, comparisonRecords, mergeRecords, sampleHistory, dayKey, scoreAll, relFracMap, seedEvents, parseVendorEvents, mergeEvents, DEFAULT_WEIGHTS, defaultAssumptions, cleanAssumptions, orderMargins, marginSummary, sampleTariffs, makeQuote, seedQuotes, latestFlags, assess, refPrice, DEFAULT_THRESHOLD } from '@lacakin/core/pricing'
+import { planRecords, comparisonRecords, mergeRecords, dayKey, scoreAll, relFracMap, parseVendorEvents, mergeEvents, DEFAULT_WEIGHTS, defaultAssumptions, cleanAssumptions, orderMargins, marginSummary, makeQuote, latestFlags, assess, refPrice, DEFAULT_THRESHOLD } from '@lacakin/core/pricing'
 import { me as fetchMe, logout as serverLogout, UNAUTH_EVENT } from '../shared/server/api.js'
 import { loadState, initial, remote, flush, initialAudit, appendAudit, saveDecisions as postDecisions, clearSimulatedDecisions, saveOrders, getSaveStatus, subscribeSave } from '../shared/server/serverState.js'
 import { useShared } from '../shared/hooks/useShared.js'
@@ -64,10 +64,12 @@ function useClock() {
 
 // Hitung rencana di luar render utama agar UI tidak membeku (solver ~100–300 ms per skenario).
 // ctx.cost: asumsi biaya dispatcher (sama dengan panel margin); ctx.km: jarak jalan bila mesin rute aktif, selain itu garis lurus x 1,3.
-function usePlans(orders, broken, custom, scenario, vendors, fleet, relFrac, cost, km) {
+function usePlans(orders, broken, custom, scenario, vendors, fleet, relFrac, cost, km, rev) {
   const [state, setState] = useState({ ready: false, manual: null, scen: {}, custom: null })
-  const vehicles = useMemo(() => fleet.filter((v) => !broken.includes(v.id)), [fleet, broken])
-  const ctx = useMemo(() => ({ orders, vehicles, vendors, relFrac, cost, km: km ?? undefined }), [orders, vehicles, vendors, relFrac, cost, km])
+  // rev: versi data induk (hub, klien, asumsi operasional) yang dibaca solver lewat modul data, bukan lewat argumen.
+  // Order atau kendaraan yang hub/tujuannya tidak ada di data induk disisihkan (skipped) agar solver tidak gagal.
+  const fit = useMemo(() => plannable({ orders, vehicles: fleet.filter((v) => !broken.includes(v.id)) }), [orders, fleet, broken, rev]) // eslint-disable-line
+  const ctx = useMemo(() => ({ orders: fit.orders, vehicles: fit.vehicles, vendors, relFrac, cost, km: km ?? undefined, rev }), [fit, vendors, relFrac, cost, km, rev])
   const alive = useRef(0)
   useEffect(() => {
     const run = ++alive.current
@@ -87,7 +89,7 @@ function usePlans(orders, broken, custom, scenario, vendors, fleet, relFrac, cos
     const t = setTimeout(() => setCust(solve(ctx, custom, Object.values(state.scen).map((p) => p.assign))), 200)
     return () => clearTimeout(t)
   }, [custom, scenario, state.ready, state.scen, ctx])
-  return { ...state, custom: cust, ctx }
+  return { ...state, custom: cust, ctx, skipped: fit.skipped }
 }
 
 // Konsol dispatcher. Data awal sudah dimuat dari server (loadState) sebelum komponen ini tampil; `me` = akun yang login.
@@ -96,14 +98,19 @@ function Console({ onLogout, me }) {
   const [navOpen, setNavOpen] = useState(false)
   const setTab = (k) => { setTab0(k); setNavOpen(false) }
   const [lang, setLang] = useState('id')
-  // order hari ini: unggahan terakhir di server; bila belum ada, data contoh (berlabel simulasi, belum disimpan)
+  // order hari ini: unggahan terakhir di server; bila belum ada, kosong sampai dispatcher mengunggah
   const saved = initial()?.orders
-  const [orders, setOrders] = useState(() => saved?.orders ?? genOrders())
-  const [source, setSource] = useState(() => (saved ? { kind: saved.simulated ? 'contoh' : 'unggahan', name: saved.name, validation: null, savedAt: saved.uploadedAt, by: saved.by } : { kind: 'contoh', name: 'Data contoh (simulasi)', validation: null }))
+  const [orders, setOrders] = useState(() => saved?.orders ?? [])
+  const [source, setSource] = useState(() => (saved ? { kind: saved.simulated ? 'contoh' : 'unggahan', name: saved.name, validation: null, savedAt: saved.uploadedAt, by: saved.by } : { kind: 'kosong', name: 'Belum ada order', validation: null }))
   const [broken, setBroken] = useState([])
   const [scenario, setScenario] = useState('seimbang')
   const [custom, setCustom] = useState({ a: 1, b: 0.5, g: 1, d: 1, r: 0.5 })
-  const [fleet, setFleet] = useState(() => remote.get('fleet', null) ?? VEHICLES.map((v) => ({ ...v })))
+  const [fleet, setFleet] = useState(() => remote.get('fleet', null) ?? [])
+  // data induk yang diunggah: hub dan klien (lokasi pelanggan ada di bawah); dipasang ke modul data lewat setMaster
+  const [hubs, setHubs0] = useState(() => remote.get('hubs', null) ?? [])
+  const [clients, setClients0] = useState(() => remote.get('clients', null) ?? [])
+  const [ops, setOps0] = useState(() => cleanOps(remote.get('opsAssump', null)))
+  const [masterRev, setMasterRev] = useState(0)
   const [fleetSrc, setFleetSrc] = useState(null) // { name, rows } hasil validasi impor armada/vendor terakhir
   const [vendorSrc, setVendorSrc] = useState(null)
   const [log, setLog] = useState(() => initialAudit())
@@ -114,21 +121,21 @@ function Console({ onLogout, me }) {
   // pilot bayangan: periode dan status H4/H5 (dokumen 'pilot'); usulan pagi yang dibekukan saat disetujui ('frozenPlan')
   const [pilot, setPilot0] = useState(() => cleanPilot(remote.get('pilot', null)))
   const [frozenDoc, setFrozen0] = useState(() => remote.get('frozenPlan', null)) // { day, assign, scenario, at, by }
-  const frozen = frozenDoc?.day === today ? frozenDoc : null
+  // usulan beku hanya berlaku untuk order yang dibekukan: bila order hari ini diganti sesudah persetujuan, usulan lama tidak dipakai
+  const frozen = frozenDoc?.day === today && orders.length && orders.every((o) => frozenDoc.assign?.[o.id]) ? frozenDoc : null
   const [planReason, setPlanReason] = useState('')
   const [tariffs, setTariffs0] = useState(() => remote.get('clientTariffs', { map: {}, simulated: false })) // tarif klien per order; kosong = belum diisi
   const [assump, setAssump0] = useState(() => cleanAssumptions(remote.get('costAssump', null)))
   const [decisions, setDecisions] = useState(() => initial()?.decisions ?? []) // decision_record: rekomendasi vs patokan per order per hari
   const laka = useLaka({ go: setTab })
-  const [vendors, setVendors] = useState(() => remote.get('vendors', null) ?? VENDORS.map((v) => ({ ...v }))) // tarif bisa diperbarui lewat agen tarif, atas persetujuan dispatcher
-  const [quotes, setQuotes] = useState(() => { const q = remote.get('quotes', null); if (q) return q; const seed = seedQuotes(VENDORS); remote.set('quotes', seed); return seed }) // buku tarif per perusahaan
+  const [vendors, setVendors] = useState(() => remote.get('vendors', null) ?? []) // tarif bisa diperbarui lewat agen tarif, atas persetujuan dispatcher
+  const [quotes, setQuotes] = useState(() => remote.get('quotes', null) ?? []) // buku tarif per perusahaan
   const [threshold, setThreshold0] = useState(() => remote.get('tariffThreshold', DEFAULT_THRESHOLD))
   const [approvedSig, setApprovedSig] = useState(null)
   const [done, setDone] = useState([]) // id kartu inbox yang sudah diputuskan
   const clock = useClock()
-  // vendor_event: contoh SIMULASI dibuat sekali agar panel skor bisa dicoba; begitu ada kejadian nyata (CSV), skor dan solver
-  // hanya memakai data nyata (scoreAll/relFracMap)
-  const [events, setEvents0] = useState(() => { const ev = remote.get('vendorEvents', null); if (ev) return ev; const seed = seedEvents(VENDORS); remote.set('vendorEvents', seed); return seed })
+  // vendor_event: kejadian vendor yang diunggah (pengiriman dan permintaan tarif); skor dan solver hanya memakai data ini
+  const [events, setEvents0] = useState(() => remote.get('vendorEvents', null) ?? [])
   const setEvents = (list) => { setEvents0(list); remote.set('vendorEvents', list) }
   const [scoreWeights, setScoreWeights0] = useState(() => remote.get('scoreWeights', DEFAULT_WEIGHTS))
   const setScoreWeights = (w) => { setScoreWeights0(w); remote.set('scoreWeights', w) }
@@ -139,7 +146,7 @@ function Console({ onLogout, me }) {
   // asumsi biaya ikut menyusun alokasi; jeda singkat agar mengetik angka tidak menjalankan solver di setiap ketukan
   const [planCost, setPlanCost] = useState(assump)
   useEffect(() => { const t = setTimeout(() => setPlanCost(assump), 600); return () => clearTimeout(t) }, [assump])
-  const P = usePlans(orders, broken, custom, scenario, vendors, fleet, relFrac, planCost, roads.km)
+  const P = usePlans(orders, broken, custom, scenario, vendors, fleet, relFrac, planCost, roads.km, masterRev)
   // rencana ulang: usulan dari prediksi kondisi jalan; baru berlaku (dan sampai ke driver) setelah dispatcher menyetujui
   const [adopted, setAdopted] = useState(null) // { assign, rev, ts, reasons, changes, vehicles }
   const [rev, setRev] = useState(0)
@@ -155,12 +162,14 @@ function Console({ onLogout, me }) {
   // master lokasi pelanggan (kode_lokasi -> koordinat), dipakai saat memvalidasi CSV order dan riwayat
   const [locations, setLocations0] = useState(() => remote.get('locations', { items: {}, name: null, ts: null }))
   const setLocations = (l) => { setLocations0(l); remote.set('locations', l) }
+  const [guideHidden, setGuideHidden0] = useState(() => remote.get('guideSetupHidden', false)) // panduan persiapan awal disembunyikan
+  const setGuideHidden = (v) => { setGuideHidden0(v); remote.set('guideSetupHidden', v) }
   const importLocations = (text, name) => {
     const r = parseLocations(text)
-    if (!r.fatal && Object.keys(r.items).length) { setLocations({ items: r.items, name, ts: Date.now() }); addLog(`Master lokasi diimpor (${name}): ${Object.keys(r.items).length} lokasi`) }
+    if (!r.fatal && Object.keys(r.items).length) { setLocations({ items: r.items, name, ts: Date.now() }); applyMaster({ locations: r.items }); addLog(`Master lokasi diimpor (${name}): ${Object.keys(r.items).length} lokasi`) }
     return r
   }
-  const clearLocations = () => { setLocations({ items: {}, name: null, ts: null }); addLog('Master lokasi dikosongkan') }
+  const clearLocations = () => { setLocations({ items: {}, name: null, ts: null }); applyMaster({ locations: {} }); addLog('Master lokasi dikosongkan') }
   const wx0 = useWeather(), cvs = useVision()
   // useVision membuat larik baru di tiap render; kunci isi menjaga agar solver tidak dijalankan ulang tanpa perubahan nyata
   const cvKey = cvs.items.map((i) => `${i.id}:${i.info.sev}:${i.info.factor}`).join('|')
@@ -212,7 +221,6 @@ function Console({ onLogout, me }) {
     addLog(`Penilaian usulan ${rec.orderId}: ${feedback.reasonable ? 'masuk akal' : 'tidak masuk akal'}`, feedback.note || feedback.reason ? { reason: [feedback.reason && reasonLabel(feedback.reason), feedback.note].filter(Boolean).join(' · ') } : {})
   }
   const savePilot = (p, text) => { const c = cleanPilot(p); setPilot0(c); remote.set('pilot', c); if (text) addLog(text) }
-  const makeSampleHistory = () => { if (!plan || !P.manual) return; saveDecisions(sampleHistory({ plan, manual: P.manual, scenario: scenLabel, who: me.name })); addLog('Riwayat contoh 4 minggu dibuat (simulasi)') }
   // hanya catatan simulasi yang dihapus; catatan dari keputusan nyata adalah bukti pilot dan tetap tersimpan
   const clearDecisions = () => { setDecisions((ds) => ds.filter((d) => !d.simulated)); clearSimulatedDecisions(); addLog('Riwayat simulasi laporan penghematan dihapus') }
   const approvePlan = () => {
@@ -226,7 +234,6 @@ function Console({ onLogout, me }) {
   }
   const saveTariffs = (t) => { setTariffs0(t); remote.set('clientTariffs', t) }
   const setTariff = (orderId, value) => { const map = { ...tariffs.map }; const v = Number(value); if (value === '' || !Number.isFinite(v) || v <= 0) delete map[orderId]; else map[orderId] = Math.round(v); saveTariffs({ map, simulated: false }) }
-  const fillSampleTariffs = () => { saveTariffs({ map: sampleTariffs(orders, vendors), simulated: true }); addLog('Tarif klien contoh diisi (simulasi)') }
   const clearTariffs = () => { saveTariffs({ map: {}, simulated: false }); addLog('Tarif klien dikosongkan') }
   const setAssump = (a) => { const c = cleanAssumptions(a); setAssump0(c); remote.set('costAssump', c) }
   const resetAssump = () => { setAssump0(defaultAssumptions()); remote.set('costAssump', null) }
@@ -249,7 +256,6 @@ function Console({ onLogout, me }) {
     }
     return v
   }
-  const fillActualDemo = () => { if (!P.manual) return; saveActual({ assign: { ...P.manual.assign }, name: 'Contoh simulasi (rencana manual)', ts: Date.now(), simulated: true }); recordActual(P.manual.assign, true); addLog('Keputusan nyata diisi dengan contoh simulasi') }
   const clearActual = () => { setActual0(null); remote.set('actual', null) }
   const visibleProposal = proposal && proposal.sig !== dismissedSig && proposal.sig !== sig ? proposal : null
   const acceptReplan = () => {
@@ -288,7 +294,6 @@ function Console({ onLogout, me }) {
     if (!v.fatal && v.items.length) { saveVendors(v.items); addQuotes(v.items.map((it) => makeQuote({ vendorId: it.id, rates: it, source: 'csv', quotedAt: Date.now() - it.rateAgeDays * 86400000, note: `Impor ${name}` }))); setApprovedSig(null); setDone([]); addLog(`Vendor diimpor (${name}): ${v.items.length} vendor`) }
     return v
   }
-  const resetFleetVendors = () => { setFleet(VEHICLES.map((v) => ({ ...v }))); setVendors(VENDORS.map((v) => ({ ...v }))); remote.set('fleet', null); remote.set('vendors', null); addLog('Armada dan vendor kembali ke data contoh'); setFleetSrc(null); setVendorSrc(null); setBroken([]); setApprovedSig(null); setDone([]) }
   const toggleBroken = (id) => setBroken((b) => (b.includes(id) ? b.filter((x) => x !== id) : [...b, id]))
   const loadCsv = (text, name) => {
     const v = validateCsv(text, { locations: locations.items })
@@ -297,11 +302,24 @@ function Console({ onLogout, me }) {
     if (v.orders.length) { setOrders(v.orders); saveOrders(dayKey(), name, v.orders, false); addLog(`Order diunggah (${name}): ${v.orders.length} order`); saveTariffs({ map: Object.fromEntries(v.orders.filter((o) => o.tariff).map((o) => [o.id, o.tariff])), simulated: false }); setApprovedSig(null); setDone([]) }
     return v
   }
-  const resetSample = () => { const o = genOrders(); setOrders(o); saveOrders(dayKey(), 'Data contoh (simulasi)', o, true); saveTariffs({ map: {}, simulated: false }); setSource({ kind: 'contoh', name: 'Data contoh (simulasi)', validation: null }); setApprovedSig(null); setDone([]) }
+  // data induk: hub dan klien menggantikan seluruh daftar; solver dihitung ulang (masterRev)
+  const applyMaster = (m) => { setMaster(m); setMasterRev((r) => r + 1); setApprovedSig(null); setDone([]) }
+  const importHubs = (text, name) => {
+    const v = parseHubs(text)
+    if (!v.fatal && v.items.length) { setHubs0(v.items); remote.set('hubs', v.items); applyMaster({ hubs: v.items }); addLog(`Data hub diimpor (${name}): ${v.items.length} hub`) }
+    return v
+  }
+  const importClients = (text, name) => {
+    const v = parseClients(text)
+    if (!v.fatal && v.items.length) { setClients0(v.items); remote.set('clients', v.items); applyMaster({ clients: clientMap(v.items) }); addLog(`Data klien diimpor (${name}): ${v.items.length} klien`) }
+    return v
+  }
+  const setOps = (o) => { const c = cleanOps(o); setOps0(c); remote.set('opsAssump', c); setOperational(c); setMasterRev((r) => r + 1) }
+  const resetOps = () => { setOps(null); addLog('Asumsi operasional kembali ke nilai bawaan') }
 
   const cur = NAV.find((n) => n.k === tab)
   const L = cur[lang]
-  const S = { drivers, tickets, lang, orders, source, broken, toggleBroken, scenario, setScenario, custom, setCustom, P, plan, manual: P.manual, approved, approvePlan, log, decide, done, loadCsv, resetSample, demo, go: setTab, vehicles: fleet, fleetSrc, vendorSrc, importFleet, importVendors, resetFleetVendors, shadow, setShadow, decisions, makeSampleHistory, clearDecisions, actual, loadActual, fillActualDemo, clearActual, today, pilot, savePilot, frozen, compareAssign, setFeedback, planReason, setPlanReason, tariffs, setTariff, fillSampleTariffs, clearTariffs, assump, setAssump, resetAssump, margins, marginSum, vendors, vendorScores, vendorEvents: events, importVendorEvents, clearSimEvents, addLog, scoreWeights, setScoreWeights, updateVendor, recordQuote, quotes, threshold, setThreshold, tarifFlags, laka, roads, locations, importLocations, clearLocations, replan: { proposal: visibleProposal, accept: acceptReplan, dismiss: dismissReplan, rev, adopted } }
+  const S = { drivers, tickets, lang, orders, source, broken, toggleBroken, scenario, setScenario, custom, setCustom, P, plan, manual: P.manual, approved, approvePlan, log, decide, done, loadCsv, demo, go: setTab, vehicles: fleet, fleetSrc, vendorSrc, importFleet, importVendors, shadow, setShadow, decisions, clearDecisions, actual, loadActual, clearActual, today, pilot, savePilot, frozen, compareAssign, setFeedback, planReason, setPlanReason, tariffs, setTariff, clearTariffs, assump, setAssump, resetAssump, margins, marginSum, vendors, vendorScores, vendorEvents: events, importVendorEvents, clearSimEvents, addLog, scoreWeights, setScoreWeights, updateVendor, recordQuote, quotes, threshold, setThreshold, tarifFlags, laka, roads, locations, importLocations, clearLocations, guideHidden, setGuideHidden, setup: { hubs: hubs.length > 0, clients: clients.length > 0, fleet: fleet.length > 0, vendors: vendors.length > 0, costs: remote.get('costAssump', null) != null }, hubs, clients, importHubs, importClients, ops, setOps, resetOps, replan: { proposal: visibleProposal, accept: acceptReplan, dismiss: dismissReplan, rev, adopted } }
   const pendingCount = buildInboxCards(S).length
   const save = useSyncExternalStore(subscribeSave, getSaveStatus)
   const busy = !P.ready || (scenario === 'kustom' && !P.custom)
@@ -310,7 +328,7 @@ function Console({ onLogout, me }) {
     <Ctx.Provider value={S}>
       <div className={`app ${navOpen ? 'nav-open' : ''}`}>
         <aside className="side">
-          <div className="brand"><Logo size={32} /><span>Lacakin<small className="brand-co">{COMPANY.short} · {COMPANY.region}</small></span></div>
+          <div className="brand"><Logo size={32} /><span>Lacakin<small className="brand-co">{COMPANY.short || COMPANY.name}{COMPANY.region ? ` · ${COMPANY.region}` : ''}</small></span></div>
           <nav aria-label={lang === 'id' ? 'Menu konsol dispatcher' : 'Dispatcher console menu'}>
             {NAV_GROUPS.map((g) => (
               <Fragment key={g.id}>
@@ -328,14 +346,10 @@ function Console({ onLogout, me }) {
               <button className={`nav ${tab === n.k ? 'active' : ''}`} onClick={() => setTab(n.k)} title={n[lang][1]} aria-current={tab === n.k ? 'page' : undefined}><n.I size={17} /><span>{n[lang][0]}</span></button>
             ) })()}
             <div className="live-box">
-              <div className="r"><span><FlaskRound size={13} /> {lang === 'id' ? 'Sumber data' : 'Data source'}</span><span className={`st ${source.kind === 'contoh' ? 'warn' : 'ok'}`}>{source.kind === 'contoh' ? (lang === 'id' ? 'Simulasi' : 'Simulated') : (lang === 'id' ? 'Unggahan' : 'Uploaded')}</span></div>
+              <div className="r"><span><FlaskRound size={13} /> {lang === 'id' ? 'Sumber data' : 'Data source'}</span><span className={`st ${source.kind === 'unggahan' ? 'ok' : 'warn'}`}>{source.kind === 'unggahan' ? (lang === 'id' ? 'Unggahan' : 'Uploaded') : source.kind === 'contoh' ? (lang === 'id' ? 'Simulasi' : 'Simulated') : (lang === 'id' ? 'Belum ada' : 'None')}</span></div>
               <div className="r" title={save.error ? `Gagal menyimpan: ${save.error}` : save.at ? `Tersimpan ${new Date(save.at).toLocaleTimeString('en-GB')}` : ''}><span>{save.error ? <CloudOff size={13} /> : <Cloud size={13} />} {lang === 'id' ? 'Penyimpanan' : 'Storage'}</span><span className={`st ${save.error ? 'warn' : 'ok'}`}>{save.error ? (lang === 'id' ? 'Gagal' : 'Failed') : save.pending ? (lang === 'id' ? 'Menyimpan…' : 'Saving…') : 'Server'}</span></div>
               <div className="r" title={roads.error ?? (roads.host ? `Mesin rute: ${roads.host}${roads.unreachable ? `; ${roads.unreachable} pasangan titik tidak terjangkau memakai garis lurus × 1,3` : ''}` : 'ROUTING_URL belum diisi di apps/api/.env')}><span><Route size={13} /> {lang === 'id' ? 'Jarak' : 'Distance'}</span><span className={`st ${roads.mode === 'jalan' ? 'ok' : 'warn'}`}>{roadsLabel(roads, lang)}</span></div>
             </div>
-            <button className={`demo ${demo ? 'on' : ''}`} onClick={() => setBroken(demo ? [] : [fleet.find((v) => v.type === 'CDD')?.id ?? fleet[0]?.id])}>
-              {demo ? <Loader size={15} /> : <FlaskConical size={15} />}
-              {demo ? (lang === 'id' ? 'Pulihkan kendaraan' : 'Restore vehicle') : (lang === 'id' ? 'Demo: kendaraan rusak' : 'Demo: vehicle breakdown')}
-            </button>
             <UserRow name={me.name} role="Dispatcher" onLogout={onLogout} label={lang === 'id' ? 'Keluar' : 'Sign out'} />
           </div>
         </aside>
@@ -389,10 +403,15 @@ export default function App() {
   }, [])
   useEffect(() => {
     if (!user) return
-    if (!COMPANIES[user.company.id]) { setErr(`Data perusahaan "${user.company.id}" belum ada di aplikasi (packages/core/src/data/companies). Hubungi admin.`); return }
-    if (user.company.id !== activeCompanyId()) { switchCompany(user.company.id); location.reload(); return } // data perusahaan dipilih saat modul dimuat
+    if (user.company.id !== activeCompanyId()) { switchCompany(user.company.id); location.reload(); return } // data lokal tiap tab diberi awalan id perusahaan
     setErr(null)
-    const consoleData = user.role === 'dispatcher' ? loadState(dayKey()) : Promise.resolve()
+    setMaster({ company: { id: user.company.id, name: user.company.name, short: user.company.short ?? '' } })
+    // konsol dispatcher: data induk yang diunggah perusahaan ini (hub, klien, lokasi) dan asumsi operasionalnya
+    const useMasterData = () => {
+      setMaster({ hubs: remote.get('hubs', null) ?? [], clients: clientMap(remote.get('clients', null)), locations: remote.get('locations', null)?.items ?? {} })
+      setOperational(remote.get('opsAssump', null))
+    }
+    const consoleData = user.role === 'dispatcher' ? loadState(dayKey()).then(useMasterData) : Promise.resolve()
     Promise.all([consoleData, startLive(user)]).then(() => setReady(true)).catch((e) => setErr(`Data tidak bisa dimuat dari server: ${e.message}`))
   }, [user])
   const logoutServer = async () => { if (user?.role === 'dispatcher') await flush(); stopLive(); await serverLogout(); setReady(false); setUser(null) }

@@ -4,7 +4,7 @@ import { fmtRp } from '@lacakin/core/data'
 import { fmtPct } from '../../shared/utils/util.js'
 
 export default function MarginPanel() {
-  const { plan, margins, marginSum: s, fillSampleTariffs, clearTariffs, tariffs, go } = useApp()
+  const { plan, margins, marginSum: s, clearTariffs, tariffs, go } = useApp()
   if (!plan) return null
   const neg = plan.rows.filter((r) => margins[r.order.id]?.state === 'negative').sort((a, b) => margins[a.order.id].margin - margins[b.order.id].margin)
   return (
@@ -18,7 +18,6 @@ export default function MarginPanel() {
       </dl>
       {s.unknown > 0 && <p className="mg-note">{s.unknown} order belum punya tarif klien, jadi tidak dihitung (tidak ditebak). Isi lewat kolom <span className="mono">tarif_klien</span> saat impor order, atau di kolom Margin pada Pusat Keputusan.</p>}
       <div className="mg-act">
-        <button className="btn" onClick={fillSampleTariffs}>Isi tarif klien contoh (simulasi)</button>
         {s.known > 0 && <button className="btn" onClick={clearTariffs}>Kosongkan tarif klien</button>}
         <button className="btn" onClick={() => go('command')}>Lihat kolom Margin</button>
       </div>

@@ -442,3 +442,35 @@ input,textarea,select{caret-color:var(--primary)}
 .note.howto{margin-top:8px}
 .fold:not(.open){padding-bottom:0;gap:0}
 .fold.sb{margin-bottom:0}
+/* ---- panduan langkah (Pusat Keputusan) ---- */
+.gd{padding:12px 16px;display:grid;gap:10px}
+.gd-h{display:flex;align-items:baseline;gap:10px;font-size:13px}
+.gd-h>span{color:var(--muted);font-size:12px}
+.gd-x{margin-left:auto;align-self:center}
+.gd-reopen{margin-left:auto;font-size:12px}
+.gd-prep{display:grid;gap:8px;padding-bottom:10px;border-bottom:1px solid var(--border)}
+.gd-chips{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px}
+.gd-chips button{width:100%;display:flex;align-items:center;gap:10px;text-align:left;padding:8px 10px;border:1px dashed var(--border-strong);border-radius:var(--r);background:var(--surface)}
+.gd-chips button:not(:disabled):hover{border-color:var(--primary);background:var(--primary-soft)}
+.gd-chips button>i{flex:none;width:13px;height:13px;border:1.5px solid var(--faint);border-radius:50%}
+.gd-chips li.done button{border-style:solid;background:var(--good-soft,#ECFDF3);color:var(--ink-2);cursor:default}
+.gd-chips li.done svg{color:var(--good,#15803D);flex:none}
+.gd-chips span{display:grid;font-size:12.5px;line-height:1.35}.gd-chips small{color:var(--muted);font-size:11.5px}
+.gd-day{list-style:none;margin:0;padding:0;display:flex;gap:8px}
+.gd-step{flex:1 1 0;display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:var(--r);min-width:0;position:relative}
+.gd-step.now{flex-grow:1.8}
+.gd-step.now{background:var(--primary-soft);box-shadow:inset 0 0 0 1px var(--primary-line)}
+.gd-n{flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;background:var(--sunken);color:var(--muted)}
+.gd-step.now .gd-n{background:var(--primary);color:#fff}
+.gd-step.done .gd-n{background:var(--good,#15803D);color:#fff}
+.gd-t{display:grid;min-width:0;font-size:13px;line-height:1.35}
+.gd-t b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gd-t small{color:var(--muted);font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gd-step.done .gd-t b{color:var(--ink-2)}
+.gd-step.next .gd-t b{color:var(--ink-2);font-weight:500}
+.gd-go{margin-left:auto;flex:none;padding:4px 10px;font-size:12px}
+.gd-step.next .gd-go{display:none}
+.gd-step.next:hover .gd-go{display:inline-flex}
+@media (max-width:1100px){.gd-day{flex-wrap:wrap}.gd-step{flex-basis:calc(50% - 4px)}}
+@media (max-width:620px){.gd-step{flex-basis:100%}}
+.mg-fields label small.st-changed{color:#B45309}

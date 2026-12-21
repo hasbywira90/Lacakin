@@ -1,14 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Hls from 'hls.js'
 import { X, Video, RefreshCw, ExternalLink, Info } from 'lucide-react'
-import { JAKARTA_FALLBACK } from '@lacakin/core/conditions'
-import { COMPANY, CCTV_HUB_CAMS } from '@lacakin/core/data'
+import { JAKARTA_FALLBACK, camsNear } from '@lacakin/core/conditions'
+import { COMPANY } from '@lacakin/core/data'
 
-const rad = (x) => (x * Math.PI) / 180
-function distKm(a, b) {
-  const h = Math.sin(rad(b[0] - a[0]) / 2) ** 2 + Math.cos(rad(a[0])) * Math.cos(rad(b[0])) * Math.sin(rad(b[1] - a[1]) / 2) ** 2
-  return 2 * 6371 * Math.asin(Math.sqrt(h))
-}
 
 // Pemutar HLS. Hanya satu stream yang diputar pada satu waktu (hemat bandwidth dan menghormati operator).
 function HlsPlayer({ src, nonce, onNext, onFail }) {
@@ -56,10 +51,10 @@ function HlsPlayer({ src, nonce, onNext, onFail }) {
 // Mode hub: kamera terdekat dari satu hub. Mode rute: `route` = { key, title, cams } dari camsAlongRoute().
 export default function CctvPanel({ hub, route, onClose }) {
   const cams = useMemo(
-    () => route ? route.cams : (CCTV_HUB_CAMS[hub.id] ?? []).map((c) => ({ ...c, kind: 'hls', dist: distKm(hub.pos, [c.lat, c.lng]) })).sort((a, b) => a.dist - b.dist),
+    () => route ? route.cams : camsNear(hub.pos, 12, 8).map((c) => ({ ...c, kind: 'hls' })),
     [hub, route]
   )
-  const all = useMemo(() => [...cams, ...(COMPANY.cctvFallback ? JAKARTA_FALLBACK : []).map((c) => ({ ...c, kind: 'embed', fallback: true }))], [cams])
+  const all = useMemo(() => [...cams, ...(COMPANY.provinces.some((p) => p.name === 'DKI Jakarta') ? JAKARTA_FALLBACK : []).map((c) => ({ ...c, kind: 'embed', fallback: true }))], [cams])
   const where = (c) => c.along != null ? `${c.along.toFixed(1).replace('.', ',')} km dari awal rute` : c.dist != null ? `${c.dist.toFixed(1).replace('.', ',')} km dari hub` : null
   const [sel, setSel] = useState(0)
   const [nonce, setNonce] = useState(0)
@@ -106,7 +101,7 @@ export default function CctvPanel({ hub, route, onClose }) {
         <div><b>{route ? route.title : `Pemantauan ${hub.name}`}</b><span>Belum ada kamera publik</span></div>
         <button className="iconbtn" onClick={onClose} aria-label="Tutup"><X size={16} /></button>
       </div>
-      <div className="cctv-note"><Info size={12} /><span>Katalog CCTV publik yang terhubung saat ini hanya mencakup Jabodetabek, jadi belum ada kamera untuk wilayah {COMPANY.region}. Pemantauan lalu lintas dan kejadian tetap bisa dicoba lewat mode demo di tab CCTV AI.</span></div>
+      <div className="cctv-note"><Info size={12} /><span>Katalog CCTV publik yang terhubung saat ini hanya mencakup Jabodetabek, jadi belum ada kamera dalam 12 km dari hub ini. Kondisi lalu lintas tetap terlihat dari lapisan lalu lintas langsung di peta.</span></div>
     </aside>
   )
   return (

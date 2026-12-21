@@ -2,20 +2,23 @@ import { useState } from 'react'
 import { Gauge, Play, Download, ShieldAlert } from 'lucide-react'
 import { fmtN } from '@lacakin/core/data'
 import { benchmark, PRESETS, MAX_ORDERS } from '@lacakin/core/planning'
-import { FoldCard, HowTo } from '../../shared/components/ui.jsx'
+import { FoldCard, HowTo, useApp } from '../../shared/components/ui.jsx'
 import { dayStamp, download, toCsv } from '@lacakin/core/pilot'
 
 const pctTxt = (x) => (x == null ? '—' : `${(Math.abs(x) < 5e-4 ? 0 : x * 100).toFixed(1).replace('.', ',')}%`) // -0,0% dari pembulatan ditampilkan 0,0%
 
-// Uji solver vs solusi optimal pada kasus kecil dari data contoh. Hitungan berjalan di browser (pencarian lengkap).
+// Uji solver vs solusi optimal pada kasus kecil: order acak di sekitar hub, dengan armada dan vendor perusahaan.
+// Hitungan berjalan di browser (pencarian lengkap).
 export default function SolverBench() {
+  const { vehicles, vendors } = useApp()
+  const [err, setErr] = useState(null)
   const [opt, setOpt] = useState({ cases: 12, n: 6, scen: 'seimbang' })
   const [res, setRes] = useState(null)
   const [busy, setBusy] = useState(false)
   const run = () => {
     setBusy(true)
     setTimeout(() => { // beri kesempatan layar menampilkan "menghitung" sebelum hitungan berat
-      try { setRes(benchmark({ cases: opt.cases, n: opt.n, weights: PRESETS[opt.scen] })) } finally { setBusy(false) }
+      try { setErr(null); setRes(benchmark({ fleet: vehicles, vendorList: vendors, cases: opt.cases, n: opt.n, weights: PRESETS[opt.scen] })) } catch (e) { setErr(e.message) } finally { setBusy(false) }
     }, 30)
   }
   const s = res?.summary
@@ -36,10 +39,11 @@ export default function SolverBench() {
         <button className="btn primary" onClick={run} disabled={busy}><Play size={14} /> {busy ? 'Menghitung…' : 'Jalankan uji'}</button>
         <span className="sm">3 kendaraan dari hub berbeda dan 2 vendor per kasus{opt.n === 7 ? '; 7 order bisa butuh beberapa detik' : ''}</span>
       </div>
+      {err && <p className="imp-i error">{err}</p>}
 
       {s && (
         <>
-          <div className="banner sb-b"><ShieldAlert size={16} /><span><b>SIMULASI.</b> Kasus dibuat acak dari data contoh perusahaan, bukan order nyata. Hasil pada kasus kecil belum tentu sama pada 50+ order per hari.</span></div>
+          <div className="banner sb-b"><ShieldAlert size={16} /><span><b>SIMULASI.</b> Kasus berisi order acak di sekitar hub Anda (armada dan vendor Anda), bukan order nyata. Hasil pada kasus kecil belum tentu sama pada 50+ order per hari.</span></div>
           <div className="sb-stats">
             <div><small>Kasus optimal</small><b>{s.optimalHits} / {s.compared}</b></div>
             <div><small>Rata-rata selisih</small><b className={s.meanGap > 0.02 ? 'crit' : 'good'}>{pctTxt(s.meanGap)}</b></div>

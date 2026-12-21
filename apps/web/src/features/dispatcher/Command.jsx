@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { CheckCircle2, Search, FileDown } from 'lucide-react'
+import DayGuide from './DayGuide.jsx'
 import { useApp, HowTo, StatusPill } from '../../shared/components/ui.jsx'
 import { buildInboxCards } from '../laka/inboxCards.js'
 import DecisionCard from '../laka/DecisionCard.jsx'
@@ -64,6 +65,7 @@ export default function Command() {
 
   return (
     <>
+      <DayGuide pending={pending} />
       <dl className="brief" role="status">
         <div className={pending ? 'hot' : ''}><dt>Menunggu keputusan</dt><dd>{pending}</dd><span>di kotak masuk</span></div>
         <div><dt>Order hari ini</dt><dd>{plan.rows.length}</dd><span>{t.nOwn} armada sendiri · {t.nVendor} vendor</span></div>

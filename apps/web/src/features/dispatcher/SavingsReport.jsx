@@ -9,7 +9,7 @@ const label = (k, kind) => kind === 'month' ? new Date(k + '-01T00:00').toLocale
 const signed = (n) => `${n >= 0 ? '' : '−'}${fmtJt(Math.abs(n))}`
 
 export default function SavingsReport() {
-  const { decisions, vendors, makeSampleHistory, clearDecisions, plan, shadow } = useApp()
+  const { decisions, vendors, clearDecisions, plan, shadow } = useApp()
   const [kind, setKind] = useState('week')
   const [sel, setSel] = useState(null)
   const nameOf = (id) => vendors.find((v) => v.id === id)?.name.replace(/^Vendor /, '') ?? id ?? '—'
@@ -26,8 +26,7 @@ export default function SavingsReport() {
       <HowTo className="sv-how">Penghematan = biaya patokan (keputusan nyata dispatcher) dikurangi biaya rekomendasi, <b>hanya untuk order yang kedua nilainya tercatat</b>. Order tanpa patokan tidak dihitung. Patokan masuk dari tab Mode Bayangan.</HowTo>
 
       {!decisions.length && (
-        <div className="sv-empty">Belum ada catatan. Setujui rencana atau unggah keputusan nyata di Mode Bayangan.
-          <div><button className="btn" onClick={makeSampleHistory} disabled={!plan}>Buat riwayat contoh 4 minggu (simulasi)</button></div></div>
+        <div className="sv-empty">Belum ada catatan. Setujui rencana atau unggah keputusan nyata di Mode Bayangan.</div>
       )}
 
       {decisions.length > 0 && <>
@@ -65,10 +64,9 @@ export default function SavingsReport() {
             </div>
           </div>
         )}
-        <div className="sv-foot">
-          <button className="btn" onClick={makeSampleHistory} disabled={!plan}>Tambah riwayat contoh (simulasi)</button>
-          <button className="btn" onClick={clearDecisions}><Trash2 size={13} /> Hapus riwayat simulasi</button>
-        </div>
+        {decisions.some((d) => d.simulated) && <div className="sv-foot">
+          <button className="btn" onClick={clearDecisions}><Trash2 size={13} /> Hapus riwayat simulasi lama</button>
+        </div>}
       </>}
     </FoldCard>
   )

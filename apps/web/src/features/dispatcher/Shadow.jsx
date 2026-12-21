@@ -37,7 +37,7 @@ function FeedbackRow({ rec, onSave }) {
 
 export default function Shadow() {
   const S = useApp()
-  const { shadow, setShadow, actual, loadActual, fillActualDemo, clearActual, plan, orders, vehicles, vendors, today, frozen, compareAssign, decisions, setFeedback } = S
+  const { shadow, setShadow, actual, loadActual, clearActual, plan, orders, vehicles, vendors, today, frozen, compareAssign, decisions, setFeedback } = S
   const fileRef = useRef(null)
   const [res, setRes] = useState(null)
   const [only, setOnly] = useState(true)
@@ -74,7 +74,6 @@ export default function Shadow() {
             <button className="btn primary" onClick={() => fileRef.current?.click()}><FileUp size={14} /> Unggah keputusan nyata</button>
             <input ref={fileRef} type="file" accept={TABLE_ACCEPT} hidden onChange={(e) => { onFile(e.target.files[0]); e.target.value = '' }} />
             <TemplateButtons spec={tplSpec} />
-            <button className="btn" onClick={fillActualDemo}>Isi contoh simulasi</button>
             {actual && <button className="btn" onClick={() => { clearActual(); setRes(null) }}><Trash2 size={14} /> Hapus</button>}
           </div>
           <UploadNote note={up.note} />
@@ -89,7 +88,7 @@ export default function Shadow() {
         </div>
       </section>
 
-      {!cmp && <div className="card sh-empty">Belum ada keputusan nyata. Unggah berkas Excel atau CSV, atau pakai contoh simulasi untuk melihat perbandingannya.</div>}
+      {!cmp && <div className="card sh-empty">{actual ? 'Keputusan nyata yang diunggah tidak memuat satu pun order hari ini. Periksa order_id-nya, atau unggah order hari ini lebih dulu.' : 'Belum ada keputusan nyata. Unggah berkas Excel atau CSV, atau pakai contoh simulasi untuk melihat perbandingannya.'}</div>}
       {cmp && (
         <section className="card">
           <div className="ch"><Eye size={16} color="#64748B" /><div><div className="eyebrow">Usulan Lacakin vs keputusan nyata · {cmp.n} dari {cmp.nTotal} order</div><div className="ttl">Selisih biaya menurut model</div></div></div>

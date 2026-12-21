@@ -1,9 +1,10 @@
 // Pengaturan: semua angka yang mengatur cara Lacakin menghitung, dipisah dari halaman kerja harian.
 // Mengubah apa pun di sini menghitung ulang rencana; rencana baru tetap perlu disetujui dispatcher.
-import { Scale, Calculator, ShieldCheck, BookOpen } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { Scale, Calculator, ShieldCheck, BookOpen, Clock3 } from 'lucide-react'
 import { useApp, HowTo } from '../../shared/components/ui.jsx'
 import { fmtRp, fmtN } from '@lacakin/core/data'
-import { PRESETS } from '@lacakin/core/planning'
+import { PRESETS, OPS_FIELDS, OPS_DEFAULTS } from '@lacakin/core/planning'
 import { ASSUMPTION_FIELDS, defaultAssumptions, DEFAULT_WEIGHTS, REF_KM, REF_KG, MIN_HISTORY } from '@lacakin/core/pricing'
 import { fmtPct } from '../../shared/utils/util.js'
 import Calibrate from './Calibrate.jsx'
@@ -114,11 +115,52 @@ function TariffThreshold() {
   )
 }
 
+// ---- asumsi operasional: kecepatan, waktu bongkar, jam berangkat, batas kerja sopir ----
+const toHHMM = (h) => { const m = Math.round(h * 60); return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}` }
+const fromHHMM = (t) => { const [h, m] = String(t).split(':').map(Number); return h + (m || 0) / 60 }
+const shown = (f, v) => (f.time ? toHHMM(v) : f.scale ? Math.round(v * f.scale) : v)
+const stored = (f, x) => (f.time ? fromHHMM(x) : f.scale ? Number(x) / f.scale : Number(x))
+
+// isian disimpan saat selesai diketik (keluar dari kolom atau Enter), agar angka setengah jadi tidak menyusun ulang rencana
+function OpsField({ f, value, onSave }) {
+  const [draft, setDraft] = useState(shown(f, value))
+  useEffect(() => setDraft(shown(f, value)), [f, value])
+  const commit = () => {
+    const v = stored(f, draft), lo = f.min / (f.scale ?? 1), hi = f.max / (f.scale ?? 1)
+    if (Number.isFinite(v) && v >= lo && v <= hi) { if (v !== value) onSave(v) } else setDraft(shown(f, value))
+  }
+  const def = OPS_DEFAULTS[f.key]
+  return (
+    <label title={f.desc}>{f.label} <small>({f.unit})</small>
+      <input type={f.time ? 'time' : 'number'} value={draft} min={f.time ? toHHMM(f.min) : f.min} max={f.time ? toHHMM(f.max) : f.max} step={f.time ? 900 : f.step}
+        onChange={(e) => setDraft(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }} />
+      <small className={value !== def ? 'st-changed' : ''}>{value !== def ? `bawaan ${f.key === 'defaultPenalty' ? fmtRp(def) : shown(f, def)}` : f.desc}</small>
+    </label>
+  )
+}
+
+function Operational() {
+  const { ops, setOps, resetOps } = useApp()
+  const changed = OPS_FIELDS.some((f) => ops[f.key] !== OPS_DEFAULTS[f.key])
+  return (
+    <section className="card st-card">
+      <Head icon={Clock3} eyebrow="Operasional" title="Asumsi waktu dan jalan" right={changed ? <button className="btn right" onClick={resetOps}>Kembalikan bawaan</button> : null} />
+      <div className="st-body">
+        <p className="st-lead">Dipakai solver untuk menghitung jam tiba dan risiko telat. Isi sesuai kebiasaan armada Anda.</p>
+        <div className="mg-fields">
+          {OPS_FIELDS.map((f) => <OpsField key={f.key} f={f} value={ops[f.key]} onSave={(v) => setOps({ ...ops, [f.key]: v })} />)}
+        </div>
+      </div>
+    </section>
+  )
+}
+
 export default function Settings() {
   return (
     <>
       <p className="st-intro">Angka yang mengatur cara Lacakin menghitung. Semua perubahan menyusun ulang rencana, dan rencana baru tetap menunggu persetujuan Anda.</p>
       <ScenarioWeights />
+      <Operational />
       <CostAssumptions />
       <div className="st-two">
         <VendorWeights />

@@ -85,7 +85,7 @@ export default function Laka() {
     const preds = predictRoutes(plan, wx)
     const wet = wx.rain.filter((r) => r.level)
     return {
-      perusahaan: `${COMPANY.name} (${COMPANY.region})`,
+      perusahaan: COMPANY.region ? `${COMPANY.name} (${COMPANY.region})` : COMPANY.name,
       catatan: 'Semua data adalah simulasi; cuaca dari model prakiraan, bukan radar.',
       rencana: plan ? { skenario: scenario === 'kustom' ? 'Kustom' : PRESETS[scenario].label, disetujui: approved, order_armada_sendiri: plan.totals.nOwn, order_vendor: plan.totals.nVendor, biaya_total_rp: Math.round(plan.totals.total), biaya_manual_rp: manual ? Math.round(manual.totals.total) : null, emisi_kg_co2e: Math.round(plan.totals.co2) } : null,
       menunggu_keputusan: cards.map((c) => c.title),
@@ -94,10 +94,10 @@ export default function Laka() {
       kendaraan_rusak: broken,
       vendor: vendors.map((v) => ({ id: v.id, name: v.name, umur_tarif_hari: v.rateAgeDays, usang: v.rateAgeDays > 14, base: v.base, perKm: v.perKm, perKg: v.perKg, min: v.min, keandalan_persen: Math.round(v.reliability * 100) })),
       cuaca: wx.loading ? 'belum dimuat' : { titik_hujan: wet.map((r) => `${r.name}: ${r.level.label}`).slice(0, 6), laporan_banjir_24j: wx.floods.length, peringatan_bmkg: wx.alerts.slice(0, 2).map((a) => a.title) },
-      cctv_ai: { catatan: cv.demo ? 'MODE DEMO: kejadian ini SIMULASI' : 'dugaan AI dari frame CCTV, belum tentu benar', kamera_terbaca: cv.items.length, bermasalah: cv.flagged.slice(0, 6).map((v) => ({ kamera: v.name, kondisi: v.info.headline, lalu_lintas: v.info.traffic, bukti: v.info.events[0]?.evidence ?? null })) },
+      cctv_ai: { catatan: 'dugaan AI dari frame CCTV, belum tentu benar', kamera_terbaca: cv.items.length, bermasalah: cv.flagged.slice(0, 6).map((v) => ({ kamera: v.name, kondisi: v.info.headline, lalu_lintas: v.info.traffic, bukti: v.info.events[0]?.evidence ?? null })) },
       rute_berisiko: toBrief(preds).slice(0, 5).map((r) => ({ id: r.id, risiko: r.risiko, tambahan_menit: r.tambahan_menit, stop: r.stop.map((s) => `${s.tujuan} batas ${s.batas_jam}:00 tiba ${s.tiba_prakiraan} sisa ${s.sisa_waktu_jam} jam${s.hujan ? ', ' + s.hujan : ''}`) })),
     }
-  }, [plan, manual, S.replan?.proposal, dayInfo?.best.key, dayInfo?.diff, wx, cv.flagged, cv.demo, cv.items.length, scenario, approved, vendors, broken, cards.length]) // eslint-disable-line
+  }, [plan, manual, S.replan?.proposal, dayInfo?.best.key, dayInfo?.diff, wx, cv.flagged, cv.items.length, scenario, approved, vendors, broken, cards.length]) // eslint-disable-line
 
   useEffect(() => { end.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }) }, [laka.chat.length, laka.chat.at(-1)?.loading, laka.chat.at(-1)?.flow?.step])
 
