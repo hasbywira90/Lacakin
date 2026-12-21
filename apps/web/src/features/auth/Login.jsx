@@ -25,10 +25,11 @@ export default function Login({ onServerLogin }) {
   }
   return (
     <div className="auth">
-      <section className="auth-brand shell-surface">
-        <div className="auth-logo"><Logo size={38} /><b>Lacakin</b></div>
+      <section className="auth-brand">
+        <div className="auth-logo"><Logo size={36} /><b>Lacakin</b></div>
         <div className="auth-pitch">
-          <h1>Armada sendiri atau vendor? Putuskan dengan angka.</h1>
+          <span className="auth-eyebrow">Konsol dispatcher 3PL</span>
+          <h1>Armada sendiri atau vendor? <em>Putuskan dengan angka.</em></h1>
           <p>Konsol keputusan harian untuk dispatcher 3PL. Alokasi dihitung, dijelaskan, dan dipantau pelaksanaannya.</p>
           <ul>
             {POINTS.map(([Icon, t, d]) => (
@@ -41,7 +42,7 @@ export default function Login({ onServerLogin }) {
 
       <section className="auth-form">
         <div className="auth-center">
-        <form className="auth-card" onSubmit={submit}>
+          <form className="auth-card" onSubmit={submit}>
           <div className="auth-title"><h2>Masuk</h2><p>Dispatcher, driver, dan Customer Service memakai akun dari perusahaan.</p></div>
           <label>Nama pengguna
             <input value={user} onChange={(e) => { setUser(e.target.value); setErr('') }} autoCapitalize="none" autoComplete="username" autoFocus placeholder="mis. dispatcher" />

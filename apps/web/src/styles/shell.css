@@ -7,7 +7,8 @@ aside.side{width:var(--side-w);flex:none;display:flex;flex-direction:column;back
 aside.side>*{flex-shrink:0}
 .side .brand{height:var(--top-h);display:flex;align-items:center;gap:10px;padding:0 16px;border-bottom:1px solid var(--border);font-size:15px;font-weight:600;letter-spacing:-.01em}
 .side .brand img,.side .brand svg{flex:none}
-.brand-co{display:block;font-size:11.5px;font-weight:500;letter-spacing:0;color:var(--muted);line-height:1.2;margin-top:1px}
+.brand-t{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.2}
+.brand-co{display:block;font-size:11.5px;font-weight:500;letter-spacing:0;color:var(--muted);line-height:1.3;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .side nav{flex:1 1 auto;min-height:0;overflow-y:auto;padding:6px 10px 12px;display:flex;flex-direction:column;gap:1px}
 .side .sect{font-size:11.5px;font-weight:500;color:var(--faint);padding:12px 10px 4px}
 .side nav .sect:first-child{padding-top:8px}

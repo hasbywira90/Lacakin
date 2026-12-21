@@ -9,8 +9,8 @@ import { PRESETS, K } from '@lacakin/core/planning'
 import { COMPONENT_LABEL } from '@lacakin/core/pricing'
 import { downloadText, pct, fmtPct } from '../../shared/utils/util.js'
 
-// kolom tabel alokasi: kode armada dan nama vendor harus muat satu baris
-const COLS = '160px 88px minmax(140px, 1fr) 92px 118px 84px'
+// kolom tabel alokasi: tujuan dan alokasi berbagi sisa lebar; angka dan status lebar tetap agar sejajar
+const COLS = 'minmax(150px, .9fr) minmax(160px, 1.1fr) minmax(190px, 1.3fr) 104px 112px 96px'
 
 function MarginCell({ m, id, onSet }) {
   const [edit, setEdit] = useState(false)
@@ -84,15 +84,15 @@ export default function Command() {
               <label className="search"><Search size={14} /><input placeholder="Cari order atau tujuan…" value={q} onChange={(e) => setQ(e.target.value)} /></label>
             </div>
             <div className="tbl">
-              <div className="gr h" style={{ gridTemplateColumns: COLS }}><span>Order · Klien</span><span>Tujuan</span><span>Dialokasikan ke</span><span style={{ textAlign: 'right' }}>Biaya</span><span style={{ textAlign: 'right' }}>Margin</span><span>Status</span></div>
+              <div className="gr h" style={{ gridTemplateColumns: COLS }}><span>Order · Klien</span><span>Tujuan</span><span>Dialokasikan ke</span><span style={{ textAlign: 'right' }}>Biaya</span><span style={{ textAlign: 'right' }}>Margin</span><span style={{ paddingLeft: 8 }}>Status</span></div>
               {rows.map((r) => (
                 <div className={`gr ${r.status === 'tidak-layak' ? 'bad' : ''}`} key={r.order.id} style={{ gridTemplateColumns: COLS }}>
                   <div><div className="id">{r.order.id}</div><div className="sm">{r.order.client} · {fmtN(r.order.kg)} kg</div></div>
-                  <div>{r.order.dest}<div className="sm">batas {fmtJam(r.order.deadline)}</div></div>
-                  <div className="alloc"><i className={`adot ${r.own ? 'own' : 'vendor'}`} /><div><div className={r.own ? 'code' : 'aname'}>{r.own ? r.resId : vendorName(r.resId).replace(/^Vendor /, '')}</div><div className="sm">{r.own ? 'Armada sendiri' : 'Vendor'}{!r.own && (vendorScores[r.resId]?.score != null ? <span> · skor {vendorScores[r.resId].score}, terlemah: {COMPONENT_LABEL[vendorScores[r.resId].weakest]}</span> : <span> · skor: data belum cukup</span>)}{r.vendorStale && <span className="stale"> · tarif usang</span>}{!r.own && tarifFlags[r.resId]?.status === 'high' && <span className="stale"> · tarif +{Math.round(tarifFlags[r.resId].pct * 100)}% dari biasanya</span>}</div></div></div>
+                  <div><div className="dest" title={r.order.dest}>{r.order.dest}</div><div className="sm">batas {fmtJam(r.order.deadline)}</div></div>
+                  <div className="alloc"><i className={`adot ${r.own ? 'own' : 'vendor'}`} /><div><div className={r.own ? 'code' : 'aname'}>{r.own ? r.resId : vendorName(r.resId).replace(/^Vendor /, '')}</div><div className="sm" title={!r.own && vendorScores[r.resId]?.score != null ? `Skor ${vendorScores[r.resId].score}, terlemah: ${COMPONENT_LABEL[vendorScores[r.resId].weakest]}` : undefined}>{r.own ? 'Armada sendiri' : 'Vendor'}{!r.own && (vendorScores[r.resId]?.score != null ? <span> · skor {vendorScores[r.resId].score}, terlemah: {COMPONENT_LABEL[vendorScores[r.resId].weakest]}</span> : <span> · skor: data belum cukup</span>)}{r.vendorStale && <span className="stale"> · tarif usang</span>}{!r.own && tarifFlags[r.resId]?.status === 'high' && <span className="stale"> · tarif +{Math.round(tarifFlags[r.resId].pct * 100)}% dari biasanya</span>}</div></div></div>
                   <div className="mono" style={{ textAlign: 'right' }}>{fmtRp(margins[r.order.id]?.cost ?? r.cost)}</div>
                   <MarginCell m={margins[r.order.id]} id={r.order.id} onSet={setTariff} />
-                  <div><StatusPill s={r.status} /></div>
+                  <div style={{ paddingLeft: 8 }}><StatusPill s={r.status} /></div>
                 </div>
               ))}
               {!rows.length && <div style={{ padding: 24, color: 'var(--muted)' }}>Tidak ada order yang cocok.</div>}

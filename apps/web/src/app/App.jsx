@@ -328,7 +328,7 @@ function Console({ onLogout, me }) {
     <Ctx.Provider value={S}>
       <div className={`app ${navOpen ? 'nav-open' : ''}`}>
         <aside className="side">
-          <div className="brand"><Logo size={32} /><span>Lacakin<small className="brand-co">{COMPANY.short || COMPANY.name}{COMPANY.region ? ` · ${COMPANY.region}` : ''}</small></span></div>
+          <div className="brand"><Logo size={32} /><span className="brand-t">Lacakin<small className="brand-co" title={`${COMPANY.short || COMPANY.name}${COMPANY.region ? ` · ${COMPANY.region}` : ''}`}>{COMPANY.short || COMPANY.name}</small></span></div>
           <nav aria-label={lang === 'id' ? 'Menu konsol dispatcher' : 'Dispatcher console menu'}>
             {NAV_GROUPS.map((g) => (
               <Fragment key={g.id}>
