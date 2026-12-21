@@ -7,19 +7,15 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import ffmpegStatic from 'ffmpeg-static'
-import { CCTV_BY_HUB } from '@lacakin/core/conditions/cctv.js'
+import { CCTV_CATALOG } from '@lacakin/core/conditions/cctv-catalog.js'
 // ffmpeg dari sistem (FFMPEG_PATH, mis. di Docker lewat apt) atau dari paket ffmpeg-static
 const ffmpegBin = () => { const b = process.env.FFMPEG_PATH || ffmpegStatic; if (!b) throw Object.assign(new Error('ffmpeg tidak tersedia (isi FFMPEG_PATH atau setujui skrip instal ffmpeg-static)'), { status: 503 }); return b }
 
 const run = promisify(execFile)
 const get = async (url, ms = 9000) => { const r = await fetch(url, { signal: AbortSignal.timeout(ms) }); if (!r.ok) throw new Error(`HTTP ${r.status}`); return r }
 
-// kamera unik dari katalog hub (yang punya stream HLS)
-export const CAMERAS = (() => {
-  const seen = new Map()
-  for (const [hub, list] of Object.entries(CCTV_BY_HUB)) for (const c of list) if (c.hls && !seen.has(c.id)) seen.set(c.id, { id: c.id, name: c.name, road: c.road, op: c.op, lat: c.lat, lng: c.lng, hls: c.hls, hub })
-  return [...seen.values()]
-})()
+// kamera dari katalog CCTV publik yang punya stream HLS; klien memilih yang dekat hub-nya saat memindai
+export const CAMERAS = CCTV_CATALOG.filter((c) => c.hls).map(({ id, name, road, op, lat, lng, hls }) => ({ id, name, road, op, lat, lng, hls }))
 
 const PROMPT = (name, n) => `Kamu menganalisis ${n} frame berurutan (selang ~3 detik) dari CCTV jalan "${name}". Periksa SATU PER SATU daftar berikut dan jawab apa adanya dari gambar, jangan menebak:
 1. kendaraan_berhenti: adakah kendaraan diam di lajur atau bahu jalan (posisinya sama di semua frame)?

@@ -75,8 +75,9 @@ try {
     const { rows } = await db.query('SELECT company_id, username, name, role, vehicle, active, last_login_at FROM app_user ORDER BY company_id, role, username')
     for (const r of rows) console.log(`${r.company_id}\t${r.role}\t${r.username}\t${r.name}${r.vehicle ? ` (${r.vehicle})` : ''}\t${r.active ? 'aktif' : 'nonaktif'}\t${r.last_login_at?.toISOString() ?? '-'}`)
   } else if (cmd === 'seed-demo') {
-    // perusahaan demo dari @lacakin/core (packages/core/src/data/companies) (data armada, vendor, hub, zona tetap dari berkas perusahaan)
-    const { COMPANIES } = await import('@lacakin/core/data/data.js')
+    // perusahaan demo (fixture uji di packages/core/test/fixtures): hanya akun yang dibuat di sini. Data hub, armada, vendor,
+    // dan order perusahaan masuk lewat unggahan di aplikasi (contoh berkasnya di docs/data-simulasi).
+    const { COMPANIES } = await import(new URL('../../../packages/core/test/fixtures/load.mjs', import.meta.url))
     for (const [id, c] of Object.entries(COMPANIES)) {
       await addCompany(id, c.meta.name)
       // SEED_PASSWORD (opsional, hanya untuk mesin dev) dipakai untuk semua akun demo; tanpa itu tiap akun dapat kata sandi acak

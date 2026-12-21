@@ -13,7 +13,11 @@ export const DOC_KEYS = {
   quotes: 'array',            // buku tarif vendor
   vendorEvents: 'array',      // kejadian pengiriman dan balasan vendor
   locations: 'object',        // master lokasi pelanggan
-  fleet: 'array',             // armada yang diimpor (kosong = contoh dari berkas perusahaan)
+  hubs: 'array',              // hub dan depo yang diunggah: [{ id, name, short, pos }]
+  clients: 'array',           // klien dan penalti telat per jam: [{ name, penalty }]
+  opsAssump: 'object',        // asumsi operasional solver (kecepatan, waktu bongkar, jam berangkat, ...)
+  guideSetupHidden: 'boolean', // panduan persiapan awal disembunyikan dispatcher
+  fleet: 'array',             // armada yang diimpor
   vendors: 'array',           // vendor dan kartu tarif yang diimpor atau diperbarui
   pilot: 'object',            // pilot bayangan: { start, weeks, h4, h5 }
   frozenPlan: 'object',       // usulan yang dibekukan saat disetujui: { day, assign, scenario, at, by }
