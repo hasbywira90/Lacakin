@@ -3,9 +3,12 @@ import assert from 'node:assert/strict'
 const store = () => { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) } }
 globalThis.sessionStorage = store(); globalThis.localStorage = store(); globalThis.location = { search: '' }; globalThis.window = globalThis
 
-const { defaultAssumptions, cleanAssumptions, orderMargins, marginSummary, parseTariff, sampleTariffs, ownRouteParts } = await import('../src/pricing/margin.js')
+const F = (await import('./fixtures/load.mjs')).useCompany('a')
+const SAMPLE = await import('./fixtures/sample.js')
+
+const { defaultAssumptions, cleanAssumptions, orderMargins, marginSummary, parseTariff, ownRouteParts } = await import('../src/pricing/margin.js')
 const { solve, manualPlan, PRESETS } = await import('../src/planning/solver.js')
-const { genOrders, VEHICLES, VENDORS } = await import('../src/data/data.js')
+const { genOrders, VEHICLES, VENDORS } = F
 
 const ctx = { orders: genOrders(), vehicles: VEHICLES, vendors: VENDORS }
 const plan = solve(ctx, PRESETS.seimbang)
@@ -61,9 +64,8 @@ test('baca kolom tarif_klien: kosong = belum diisi, format Rp dan titik diterima
   assert.equal(parseTariff('1.250.000').value, 1250000); assert.equal(parseTariff('Rp 900000').value, 900000)
   assert.equal(parseTariff('abc').value, null); assert.ok(parseTariff('abc').issue); assert.equal(parseTariff('-5').value, null)
 })
-test('tarif contoh: deterministik, ada yang rugi dan ada yang untung', () => {
-  const a = sampleTariffs(ctx.orders, VENDORS), b = sampleTariffs(ctx.orders, VENDORS)
-  assert.deepEqual(a, b)
+test('semua order bertarif: semuanya terhitung marginnya', () => {
+  const a = Object.fromEntries(ctx.orders.map((o) => [o.id, 500000]))
   const s = marginSummary(orderMargins(plan, VEHICLES, a, defaultAssumptions()))
   assert.equal(s.known, ctx.orders.length)
 })
@@ -75,8 +77,7 @@ test('skenario biaya terendah tidak berubah oleh fitur margin', () => {
 
 test('CSV order: kolom tarif_klien opsional, kosong tidak ditebak, tanpa kolom tetap diterima', async () => {
   const { validateCsv } = await import('../src/ingest/validate.js')
-  const { csvTemplate } = await import('../src/data/data.js')
-  const base = csvTemplate().split('\n')
+  const base = ['order_id,klien,asal_hub,tujuan,kg,batas_jam,tarif_klien', 'ORD-9001,Klien A (FMCG),Cakung,Menteng,850,15,', 'ORD-9002,Klien B (Elektronik),Cengkareng,BSD,1200,17,']
   const withCol = validateCsv(base.join('\n'))
   assert.equal(withCol.fatal, null); assert.ok(withCol.orders.length > 0); assert.ok(withCol.orders.every((o) => o.tariff === undefined))
   const lines = [...base]; lines[1] = lines[1].replace(/,$/, ',1.250.000')

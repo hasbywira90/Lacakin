@@ -3,8 +3,12 @@ import assert from 'node:assert/strict'
 const store = () => { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) } }
 globalThis.sessionStorage = store(); globalThis.localStorage = store(); globalThis.location = { search: '' }; globalThis.window = globalThis
 
+const F = (await import('./fixtures/load.mjs')).useCompany('a')
+const SAMPLE = await import('./fixtures/sample.js')
+
 const { solve, replay, manualPlan, PRESETS, K, costOf, legKm } = await import('../src/planning/solver.js')
-const { genOrders, VEHICLES, VENDORS, ZONES, HUBS, orderPos, fmtJam } = await import('../src/data/data.js')
+const { genOrders, VEHICLES, VENDORS } = F
+const { ZONES, HUBS, orderPos, fmtJam } = await import('../src/data/data.js')
 const { validateCsv, parseHour, checkCoord } = await import('../src/ingest/validate.js')
 const { parseLocations } = await import('../src/ingest/locations.js')
 
@@ -45,7 +49,7 @@ test('fmtJam dan parseHour: jam dan menit', () => {
 })
 
 const hub = HUBS[0]
-test('validasi: tujuan berupa koordinat, kode lokasi, atau zona', () => {
+test('validasi: tujuan berupa koordinat, kode lokasi, atau nama lokasi', () => {
   const locs = parseLocations('kode_lokasi,nama,lat,lng\nTOKO-1,Toko Uji,-6.25,106.85').items
   const csv = [
     'order_id,klien,asal_hub,tujuan,kode_lokasi,tujuan_lat,tujuan_lng,kg,batas_jam',
@@ -58,7 +62,7 @@ test('validasi: tujuan berupa koordinat, kode lokasi, atau zona', () => {
   assert.deepEqual(v.orders.map((o) => o.id), ['A1', 'A2', 'A3'])
   assert.deepEqual(v.orders[0].pos, [-6.2, 106.8]); assert.equal(v.orders[0].deadline, 14.5)
   assert.deepEqual(v.orders[1].pos, [-6.25, 106.85]); assert.equal(v.orders[1].dest, 'Toko Uji'); assert.equal(v.orders[1].loc, 'TOKO-1')
-  assert.equal(v.orders[2].pos, undefined); assert.equal(v.orders[2].dest, 'Menteng')
+  assert.deepEqual(v.orders[2].pos, ZONES.Menteng); assert.equal(v.orders[2].dest, 'Menteng') // nama lokasi: koordinat ikut disimpan di order
 })
 test('validasi: koordinat salah, kode tidak dikenal, dan lat/lng tertukar ditolak dengan alasan', () => {
   const csv = [

@@ -3,9 +3,12 @@ import assert from 'node:assert/strict'
 const store = () => { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) } }
 globalThis.sessionStorage = store(); globalThis.localStorage = store(); globalThis.location = { search: '' }; globalThis.window = globalThis
 
+const F = (await import('./fixtures/load.mjs')).useCompany('a')
+const SAMPLE = await import('./fixtures/sample.js')
+
 const { classify, buildItems, MIN_CONFIDENCE } = await import('../src/conditions/traffic.js')
 const { speedFactorFn, describeConditions } = await import('../src/planning/predict.js')
-const { WX_POINTS } = await import('../src/conditions/weather.js')
+const WX_POINTS = (await import('../src/conditions/weather.js')).wxPoints()
 const { K } = await import('../src/planning/solver.js')
 
 test('rasio kecepatan menentukan tingkat: lancar, padat, macet, macet parah', () => {

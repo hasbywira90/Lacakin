@@ -3,9 +3,13 @@ import assert from 'node:assert/strict'
 const store = () => { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) } }
 globalThis.sessionStorage = store(); globalThis.localStorage = store(); globalThis.location = { search: '' }; globalThis.window = globalThis
 
+const F = (await import('./fixtures/load.mjs')).useCompany('a')
+const SAMPLE = await import('./fixtures/sample.js')
+
 const { legKm, replay } = await import('../src/planning/solver.js')
-const { VEHICLES, VENDORS, HUBS } = await import('../src/data/data.js')
-const { parseHistory, parseDay, backtestDay, summarizeBacktest, sampleHistoryCsv, backtestCsv, historyTemplate, BT } = await import('../src/pilot/backtest.js')
+const { HUBS } = await import('../src/data/data.js')
+const { VEHICLES, VENDORS } = F
+const { parseHistory, parseDay, backtestDay, summarizeBacktest, backtestCsv, historyTemplate, BT } = await import('../src/pilot/backtest.js')
 const { roadKmFn, routePoints, pointKey } = await import('../src/planning/roads.js')
 
 const env = { vehicles: VEHICLES, vendors: VENDORS }
@@ -57,7 +61,7 @@ test('backtest: parseHistory memeriksa kolom, tanggal, pelaksana, biaya, dan dup
 })
 
 test('backtest: usulan tidak pernah lebih buruk dari keputusan nyata menurut model; ringkasan dan putusan', () => {
-  const csv = sampleHistoryCsv({ ...env, days: 12, perDay: 20, now: Date.UTC(2026, 10, 30) })
+  const csv = SAMPLE.sampleHistoryCsv({ ...env, genOrders: F.genOrders, days: 12, perDay: 20, now: Date.UTC(2026, 10, 30) })
   assert.match(csv.split('\n')[1], /^\d{4}-\d{2}-\d{2},/)
   const h = parseHistory(csv, env)
   assert.equal(h.fatal, null)

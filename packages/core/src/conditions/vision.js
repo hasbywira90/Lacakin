@@ -1,6 +1,7 @@
-// Computer vision CCTV (sisi klien): penyimpanan bersama hasil pindai, mode demo SIMULASI, dan turunan tingkat risiko.
+// Computer vision CCTV (sisi klien): penyimpanan bersama hasil pindai dan turunan tingkat risiko.
 // Semua hasil nyata adalah DUGAAN model dari beberapa frame; dispatcher dapat menandai "benar" atau "abaikan".
-import { CV_DEMO, HUBS } from '../data/data.js'
+import { HUBS } from '../data/data.js'
+import { camsNear } from './cctv.js'
 
 export const EVENT_META = {
   kecelakaan: { label: 'Dugaan kecelakaan', sev: 'tinggi', factor: 0.4, rank: 0 },
@@ -25,23 +26,24 @@ export function itemInfo(r) {
   return { sev, factor, topType: top?.type ?? null, headline: top ? EVENT_META[top.type].label : t.label, traffic: t.label, events: ev }
 }
 
-// ---- data demo (SIMULASI): agar penanda merah/oranye tampil andal saat presentasi ----
-const DEMO = CV_DEMO // titik contoh per perusahaan (src/core/companies)
-const HUB_IDS = new Set(HUBS.map((h) => h.id))
+// kamera yang dipantau: paling banyak 6 kamera terdekat (≤ 12 km) dari tiap hub data induk
+const nearHubIds = () => new Set(HUBS.flatMap((h) => camsNear(h.pos, 12, 6).map((c) => c.id)))
+const camsForHubs = (all) => { const ids = nearHubIds(); return all.filter((c) => ids.has(c.id)) }
 
 // ---- penyimpanan bersama ----
-const st = { cams: [], results: {}, scanning: false, err: null, ts: null, demo: false, auto: false, verdict: {}, loaded: false }
+const st = { all: [], cams: [], results: {}, scanning: false, err: null, ts: null, auto: false, verdict: {}, loaded: false }
 const subs = new Set()
 const emit = () => { const snap = { ...st }; subs.forEach((f) => f(snap)) }
 let timer = null
 
 async function loadList() {
-  try { const j = await (await fetch('/api/vision/list')).json(); st.cams = (j.cams ?? []).filter((c) => HUB_IDS.has(c.hub)); const ok = new Set(st.cams.map((c) => c.id)); for (const r of j.results ?? []) if (ok.has(r.id)) st.results[r.id] = r } catch (e) { st.err = e.message }
+  try { const j = await (await fetch('/api/vision/list')).json(); st.all = j.cams ?? []; st.cams = camsForHubs(st.all); for (const r of j.results ?? []) st.results[r.id] = r } catch (e) { st.err = e.message }
   st.loaded = true; emit()
 }
 export async function scanNow() {
   if (st.scanning) return
-  if (!st.cams.length) { st.err = 'Belum ada kamera CCTV publik di wilayah ini. Mode demo tetap bisa dipakai.'; emit(); return }
+  st.cams = camsForHubs(st.all)
+  if (!st.cams.length) { st.err = 'Belum ada kamera CCTV publik dalam 12 km dari hub. Katalog saat ini baru mencakup Jabodetabek.'; emit(); return }
   st.scanning = true; st.err = null; emit()
   try {
     const r = await fetch('/api/vision/scan', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: st.cams.map((c) => c.id) }) })
@@ -52,7 +54,6 @@ export async function scanNow() {
   } catch (e) { st.err = e.message }
   st.scanning = false; emit()
 }
-export const setDemo = (v) => { st.demo = v; emit() }
 export const setVerdict = (id, v) => { st.verdict = { ...st.verdict, [id]: v }; emit() }
 export function setAuto(v) {
   st.auto = v; clearInterval(timer); timer = null
@@ -60,7 +61,6 @@ export function setAuto(v) {
   emit()
 }
 
-const demoItems = (cams) => DEMO.map((d) => { const c = d.near && cams.find((x) => x.id === d.near); return { id: d.id, name: d.name, road: d.road, lat: c ? c.lat : d.fallback[0], lng: c ? c.lng : d.fallback[1], ts: Date.now(), status: 'ok', traffic: d.traffic, events: d.events, note: d.note, quality: 'baik', simulated: true } })
 
 // ---- langganan (dipakai hook useVision di src/shared/hooks/useVision.js) ----
 export const getVision = () => ({ ...st })
@@ -73,12 +73,13 @@ export function subscribeVision(fn) {
 
 // turunan murni dari satu keadaan: hasil yang dipakai peta dan prediksi, yang ditandai, dan kamera offline
 export function visionView(s) {
-  const raw = s.demo ? demoItems(s.cams) : Object.values(s.results).filter((r) => r.status === 'ok')
+  const watched = new Set(camsForHubs(s.all ?? []).map((c) => c.id)) // hanya kamera di sekitar hub perusahaan ini
+  const raw = Object.values(s.results).filter((r) => r.status === 'ok' && watched.has(r.id))
   const all = raw.map((r) => ({ ...r, info: itemInfo(r), verdict: s.verdict[r.id] ?? null }))
   const items = all.filter((r) => r.verdict !== 'dismissed') // yang diabaikan dispatcher tidak dipakai di peta maupun prediksi
   return {
     ...s, items, all, flagged: items.filter((r) => r.info.sev !== 'rendah'),
-    offline: s.demo ? [] : Object.values(s.results).filter((r) => r.status === 'offline'),
-    scanNow, setDemo, setAuto, setVerdict,
+    offline: Object.values(s.results).filter((r) => r.status === 'offline' && watched.has(r.id)),
+    scanNow, setAuto, setVerdict,
   }
 }

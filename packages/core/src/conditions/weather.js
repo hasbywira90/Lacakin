@@ -4,7 +4,7 @@
 //  - Peringatan: BMKG nowcast RSS (domain publik)         https://www.bmkg.go.id/alerts/nowcast/id
 // Catatan: hujan adalah keluaran MODEL per titik, bukan radar. Laporan banjir berasal dari warga dan bisa
 // berisi laporan uji atau belum diverifikasi; tampilkan sebagai indikasi, bukan fakta.
-import { COMPANY, HUBS, ZONES, WX_DEMO } from '../data/data.js'
+import { COMPANY, HUBS, ZONES } from '../data/data.js'
 
 // ambang intensitas per jam (acuan BMKG: ringan 1–5, sedang 5–10, lebat 10–20, sangat lebat >20 mm/jam)
 export const RAIN_LEVELS = [
@@ -15,13 +15,16 @@ export const RAIN_LEVELS = [
 ]
 export const rainLevel = (mmPerHour) => RAIN_LEVELS.find((l) => mmPerHour >= l.min) ?? null
 
-// titik pengamatan: tiap zona tujuan dan tiap hub
-export const WX_POINTS = [
+// titik pengamatan: tiap hub dan tiap lokasi pelanggan dari data induk (Open-Meteo menerima banyak titik sekaligus;
+// dibatasi 60 titik agar URL tetap pendek)
+export const wxPoints = () => [
   ...HUBS.map((h) => ({ id: h.id, name: h.name, pos: h.pos })),
   ...Object.entries(ZONES).map(([name, pos]) => ({ id: name, name, pos })),
-]
+].slice(0, 60)
 
 export async function fetchRain(signal) {
+  const WX_POINTS = wxPoints()
+  if (!WX_POINTS.length) return []
   const lat = WX_POINTS.map((p) => p.pos[0]).join(','), lon = WX_POINTS.map((p) => p.pos[1]).join(',')
   const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=precipitation,weather_code&hourly=precipitation&forecast_hours=3&timezone=Asia%2FJakarta`
   const res = await fetch(url, { signal })
@@ -37,11 +40,16 @@ export async function fetchRain(signal) {
   })
 }
 
+// laporan banjir 24 jam di provinsi tempat hub berada (PetaBencana hanya mencakup sebagian provinsi)
 export async function fetchFloods(signal) {
-  const res = await fetch(`https://data.petabencana.id/reports?admin=${COMPANY.petaAdmin}&timeperiod=86400&geoformat=geojson`, { signal })
-  if (!res.ok) throw new Error(`PetaBencana ${res.status}`)
-  const json = await res.json()
-  return (json.result?.features ?? [])
+  const codes = COMPANY.provinces.map((p) => p.peta).filter(Boolean)
+  const feats = []
+  for (const code of codes) {
+    const res = await fetch(`https://data.petabencana.id/reports?admin=${code}&timeperiod=86400&geoformat=geojson`, { signal })
+    if (!res.ok) throw new Error(`PetaBencana ${res.status}`)
+    feats.push(...((await res.json()).result?.features ?? []))
+  }
+  return feats
     .filter((f) => f.properties?.disaster_type === 'flood' && f.geometry?.type === 'Point')
     .map((f) => ({
       id: f.properties.pkey, lng: f.geometry.coordinates[0], lat: f.geometry.coordinates[1],
@@ -50,14 +58,14 @@ export async function fetchFloods(signal) {
     }))
 }
 
-// peringatan dini BMKG untuk provinsi perusahaan aktif (judul memuat nama provinsi)
+// peringatan dini BMKG untuk provinsi tempat hub berada (judul memuat nama provinsi)
 export async function fetchAlerts(signal) {
   const res = await fetch('/api/wx/alerts', { signal }) // lewat server: BMKG tidak selalu mengizinkan CORS dari browser
   if (!res.ok) throw new Error(`BMKG ${res.status}`)
   const xml = new DOMParser().parseFromString((await res.json()).xml, 'text/xml')
   return [...xml.querySelectorAll('item')]
     .map((it) => ({ title: it.querySelector('title')?.textContent ?? '', desc: (it.querySelector('description')?.textContent ?? '').replace(/\s+/g, ' ').trim(), pub: it.querySelector('pubDate')?.textContent ?? '' }))
-    .filter((a) => COMPANY.provinces.test(a.title))
+    .filter((a) => COMPANY.provinces.some((p) => p.match.test(a.title)))
 }
 
 // ---- hook bersama: satu pengambilan data dipakai semua layar, diperbarui tiap 5 menit ----
@@ -75,22 +83,6 @@ async function refresh() {
   })().finally(() => { inflight = null })
   return inflight
 }
-// ---- mode demo (SIMULASI): titik hujan dan banjir contoh milik perusahaan aktif (COMPANY.wxDemo), agar lapisan cuaca
-// tetap bisa dicoba saat cuaca nyata sedang cerah. Hanya menimpa tampilan; data nyata tidak diubah.
-let demo = false
-const dsubs = new Set()
-export const setWxDemo = (v) => { demo = v; dsubs.forEach((f) => f(v)) }
-export const isWxDemo = () => demo
-if (import.meta.env?.DEV && typeof location !== 'undefined' && new URLSearchParams(location.search).get('wxdemo') === '1') demo = true // hanya mode dev, untuk tangkap layar
-export function applyWxDemo(v) {
-  const dm = WX_DEMO
-  if (!dm) return v
-  const base = v.rain.length ? v.rain : WX_POINTS.map((p) => ({ ...p, now: 0, hour: 0, rate: 0, level: null, thunder: false })) // demo tetap jalan sebelum/tanpa data nyata
-  const rain = base.map((r) => { const d = dm.rain[r.id]; return d ? { ...r, now: d[0], hour: d[0], rate: d[0], level: rainLevel(d[0]), thunder: !!d[1], simulated: true } : r })
-  const floods = dm.floods.map((f, i) => ({ id: `demo-f${i}`, ts: Date.now() - 20 * 60000, status: 'demo', simulated: true, ...f }))
-  return { ...v, rain, floods, demo: true, loading: false }
-}
-
 // ---- langganan (dipakai hook useWeather di src/shared/hooks/useWeather.js) ----
 export const getWeather = () => cache
 // fn dipanggil tiap data baru; mengambil data bila basi dan memperbarui tiap 5 menit selama berlangganan. Mengembalikan fungsi berhenti.
@@ -99,9 +91,4 @@ export function subscribeWeather(fn) {
   if (!cache.ts || Date.now() - cache.ts > 5 * 60 * 1000) refresh(); else fn(cache)
   const i = setInterval(refresh, 5 * 60 * 1000)
   return () => { subs.delete(fn); clearInterval(i) }
-}
-// fn dipanggil saat mode demo dinyalakan atau dimatikan
-export function subscribeWxDemo(fn) {
-  dsubs.add(fn); fn(demo)
-  return () => { dsubs.delete(fn) }
 }

@@ -41,7 +41,6 @@ const DRIVERS = [
   { id: 'hendra', name: 'Hendra Wijaya', vehicle: 'GO-FSO-01' },
 ]
 
-import { CCTV_BY_HUB } from '../../conditions/cctv.js'
 
 const DEMO = [
   { id: 'demo-1', near: '681', fallback: [-6.2085, 106.9042], name: 'JORR W1 KM 3+415 (B)', road: 'JORR W1', traffic: 'macet', events: [], note: 'Antrean panjang hampir berhenti.' },
@@ -60,7 +59,6 @@ export default {
   CS_ACCOUNT: { id: 'cs', name: 'Customer Service' },
   orders: { n: 30, seed: 11, prefix: 'ORD-', start: 3100 },
   csvSample: ['ORD-9001,Klien A (FMCG),Cakung,Menteng,850,15', 'ORD-9002,Klien B (Elektronik),Cengkareng,BSD,1200,17'],
-  cctvByHub: CCTV_BY_HUB, // kamera publik di sekitar tiap hub (katalog Jabodetabek)
   cvDemo: DEMO,
   // titik hujan dan banjir contoh (SIMULASI) untuk mode demo cuaca; kunci = id hub atau nama zona
   wxDemo: {

@@ -3,6 +3,9 @@ import assert from 'node:assert/strict'
 const store = () => { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) } }
 globalThis.sessionStorage = store(); globalThis.localStorage = store(); globalThis.location = { search: '' }; globalThis.window = globalThis
 
+const F = (await import('./fixtures/load.mjs')).useCompany('a')
+const SAMPLE = await import('./fixtures/sample.js')
+
 const { parseCsv, validateCsv, detectSeparator } = await import('../src/ingest/validate.js')
 const { parseFleet, parseVendors } = await import('../src/ingest/importFleet.js')
 const { parseLocations } = await import('../src/ingest/locations.js')
@@ -10,7 +13,7 @@ const { parseActual } = await import('../src/pilot/shadow.js')
 const { parseHistory } = await import('../src/pilot/backtest.js')
 const { parseVendorEvents } = await import('../src/pricing/vendorEvents.js')
 const { templateSpecs, templateCsv, NEED_LABEL } = await import('../src/ingest/templates.js')
-const { VEHICLES, VENDORS, genOrders } = await import('../src/data/data.js')
+const { VEHICLES, VENDORS, genOrders } = F
 
 test('CSV: titik koma dari Excel, tanda kutip, BOM, dan nomor baris asli', () => {
   const t = '﻿order_id;klien;kg\r\n\r\nA-1;"Toko ""Maju""; Jaya";1200\r\nA-2;"baris\nbaru";5\r\n'

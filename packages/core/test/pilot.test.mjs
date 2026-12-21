@@ -3,11 +3,14 @@ import assert from 'node:assert/strict'
 const store = () => { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) } }
 globalThis.sessionStorage = store(); globalThis.localStorage = store(); globalThis.location = { search: '' }; globalThis.window = globalThis
 
+const F = (await import('./fixtures/load.mjs')).useCompany('a')
+const SAMPLE = await import('./fixtures/sample.js')
+
 const { PILOT, cleanPilot, pilotDays, pilotEnd, pilotRecords, pilotSummary, decide, dayProgress, todayChecklist, pilotCsv } = await import('../src/pilot/pilot.js')
 const { BT } = await import('../src/pilot/backtest.js')
 const { parseActual, actualTemplate, compareShadow } = await import('../src/pilot/shadow.js')
 const { mergeRecords, comparisonRecords } = await import('../src/pricing/savings.js')
-const { genOrders, VEHICLES, VENDORS } = await import('../src/data/data.js')
+const { genOrders, VEHICLES, VENDORS } = F
 const { solve, manualPlan, PRESETS } = await import('../src/planning/solver.js')
 
 const pilot = cleanPilot({ start: '2026-11-02', weeks: 4 }) // Senin

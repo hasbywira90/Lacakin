@@ -1,9 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+const F = (await import('./fixtures/load.mjs')).useCompany('a')
+const SAMPLE = await import('./fixtures/sample.js')
 globalThis.sessionStorage = { getItem: () => null, setItem() {} }; globalThis.localStorage = globalThis.sessionStorage
 globalThis.location = { search: '' }; globalThis.window = { dispatchEvent() {}, addEventListener() {} }
-const { scoreVendor, relFracMap, seedEvents, DEFAULT_WEIGHTS, MIN_DELIVERIES } = await import('../src/pricing/vendorScore.js')
-const D = await import('../src/data/data.js')
+const { scoreVendor, relFracMap, DEFAULT_WEIGHTS, MIN_DELIVERIES } = await import('../src/pricing/vendorScore.js')
+const D = F
 const S = await import('../src/planning/solver.js')
 
 const MIN = 60000
@@ -45,7 +47,7 @@ test('data vendor lain tidak ikut dihitung', () => {
   assert.equal(scoreVendor('v', [0, 1, 2, 3, 4].map((k) => del('x', k, false)), []).deliveries, 0)
 })
 test('riwayat contoh: vendor 1 tinggi, vendor 2 lebih rendah, vendor 3 data belum cukup', () => {
-  const vs = D.VENDORS, ev = seedEvents(vs, 1e12)
+  const vs = D.VENDORS, ev = SAMPLE.seedEvents(vs, 1e12)
   const sc = vs.map((v) => scoreVendor(v.id, ev, []))
   assert.ok(sc[0].score > sc[1].score); assert.equal(sc[2].score, null)
   const f = relFracMap(Object.fromEntries(sc.map((s) => [s.vendorId, s])))

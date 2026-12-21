@@ -7,7 +7,7 @@
 //   - selisih alokasi: alokasi solver dengan urutan stop terbaik vs optimal
 //   - selisih urutan: urutan tetangga terdekat vs urutan terbaik untuk alokasi solver yang sama
 // Hanya untuk kasus kecil (maks 8 order); hasilnya tidak otomatis berlaku untuk 50+ order per hari.
-import { genOrders, VEHICLES, VENDORS } from '../data/data.js'
+import { HUBS, CLIENTS } from '../data/data.js'
 import { solve, evalPlan, weightedZ, routeWithSeq, vendorTripFor, PRESETS } from './solver.js'
 
 export const BIG = 1e9 // sama dengan solver: tiap pelanggaran batasan keras = 1e9
@@ -114,19 +114,38 @@ export function compareCase(ctx, w) {
   }
 }
 
-// kasus kecil dari data contoh perusahaan: n order acak, kendaraan dari hub yang berbeda, beberapa vendor
-export function sampleCase(i, { n = 6, vehicles = 3, vendors = 2, seed = 4100 } = {}) {
-  const orders = genOrders(n, seed + i * 7919)
-  const byHub = [], seen = new Set()
-  for (const v of VEHICLES) if (!seen.has(v.hub)) { seen.add(v.hub); byHub.push(v) }
-  const vs = [...byHub, ...VEHICLES.filter((v) => !byHub.includes(v))].slice(0, vehicles)
-  return { orders, vehicles: vs, vendors: VENDORS.slice(0, vendors) }
+// order acak untuk uji solver (bukan data contoh): tujuan berupa titik acak 3–25 km dari hub data induk, klien dari
+// daftar klien yang diunggah. Deterministik menurut seed. Butuh minimal satu hub.
+export function randomOrders(n, seed = 1) {
+  if (!HUBS.length) throw new Error('belum ada hub: unggah data hub lebih dulu')
+  let s = seed >>> 0
+  const R = () => ((s = (s * 1664525 + 1013904223) % 4294967296) / 4294967296)
+  const clients = Object.keys(CLIENTS).length ? Object.keys(CLIENTS) : ['Klien uji']
+  return Array.from({ length: n }, (_, i) => {
+    const hub = HUBS[Math.floor(R() * HUBS.length)]
+    const r = (3 + R() * 22) / 111, a = R() * 2 * Math.PI
+    return {
+      id: `UJI-${seed}-${i + 1}`, client: clients[Math.floor(R() * clients.length)], hub: hub.id,
+      dest: `Titik uji ${i + 1}`, pos: [hub.pos[0] + r * Math.sin(a), hub.pos[1] + r * Math.cos(a)],
+      kg: Math.round((120 + R() * R() * 3400) / 10) * 10, deadline: 10 + Math.floor(R() * 8),
+    }
+  })
 }
 
-// ringkasan beberapa kasus; weights bawaan = skenario Seimbang
-export function benchmark({ cases = 12, n = 6, vehicles = 3, vendors = 2, weights = PRESETS.seimbang, seed = 4100 } = {}) {
+// kasus kecil: n order acak, kendaraan dari hub yang berbeda (diambil dari armada yang diberikan), beberapa vendor
+export function sampleCase(i, { fleet, vendorList, n = 6, vehicles = 3, vendors = 2, seed = 4100 }) {
+  const orders = randomOrders(n, seed + i * 7919)
+  const byHub = [], seen = new Set()
+  for (const v of fleet) if (!seen.has(v.hub)) { seen.add(v.hub); byHub.push(v) }
+  const vs = [...byHub, ...fleet.filter((v) => !byHub.includes(v))].slice(0, vehicles)
+  return { orders, vehicles: vs, vendors: vendorList.slice(0, vendors) }
+}
+
+// ringkasan beberapa kasus; weights bawaan = skenario Seimbang. fleet dan vendorList = armada dan vendor perusahaan.
+export function benchmark({ fleet, vendorList, cases = 12, n = 6, vehicles = 3, vendors = 2, weights = PRESETS.seimbang, seed = 4100 }) {
   if (n > MAX_ORDERS) throw new Error(`maks ${MAX_ORDERS} order per kasus`)
-  const rows = Array.from({ length: cases }, (_, i) => compareCase(sampleCase(i, { n, vehicles, vendors, seed }), weights))
+  if (!fleet?.length) throw new Error('belum ada armada: unggah data armada lebih dulu')
+  const rows = Array.from({ length: cases }, (_, i) => compareCase(sampleCase(i, { fleet, vendorList: vendorList ?? [], n, vehicles, vendors, seed }), weights))
   return { rows, summary: summarize(rows), setup: { cases, n, vehicles, vendors, seed, weights: weights.label ?? 'kustom' } }
 }
 

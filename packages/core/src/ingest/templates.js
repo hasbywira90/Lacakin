@@ -1,4 +1,4 @@
-// Spesifikasi template unggah data (order, armada, vendor, lokasi, keputusan nyata, riwayat, kejadian vendor).
+// Spesifikasi template unggah data (hub, klien, order, armada, vendor, lokasi, keputusan nyata, riwayat, kejadian vendor).
 // Satu sumber untuk tiga hal: judul kolom yang dibaca importir, panduan per kolom (wajib/opsional, format, contoh,
 // keterangan), dan isi contoh. Aplikasi web merakit berkas Excel dari spesifikasi ini; templateCsv membuat versi CSV.
 //
@@ -7,6 +7,7 @@
 // Baris contoh diawali "CONTOH-" dan dilewati saat diunggah (lihat parseCsv).
 import { HUBS, ZONES, CLIENTS } from '../data/data.js'
 import { EXAMPLE_PREFIX } from './validate.js'
+import { K } from '../planning/solver.js'
 
 const C = EXAMPLE_PREFIX
 const pad = (n) => String(n).padStart(2, '0')
@@ -20,7 +21,7 @@ const col = (key, need, type, fmt, desc, extra = {}) => ({ key, need, type, fmt,
 
 const LISTS = (ctx) => ({
   hub: { title: 'Hub', values: ctx.hubs.map((h) => h.short) },
-  zona: { title: 'Zona tujuan', values: Object.keys(ctx.zones) },
+  zona: { title: 'Lokasi pelanggan', values: Object.keys(ctx.zones) },
   klien: { title: 'Klien', values: Object.keys(ctx.clients) },
   jenis: { title: 'Jenis kendaraan', values: ['CDE', 'CDD', 'Fuso'] },
   vendor: { title: 'Vendor', values: ctx.vendors.map((v) => v.name) },
@@ -29,9 +30,9 @@ const LISTS = (ctx) => ({
 
 const orderCols = (lists) => [
   col('order_id', 'wajib', 'text', 'Teks, unik', 'Kode order dari sistem Anda. Tidak boleh dobel dalam satu berkas.', { width: 14 }),
-  col('klien', 'wajib', 'text', 'Nama klien', `Tulis persis seperti di daftar klien agar penalti SLA-nya benar. Klien baru tetap diterima, dengan penalti bawaan Rp 300.000 per jam telat.`, { width: 22, list: lists.klien }),
+  col('klien', 'wajib', 'text', 'Nama klien', 'Tulis persis seperti di data klien agar penalti telatnya benar. Klien yang belum ada tetap diterima, dengan penalti bawaan dari Pengaturan → Operasional.', { width: 22, list: lists.klien }),
   col('asal_hub', 'wajib', 'text', 'Pilih dari daftar', 'Hub tempat barang dimuat.', { width: 13, list: { ...lists.hub, strict: true } }),
-  col('tujuan', 'pilih', 'text', 'Nama zona', 'Cara 3 menulis tujuan: nama zona dari daftar (paling kasar). Bila memakai kode_lokasi atau koordinat, kolom ini boleh berisi nama bebas sebagai label.', { width: 18, list: lists.zona }),
+  col('tujuan', 'pilih', 'text', 'Nama lokasi', 'Cara 3 menulis tujuan: nama tempat persis seperti di master lokasi pelanggan. Bila memakai kode_lokasi atau koordinat, kolom ini boleh berisi nama bebas sebagai label.', { width: 18, list: lists.zona }),
   col('kode_lokasi', 'pilih', 'text', 'Kode master lokasi', 'Cara 2: kode dari master lokasi pelanggan (unggah master lokasi lebih dulu). Koordinatnya diambil dari sana.', { width: 15 }),
   col('tujuan_lat', 'pilih', 'coord', 'Desimal, mis. -6.2615 (koma juga boleh)', 'Cara 1 (paling tepat): lintang tujuan. Harus diisi bersama tujuan_lng. Jaraknya paling jauh 150 km dari hub.', { width: 12 }),
   col('tujuan_lng', 'pilih', 'coord', 'Desimal, mis. 106.8135 (koma juga boleh)', 'Bujur tujuan, pasangan tujuan_lat.', { width: 12 }),
@@ -43,22 +44,23 @@ export function templateSpecs(input = {}) {
   const ctx = { hubs: HUBS, zones: ZONES, clients: CLIENTS, vehicles: [], vendors: [], orders: [], now: Date.now(), ...input }
   const lists = LISTS(ctx)
   const zoneNames = Object.keys(ctx.zones), clientNames = Object.keys(ctx.clients)
-  const hub = (i) => ctx.hubs[i % ctx.hubs.length]?.short ?? 'Hub'
-  const zone = (i) => zoneNames[i % zoneNames.length] ?? 'Zona'
-  const client = (i) => clientNames[i % clientNames.length] ?? 'Klien A'
+  const nHub = Math.max(1, ctx.hubs.length)
+  const hub = (i) => ctx.hubs[i % nHub]?.short ?? ['Utara', 'Barat', 'Timur'][i % 3]
+  const zone = (i) => zoneNames[i % zoneNames.length] ?? ['Toko Sinar Jaya', 'Gudang Maju', 'Apotek Sehat'][i % 3]
+  const client = (i) => clientNames[i % clientNames.length] ?? ['PT Pangan Sejahtera', 'PT Elektronik Prima', 'PT Busana Kita', 'PT Farma Medika'][i % 4]
   const zpos = (i) => ctx.zones[zone(i)] ?? ctx.hubs[0]?.pos ?? [-6.2, 106.85]
   const vend = ctx.vendors[0], veh = ctx.vehicles[0]
   const yesterday = ctx.now - 86400000
 
   const order = {
     id: 'order', title: 'Order harian', file: 'template-order-lacakin', where: 'Data & Validasi → Impor order',
-    intro: 'Satu baris per order yang akan diantar hari ini. Tujuan boleh ditulis dengan salah satu dari tiga cara: koordinat (tujuan_lat + tujuan_lng), kode_lokasi dari master lokasi, atau nama zona di kolom tujuan.',
+    intro: 'Satu baris per order yang akan diantar hari ini. Unggah data hub, klien, dan lokasi pelanggan lebih dulu. Tujuan boleh ditulis dengan salah satu dari tiga cara: koordinat (tujuan_lat + tujuan_lng), kode_lokasi dari master lokasi, atau nama tempat persis seperti di master lokasi.',
     columns: [...orderCols(lists), col('tarif_klien', 'opsional', 'rupiah', 'Rupiah', 'Harga yang ditagihkan ke klien untuk order ini, untuk menghitung margin. Kosong = belum diisi.', { width: 14 })],
     rows: [
       [`${C}001`, client(0), hub(0), zone(0), '', '', '', 850, '14:00', ''],
-      [`${C}002`, client(1), hub(1 % ctx.hubs.length), 'Toko pelanggan', 'TOKO-001', '', '', 1200, '16:30', 1250000],
+      [`${C}002`, client(1), hub(1 % nHub), 'Toko pelanggan', 'TOKO-001', '', '', 1200, '16:30', 1250000],
       [`${C}003`, client(2), hub(0), 'Gudang klien', '', ...near(zpos(3), 0.012, -0.009), 400, '12:00', 780000],
-      [`${C}004`, client(3), hub(2 % ctx.hubs.length), zone(5), '', '', '', 3200, '17:00', ''],
+      [`${C}004`, client(3), hub(2 % nHub), zone(5), '', '', '', 3200, '17:00', ''],
     ],
     notes: ['Baris yang tidak layak ditandai dan tidak ikut dihitung; tidak ada yang diperbaiki diam-diam.', 'Unggahan terakhir menggantikan order hari ini.'],
   }
@@ -75,7 +77,7 @@ export function templateSpecs(input = {}) {
     ],
     rows: ctx.vehicles.length
       ? ctx.vehicles.map((v) => [v.id, v.type, v.capKg, ctx.hubs.find((h) => h.id === v.hub)?.short ?? v.hub, v.lPerKm])
-      : [[`${C}CDD-01`, 'CDD', 4500, hub(0), 0.2], [`${C}CDE-01`, 'CDE', 2000, hub(1 % ctx.hubs.length), '']],
+      : [[`${C}CDD-01`, 'CDD', 4500, hub(0), 0.2], [`${C}CDE-01`, 'CDE', 2000, hub(1 % nHub), '']],
     notes: ['Mengunggah berkas ini menggantikan seluruh daftar armada.'],
   }
 
@@ -140,7 +142,7 @@ export function templateSpecs(input = {}) {
     rows: [
       [day(ctx.now - 30 * 86400000), `${C}101`, client(0), hub(0), zone(0), '', '', '', 850, '14:00', veh?.id ?? 'GO-CDD-01', ''],
       [day(ctx.now - 30 * 86400000), `${C}102`, client(1), hub(0), 'Toko pelanggan', 'TOKO-001', '', '', 1200, '16:30', vend?.name ?? 'Vendor Contoh', 1850000],
-      [day(ctx.now - 29 * 86400000), `${C}103`, client(2), hub(1 % ctx.hubs.length), 'Gudang klien', '', ...near(zpos(4), 0.01, 0.006), 400, '12:00', vend?.id ?? 'V-01', 520000],
+      [day(ctx.now - 29 * 86400000), `${C}103`, client(2), hub(1 % nHub), 'Gudang klien', '', ...near(zpos(4), 0.01, 0.006), 400, '12:00', vend?.id ?? 'V-01', 520000],
     ],
     notes: ['Hasil baru bisa dipercaya bila riwayat mencakup minimal 10 hari dan 200 order, dengan minimal 30 order berbiaya aktual.'],
   }
@@ -163,7 +165,36 @@ export function templateSpecs(input = {}) {
     notes: ['Waktu ditulis dalam waktu setempat (WIB). Waktu di masa depan ditolak.', 'Begitu ada kejadian nyata, skor vendor hanya memakai data nyata.'],
   }
 
-  return { order, armada: fleet, vendor: vendors, lokasi: locations, keputusan: actual, riwayat: history, kejadian: events }
+  const hubs = {
+    id: 'hub', title: 'Hub dan depo', file: 'template-hub-lacakin', where: 'Data & Validasi → Data induk → Hub',
+    intro: 'Satu baris per hub atau depo tempat armada sendiri berangkat dan pulang. Unggah ini paling awal: armada, order, CCTV, dan cuaca memakai lokasi hub.',
+    columns: [
+      col('kode', 'wajib', 'text', 'Teks, unik', 'Kode singkat hub, mis. CKG. Dipakai di kolom hub armada dan asal_hub order (nama dan nama pendek juga dikenali).', { width: 10 }),
+      col('nama', 'wajib', 'text', 'Teks', 'Nama lengkap, mis. Hub Cakung.', { width: 22 }),
+      col('nama_pendek', 'opsional', 'text', 'Teks', 'Nama singkat untuk tabel dan peta, mis. Cakung. Kosong = nama tanpa kata "Hub".', { width: 14 }),
+      col('lat', 'wajib', 'coord', 'Desimal, mis. -6.1833 (koma juga boleh)', 'Lintang. Ambil dari Google Maps: klik kanan titik → angka pertama.', { width: 12 }),
+      col('lng', 'wajib', 'coord', 'Desimal, mis. 106.9333 (koma juga boleh)', 'Bujur: angka kedua dari Google Maps.', { width: 12 }),
+    ],
+    rows: ctx.hubs.length
+      ? ctx.hubs.map((h) => [h.id.toUpperCase(), h.name, h.short, h.pos[0], h.pos[1]])
+      : [[`${C}UTR`, 'Hub Utara', 'Utara', -6.1256, 106.7367], [`${C}TMR`, 'Hub Timur', 'Timur', -6.1833, 106.9333]],
+    notes: ['Mengunggah berkas ini menggantikan seluruh daftar hub.', 'Kendaraan dan order yang merujuk hub yang dihapus akan ditandai saat diunggah ulang.'],
+  }
+
+  const clientsSpec = {
+    id: 'klien', title: 'Klien dan penalti telat', file: 'template-klien-lacakin', where: 'Data & Validasi → Data induk → Klien',
+    intro: 'Satu baris per klien (pengirim barang) dengan penalti yang Anda tanggung untuk tiap jam keterlambatan. Solver memakai angka ini untuk menimbang order mana yang paling tidak boleh telat.',
+    columns: [
+      col('nama', 'wajib', 'text', 'Teks, unik', 'Nama klien; tulis persis sama di kolom klien order.', { width: 26 }),
+      col('penalti_per_jam', 'wajib', 'rupiah', 'Rupiah', `Denda atau kerugian per jam telat sesuai kontrak (SLA). Klien yang tidak ada di daftar memakai Rp ${new Intl.NumberFormat('id-ID').format(K.defaultPenalty)}/jam.`, { width: 16 }),
+    ],
+    rows: Object.keys(ctx.clients).length
+      ? Object.entries(ctx.clients).map(([n, p]) => [n, p])
+      : [[`${C}PT Pangan Sejahtera`, 300000], [`${C}PT Farma Medika`, 600000]],
+    notes: ['Mengunggah berkas ini menggantikan seluruh daftar klien.'],
+  }
+
+  return { hub: hubs, klien: clientsSpec, order, armada: fleet, vendor: vendors, lokasi: locations, keputusan: actual, riwayat: history, kejadian: events }
 }
 
 export const NEED_LABEL = { wajib: 'Wajib', pilih: 'Salah satu', opsional: 'Opsional' }

@@ -40,20 +40,4 @@ export function latestFlags(quotes, threshold = DEFAULT_THRESHOLD) {
   return out
 }
 
-// Riwayat contoh (SIMULASI) agar buku tarif tidak kosong: tarif berlaku sekarang tercatat pada umur tarifnya, tarif
-// sebelumnya mengikuti pola tetap. Vendor ke-2 dibuat naik tajam supaya peringatan terlihat di demo.
-const PATTERNS = [[0.97, 0.99, 1.0, 0.98], [0.76, 0.8, 0.78, 0.79], [1.02, 0.98, 1.0, 1.01]]
-export function seedQuotes(vendors, now = Date.now()) {
-  const out = []
-  vendors.forEach((v, i) => {
-    const pat = PATTERNS[i % PATTERNS.length], lastAt = now - v.rateAgeDays * DAY
-    pat.forEach((f, j) => {
-      const rates = { base: Math.round(v.base * f), perKm: Math.round(v.perKm * f), perKg: Math.round(v.perKg * f), min: Math.round(v.min * f) }
-      out.push(makeQuote({ vendorId: v.id, rates, source: j % 2 ? 'manual' : 'csv', quotedAt: lastAt - (pat.length - j) * 28 * DAY, note: 'Riwayat contoh (simulasi)', simulated: true }))
-    })
-    out.push(makeQuote({ vendorId: v.id, rates: v, source: 'manual', quotedAt: lastAt, note: 'Tarif berlaku (simulasi)', simulated: true }))
-  })
-  return out
-}
-
 export const statusText = (a) => a.status === 'nohistory' ? 'riwayat belum cukup' : a.status === 'high' ? `${Math.round(a.pct * 100)}% di atas biasanya` : 'wajar menurut riwayat'

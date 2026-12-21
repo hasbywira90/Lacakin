@@ -6,7 +6,7 @@
 //     mencerminkan lalu lintas Jabodetabek yang umumnya padat, jadi menerapkannya lagi akan menghitung ganda).
 //   - faktor = kecepatan sekarang / kecepatan dasar solver, dibatasi 0,3-1. Jalan tertutup = 0,3.
 import { K } from '../planning/solver.js'
-import { WX_POINTS } from './weather.js'
+import { wxPoints } from './weather.js'
 
 export const MIN_CONFIDENCE = 0.6
 export const REFRESH_MS = 15 * 60 * 1000 // 15 menit: menjaga pemakaian kuota gratis penyedia
@@ -36,6 +36,8 @@ export function buildItems(points, raw) {
 }
 
 export async function fetchTraffic(signal) {
+  const WX_POINTS = wxPoints().slice(0, 40) // batas server: 40 titik per permintaan
+  if (!WX_POINTS.length) return { items: [], source: null, ts: Date.now() }
   const res = await fetch('/api/traffic/flow', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal, body: JSON.stringify({ points: WX_POINTS.map((p) => p.pos) }) })
   const json = await res.json().catch(() => ({}))
   if (!res.ok) throw Object.assign(new Error(json.error ?? `Lalu lintas ${res.status}`), { status: res.status })

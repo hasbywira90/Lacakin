@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { refPrice, median, assess, latestFlags, seedQuotes, makeQuote, MIN_HISTORY, DEFAULT_THRESHOLD } from '../src/pricing/tarifBook.js'
+import { refPrice, median, assess, latestFlags, makeQuote, MIN_HISTORY, DEFAULT_THRESHOLD } from '../src/pricing/tarifBook.js'
+const F = (await import('./fixtures/load.mjs')).useCompany('a')
+const SAMPLE = await import('./fixtures/sample.js')
 
 const rates = { base: 100000, perKm: 2000, perKg: 50, min: 150000 }
 const q = (vendorId, price, at = 1) => ({ id: `${vendorId}-${price}-${at}`, vendorId, priceIdr: price, quotedAt: at })
@@ -37,7 +39,7 @@ test('makeQuote menyimpan sumber dan harga acuan', () => {
 })
 test('riwayat contoh: cukup catatan, dan vendor ke-2 memicu peringatan', () => {
   const vs = [0, 1, 2].map((i) => ({ id: `V${i}`, ...rates, rateAgeDays: 10 }))
-  const qs = seedQuotes(vs, 1e12)
+  const qs = SAMPLE.seedQuotes(vs, 1e12)
   for (const v of vs) assert.ok(qs.filter((x) => x.vendorId === v.id).length > MIN_HISTORY)
   const f = latestFlags(qs)
   assert.equal(f.V0.status, 'ok'); assert.equal(f.V1.status, 'high'); assert.equal(f.V2.status, 'ok')

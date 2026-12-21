@@ -90,17 +90,5 @@ export const parseTariff = (text) => {
   return { value: v, issue: null }
 }
 
-// tarif contoh (SIMULASI), dibuat hanya atas permintaan pengguna: harga acuan vendor termurah x faktor tetap per order.
-// Faktor 0,85-1,4 sehingga sebagian order sengaja rugi, untuk memperlihatkan penanda margin negatif.
-export function sampleTariffs(orders, vendors) {
-  const out = {}
-  for (const o of orders) {
-    const d = legKm(HUBS.find((h) => h.id === o.hub).pos, orderPos(o))
-    const ref = Math.min(...vendors.map((v) => Math.max(v.min, v.base + v.perKm * d + v.perKg * o.kg)))
-    let h = 0; for (const ch of o.id) h = (h * 31 + ch.charCodeAt(0)) % 1000
-    out[o.id] = Math.round((ref * (0.85 + (h / 1000) * 0.55)) / 1000) * 1000
-  }
-  return out
-}
 
 export const marginCsvColumns = (m) => (m && m.state !== 'unknown' ? [Math.round(m.tariff), Math.round(m.cost), Math.round(m.margin)] : ['', Math.round(m?.cost ?? 0), ''])

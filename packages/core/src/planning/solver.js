@@ -20,7 +20,26 @@ export const K = {
   vot: 120000,           // Rp per jam nilai waktu (bobot β)
   co2Shadow: 1500,       // Rp per kg CO2e (bobot γ)
   fixedPerDay: { CDE: 350000, CDD: 450000, Fuso: 650000 }, // Rp/hari bila kendaraan dipakai (penyusutan, gaji, asuransi dialokasikan)
+  defaultPenalty: 300000, // Rp per jam telat untuk klien yang belum ada di daftar klien
 }
+
+// ---- asumsi operasional yang bisa diatur dispatcher (Pengaturan → Operasional) ----
+// K tetap satu objek yang dibaca semua modul; setOperational menimpa field-nya dari nilai bawaan + isian pengguna.
+export const OPS_FIELDS = [
+  { key: 'speedKmh', label: 'Kecepatan rata-rata', unit: 'km/jam', min: 10, max: 80, step: 1, desc: 'Dipakai bila waktu tempuh tidak diambil dari mesin rute.' },
+  { key: 'serviceH', label: 'Waktu bongkar per stop', unit: 'menit', min: 5, max: 120, step: 5, scale: 60, desc: 'Lama berhenti di tiap tujuan.' },
+  { key: 'departH', label: 'Armada sendiri berangkat', unit: 'jam', min: 4, max: 14, step: 0.25, time: true, desc: 'Jam keberangkatan dari hub.' },
+  { key: 'vendorDepartH', label: 'Vendor berangkat', unit: 'jam', min: 4, max: 14, step: 0.25, time: true, desc: 'Perkiraan jam truk vendor berangkat.' },
+  { key: 'shiftMaxH', label: 'Batas jam kerja sopir', unit: 'jam', min: 4, max: 14, step: 0.5, desc: 'Rute lebih lama dari ini ditandai tidak layak.' },
+  { key: 'roadFactor', label: 'Faktor jarak jalan', unit: '× garis lurus', min: 1, max: 2, step: 0.05, desc: 'Dipakai hanya bila mesin rute (OSRM) tidak tersedia.' },
+  { key: 'defaultPenalty', label: 'Penalti telat klien baru', unit: 'Rp/jam', min: 0, max: 5000000, step: 10000, desc: 'Untuk klien yang belum ada di data klien.' },
+]
+export const OPS_DEFAULTS = Object.fromEntries(OPS_FIELDS.map((f) => [f.key, K[f.key]]))
+// ops: { speedKmh, ... } dari Pengaturan; nilai di luar batas atau bukan angka diabaikan (kembali ke bawaan)
+export function cleanOps(ops) {
+  return Object.fromEntries(OPS_FIELDS.map((f) => { const v = Number(ops?.[f.key]); return [f.key, Number.isFinite(v) && v >= f.min * (f.scale ? 1 / f.scale : 1) && v <= f.max * (f.scale ? 1 / f.scale : 1) ? v : OPS_DEFAULTS[f.key]] }))
+}
+export function setOperational(ops) { Object.assign(K, cleanOps(ops)); return K }
 
 export const PRESETS = {
   // r = bobot penalti keandalan vendor: biaya vendor x (100 - skor)/100 x r. Skenario biaya terendah tidak memakainya (r = 0).
@@ -37,8 +56,18 @@ function km(a, b) {
 }
 export const legKm = km // jarak garis lurus x faktor jalan (perkiraan); dipakai bila matriks jarak jalan tidak tersedia
 const hubPos = (id) => HUBS.find((h) => h.id === id).pos
+
+// order dan kendaraan yang bisa direncanakan dengan data induk saat ini: hub asal dikenal dan tujuan punya koordinat.
+// Sisanya (mis. order tersimpan sebelum data hub diganti) disisihkan dan dilaporkan, tidak ditebak dan tidak membuat solver gagal.
+export function plannable({ orders = [], vehicles = [] } = {}) {
+  const hub = new Set(HUBS.map((h) => h.id))
+  const okO = [], okV = [], skipO = [], skipV = []
+  for (const o of orders) (hub.has(o.hub) && Array.isArray(zonePos(o)) ? okO : skipO).push(o)
+  for (const v of vehicles) (hub.has(v.hub) ? okV : skipV).push(v)
+  return { orders: okO, vehicles: okV, skipped: { orders: skipO.map((o) => o.id), vehicles: skipV.map((v) => v.id) } }
+}
 const zonePos = orderPos
-const penalty = (o) => CLIENTS[o.client] ?? 300000
+const penalty = (o) => CLIENTS[o.client] ?? K.defaultPenalty
 
 // Lingkungan hitung satu perhitungan:
 //  - km(a, b): jarak jalan (ctx.km, mis. dari matriks OSRM) atau perkiraan garis lurus x 1,3

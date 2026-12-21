@@ -68,27 +68,3 @@ export function scoreAll(vendors, events, quotes, weights) {
 // agar usulan yang dinilai selama pilot tidak dipengaruhi riwayat contoh
 export const relFracMap = (scores) => Object.fromEntries(Object.values(scores).filter((s) => s.score != null && !s.simulated).map((s) => [s.vendorId, (100 - s.score) / 100]))
 
-// Riwayat contoh (SIMULASI): profil berbeda per vendor; vendor ke-3 sengaja punya sedikit pengiriman agar "data belum cukup" terlihat.
-const PROFILES = [
-  { n: 14, ontime: 0.93, reply: [10, 40], req: 6, miss: 0 },
-  { n: 12, ontime: 0.67, reply: [240, 1500], req: 6, miss: 1 },
-  { n: 4, ontime: 1, reply: [30, 120], req: 4, miss: 0 },
-]
-export function seedEvents(vendors, now = Date.now()) {
-  const out = []
-  let seed = 11
-  const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648 }
-  vendors.forEach((v, i) => {
-    const p = PROFILES[i % PROFILES.length], late = Math.round(p.n * (1 - p.ontime))
-    for (let k = 0; k < p.n; k++) {
-      const promisedAt = now - (k * 2 + 2) * 86400000
-      const isLate = k % Math.max(1, Math.floor(p.n / Math.max(1, late))) === 0 && k / Math.floor(p.n / Math.max(1, late)) < late
-      out.push({ id: `E-${v.id}-d${k}`, vendorId: v.id, orderId: `RIW-${i}${k}`, promisedAt, deliveredAt: promisedAt + (isLate ? (45 + rnd() * 150) * MIN : -rnd() * 60 * MIN), quoteRequestedAt: null, quoteRepliedAt: null, simulated: true })
-    }
-    for (let k = 0; k < p.req; k++) {
-      const req = now - (k * 11 + 3) * 86400000
-      out.push({ id: `E-${v.id}-q${k}`, vendorId: v.id, orderId: null, promisedAt: null, deliveredAt: null, quoteRequestedAt: req, quoteRepliedAt: k < p.miss ? null : req + (p.reply[0] + rnd() * (p.reply[1] - p.reply[0])) * MIN, simulated: true })
-    }
-  })
-  return out
-}

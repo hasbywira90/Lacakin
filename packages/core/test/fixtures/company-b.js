@@ -63,7 +63,6 @@ export default {
   CS_ACCOUNT: { id: 'cs-b', name: 'Customer Service B' },
   orders: { n: 28, seed: 29, prefix: 'BDG-', start: 5200 },
   csvSample: ['BDG-9001,Klien P (Pangan olahan),Gedebage,Dago,850,15', 'BDG-9002,Klien S (Alat kesehatan),Cimahi,Lembang,600,17'],
-  cctvByHub: {}, // belum ada katalog kamera publik terhubung untuk Bandung Raya
   cvDemo: DEMO,
   // titik hujan dan banjir contoh (SIMULASI) untuk mode demo cuaca; kunci = id hub atau nama zona
   wxDemo: {

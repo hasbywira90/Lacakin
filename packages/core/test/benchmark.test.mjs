@@ -3,6 +3,10 @@ import assert from 'node:assert/strict'
 const store = () => { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) } }
 globalThis.sessionStorage = store(); globalThis.localStorage = store(); globalThis.location = { search: '' }; globalThis.window = globalThis
 
+const F = (await import('./fixtures/load.mjs')).useCompany('a')
+const SAMPLE = await import('./fixtures/sample.js')
+const BX = { fleet: F.VEHICLES, vendorList: F.VENDORS }
+
 const { exactOptimum, solverZ, compareCase, sampleCase, benchmark, BIG } = await import('../src/planning/benchmark.js')
 const { PRESETS, solve } = await import('../src/planning/solver.js')
 const w = PRESETS.seimbang
@@ -21,7 +25,7 @@ function bruteForce(ctx) {
 
 test('optimal tidak pernah lebih buruk dari alokasi mana pun (juga dari solver), dan tercapai oleh alokasinya sendiri', () => {
   for (let i = 0; i < 3; i++) {
-    const ctx = sampleCase(i, { n: 4 })
+    const ctx = sampleCase(i, { ...BX, n: 4 })
     const opt = exactOptimum(ctx, w)
     assert.ok(opt.z <= bruteForce(ctx) + 1e-6)                  // urutan terbaik <= urutan tetangga terdekat, untuk semua alokasi
     assert.ok(opt.z <= solverZ(ctx, w, solve(ctx, w).assign) + 1e-6)
@@ -31,26 +35,26 @@ test('optimal tidak pernah lebih buruk dari alokasi mana pun (juga dari solver),
 })
 
 test('satu order: optimal = sumber daya termurah', () => {
-  const ctx = sampleCase(0, { n: 1 })
+  const ctx = sampleCase(0, { ...BX, n: 1 })
   const opt = exactOptimum(ctx, w)
   const each = [...ctx.vehicles, ...ctx.vendors].map((r) => solverZ(ctx, w, { [ctx.orders[0].id]: r.id }))
   assert.ok(Math.abs(opt.z - Math.min(...each)) < 1e-6)
 })
 
 test('perbandingan: selisih = alokasi + urutan, tidak negatif; ringkasan konsisten', () => {
-  const r = compareCase(sampleCase(1, { n: 5 }), w)
+  const r = compareCase(sampleCase(1, { ...BX, n: 5 }), w)
   assert.ok(r.gap >= -1e-9 && r.assignGap >= -1e-9 && r.seqGap >= -1e-9)
   assert.ok(Math.abs(r.gap - (r.assignGap + r.seqGap)) < 1e-9)
-  const b = benchmark({ cases: 3, n: 5 })
+  const b = benchmark({ ...BX, cases: 3, n: 5 })
   assert.equal(b.rows.length, 3); assert.equal(b.summary.cases, 3)
   assert.ok(b.summary.maxGap >= b.summary.medianGap)
   assert.ok(b.summary.optimalHits <= b.summary.compared)
-  assert.throws(() => benchmark({ n: 9 }), /maks 8/)
+  assert.throws(() => benchmark({ ...BX, n: 9 }), /maks 8/)
   assert.ok(BIG >= 1e9)
 })
 
 test('perbaikan alokasi: solver tidak lebih buruk dari rencana manual, dan dekat optimal di kasus kecil', async () => {
-  const D = await import('../src/data/data.js')
+  const D = F
   const { manualPlan, weightedZ, evalPlan } = await import('../src/planning/solver.js')
   for (const seed of [undefined, 77, 1234]) {
     const ctx = { orders: D.genOrders(undefined, seed), vehicles: D.VEHICLES, vendors: D.VENDORS }
@@ -61,6 +65,6 @@ test('perbaikan alokasi: solver tidak lebih buruk dari rencana manual, dan dekat
     }
   }
   // sebelum langkah gabung dan tutup rute: rata-rata ±17% (Seimbang, 5 order); sekarang ±4%
-  const s = benchmark({ cases: 12, n: 5 }).summary
+  const s = benchmark({ ...BX, cases: 12, n: 5 }).summary
   assert.ok(s.meanGap < 0.08, `rata-rata selisih ${s.meanGap}`)
 })

@@ -3,8 +3,11 @@ import assert from 'node:assert/strict'
 const store = () => { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) } }
 globalThis.sessionStorage = store(); globalThis.localStorage = store(); globalThis.location = { search: '' }; globalThis.window = globalThis
 
+const F = (await import('./fixtures/load.mjs')).useCompany('a')
+const SAMPLE = await import('./fixtures/sample.js')
+
 const { parseWhen, parseVendorEvents, mergeEvents, pickReal, eventsTemplate, eventCounts } = await import('../src/pricing/vendorEvents.js')
-const { scoreAll, relFracMap, seedEvents, MIN_DELIVERIES } = await import('../src/pricing/vendorScore.js')
+const { scoreAll, relFracMap, MIN_DELIVERIES } = await import('../src/pricing/vendorScore.js')
 const vendors = [{ id: 'V-NUSA', name: 'Vendor Nusa Trans' }, { id: 'V-JAYA', name: 'Vendor Jaya Lintas' }]
 const now = new Date(2026, 11, 10, 12, 0).getTime()
 
@@ -41,7 +44,7 @@ test('CSV kejadian vendor: kode atau nama vendor, pengiriman dan tarif dipisah, 
 })
 
 test('data nyata menggantikan contoh simulasi; solver hanya memakai skor dari data nyata', () => {
-  const sim = seedEvents(vendors, now)
+  const sim = SAMPLE.seedEvents(vendors, now)
   const simScores = scoreAll(vendors, sim, [])
   assert.equal(simScores['V-NUSA'].simulated, true); assert.ok(simScores['V-NUSA'].score != null)
   assert.deepEqual(relFracMap(simScores), {}) // skor simulasi tidak memengaruhi usulan

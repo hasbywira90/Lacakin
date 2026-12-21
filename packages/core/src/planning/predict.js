@@ -2,7 +2,6 @@
 // Faktor kecepatan di bawah adalah ASUMSI tim, belum dikalibrasi dengan data pengiriman nyata.
 import { HUBS, orderPos } from '../data/data.js'
 import { K, legKm } from './solver.js'
-import { WX_POINTS } from '../conditions/weather.js'
 import { LEVELS } from '../conditions/traffic.js'
 
 export const SPEED_FACTOR = { 'sangat-lebat': 0.55, lebat: 0.7, sedang: 0.85, ringan: 0.95 } // pengali kecepatan rata-rata

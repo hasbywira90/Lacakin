@@ -3,3 +3,4 @@
 // Di dalam core, impor langsung berkasnya (mis. '../data/data.js'), bukan index ini, agar tidak ada impor melingkar.
 export * from './data.js'
 export * from './geo.js'
+export * from './regions.js'

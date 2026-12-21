@@ -14,7 +14,7 @@ import { parseCsv, checkOrderRow, missingColumns } from '../ingest/validate.js'
 import { executorResolver } from './shadow.js'
 import { parseRupiah } from '../pricing/margin.js'
 import { toCsv } from './dayEnd.js'
-import { genOrders, fmtJam, HUBS } from '../data/data.js'
+import { fmtJam } from '../data/data.js'
 
 export const BT = {
   MIN_DAYS: 10,          // minimal hari berbeda agar hasil tidak bergantung satu-dua hari istimewa
@@ -154,41 +154,3 @@ export function backtestCsv(results, nameOf = (x) => x) {
   ])
 }
 
-// ---- riwayat contoh (SIMULASI) ----
-// Hari kerja (Senin–Sabtu) mundur dari `now`. Keputusan "nyata" = rencana manual dengan sebagian order dialihkan ke vendor
-// lain (meniru kebiasaan dispatcher), biaya aktual = biaya model x derau deterministik. Semua berlabel SIMULASI: bukan bukti.
-export function sampleHistoryCsv({ vehicles, vendors, days = 20, perDay = 30, now = Date.now() }) {
-  let seed = 20261
-  const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648 }
-  const lines = [HISTORY_HEADER]
-  let made = 0
-  for (let k = 1; made < days && k < days * 2; k++) {
-    const d = new Date(now - k * 86400000)
-    if (d.getDay() === 0) continue
-    made++
-    const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-    const orders = genOrders(perDay, 1000 + k * 37)
-    const ctx = { orders, vehicles, vendors }
-    const man = manualPlan(ctx)
-    const assign = { ...man.assign }
-    const used = {}
-    for (const o of orders) if (vendors.some((v) => v.id === assign[o.id])) used[assign[o.id]] = (used[assign[o.id]] || 0) + 1
-    for (const o of orders) {
-      if (rnd() >= 0.15) continue // kebiasaan: sebagian order dialihkan ke vendor langganan yang masih punya slot
-      const vd = vendors[Math.floor(rnd() * vendors.length)]
-      if (vd.id === assign[o.id] || o.kg > vd.maxKg || (used[vd.id] || 0) >= vd.slots) continue
-      if (used[assign[o.id]]) used[assign[o.id]]--
-      used[vd.id] = (used[vd.id] || 0) + 1
-      assign[o.id] = vd.id
-    }
-    const rows = Object.fromEntries(replay(ctx, assign).rows.map((r) => [r.order.id, r]))
-    for (const o of orders) {
-      const r = rows[o.id], own = vehicles.some((v) => v.id === assign[o.id])
-      const noise = own ? 1 + (rnd() - 0.5) * 0.16 : 1 + (rnd() - 0.4) * 0.12
-      const cost = own && rnd() < 0.6 ? '' : Math.round((r.cost * noise) / 1000) * 1000 // biaya armada sendiri sering tidak dirinci per order
-      const hub = HUBS.find((h) => h.id === o.hub)?.short ?? o.hub
-      lines.push([day, o.id, o.client, hub, o.dest, '', '', '', o.kg, fmtJam(o.deadline), assign[o.id], cost].join(','))
-    }
-  }
-  return lines.join('\n')
-}

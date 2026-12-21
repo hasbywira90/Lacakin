@@ -76,20 +76,3 @@ export const savingsCsv = (records, nameOf = (x) => x) => toCsv([
   ...records.map((r) => [r.day, r.orderId, r.client, r.dest, r.recommendedScenario, nameOf(r.recommendedResource), r.recommendedCostIdr, r.baselineDecision ? nameOf(r.baselineDecision) : '', r.baselineCostIdr ?? '', r.baselineCostIdr != null ? r.baselineCostIdr - r.recommendedCostIdr : 'tanpa patokan', r.approved ? 'ya' : 'tidak', r.mode, r.chosenBy, r.simulated || r.baselineSimulated ? 'ya' : 'tidak']),
 ])
 
-// riwayat contoh (SIMULASI): beberapa hari mundur dari rencana dan rencana manual saat ini, dengan variasi kecil yang deterministik
-export function sampleHistory({ plan, manual, scenario, who, days = 28, now = Date.now() }) {
-  const out = [], mrows = Object.fromEntries(manual.rows.map((r) => [r.order.id, r]))
-  let seed = 7
-  const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648 }
-  for (let k = 1; k <= days; k++) {
-    const at = now - k * 86400000, wd = new Date(at).getDay()
-    if (wd === 0) continue // tanpa pengiriman hari Minggu
-    const ctx = { day: dayKey(at), scenario, who, at, approved: rnd() < 0.85, mode: 'shadow', simulated: true }
-    for (const r of plan.rows) {
-      if (rnd() > 0.45) continue
-      const m = mrows[r.order.id]; if (!m) continue
-      out.push({ ...base(r.order, ctx), recommendedResource: r.resId, recommendedCostIdr: Math.round(r.cost * (0.96 + rnd() * 0.08)), baselineDecision: m.resId, baselineCostIdr: rnd() < 0.12 ? null : Math.round(m.cost * (0.97 + rnd() * 0.08)), baselineSimulated: true })
-    }
-  }
-  return out.map((r) => (r.baselineCostIdr == null ? { ...r, baselineDecision: null, baselineSimulated: false } : r))
-}

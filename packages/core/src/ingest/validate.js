@@ -2,12 +2,14 @@
 // Tujuan order bisa ditulis tiga cara (urutan prioritas):
 //   1. tujuan_lat + tujuan_lng  : koordinat langsung
 //   2. kode_lokasi              : kode di master lokasi pelanggan (koordinat ditentukan sekali, dipakai ulang)
-//   3. tujuan                   : nama zona di kamus zona perusahaan (cara lama, paling kasar)
+//   3. tujuan                   : nama lokasi di master lokasi pelanggan (tanpa kode)
 import { HUBS, ZONES, CLIENTS } from '../data/data.js'
+import { K } from '../planning/solver.js'
 import { parseTariff } from '../pricing/margin.js'
 import { straightKm } from '../data/geo.js'
 
-const hubByShort = Object.fromEntries(HUBS.map((h) => [h.short.toLowerCase(), h.id]))
+// hub dikenali dari kode, nama pendek, atau nama lengkapnya (tidak peka huruf besar-kecil)
+const hubId = (s) => { const t = s.trim().toLowerCase(); return HUBS.find((h) => [h.id, h.short, h.name].some((x) => x?.toLowerCase() === t))?.id }
 export const MAX_KM_FROM_HUB = 150 // koordinat lebih jauh dari ini dari hub mana pun dianggap salah (mis. lat dan lng tertukar)
 
 // Baris contoh di template diawali kode "CONTOH-" (mis. order_id CONTOH-001). Baris itu dilewati saat dibaca agar
@@ -84,6 +86,7 @@ export function parseHour(text) {
 // periksa koordinat: angka sah dan masih di wilayah operasi (dekat salah satu hub)
 export function checkCoord(lat, lng) {
   if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) return 'koordinat bukan angka yang sah'
+  if (!HUBS.length) return 'belum ada hub: unggah data hub lebih dulu'
   const near = Math.min(...HUBS.map((h) => straightKm(h.pos, [lat, lng])))
   if (near > MAX_KM_FROM_HUB) return `koordinat ${Math.round(near)} km dari hub terdekat (di luar wilayah operasi; lat dan lng tertukar?)`
   return null
@@ -107,8 +110,8 @@ export function checkOrderRow(get, locations = {}) {
   const id = get('order_id'), client = get('klien'), hubName = get('asal_hub'), destName = get('tujuan')
   const kg = parseNum(get('kg')), dl = parseHour(get('batas_jam'))
   if (!id) bump('error', 'order_id kosong')
-  const hub = hubByShort[hubName.toLowerCase()]
-  if (!hub) bump('error', `asal_hub "${hubName}" tidak dikenal`)
+  const hub = hubId(hubName)
+  if (!hub) bump('error', HUBS.length ? `asal_hub "${hubName}" tidak dikenal` : 'belum ada hub: unggah data hub lebih dulu')
 
   // tujuan: koordinat > kode lokasi > zona
   let dest = null, pos = null, locCode = null
@@ -125,14 +128,14 @@ export function checkOrderRow(get, locations = {}) {
   } else {
     const zone = Object.keys(ZONES).find((z) => z.toLowerCase() === destName.toLowerCase())
     if (!destName) bump('error', 'tujuan kosong (isi tujuan, kode_lokasi, atau tujuan_lat + tujuan_lng)')
-    else if (!zone) bump('error', `tujuan "${destName}" tidak ada di kamus zona`)
-    else dest = zone
+    else if (!zone) bump('error', `tujuan "${destName}" tidak ada di master lokasi (isi kode_lokasi atau koordinat)`)
+    else { dest = zone; pos = ZONES[zone] }
   }
 
   if (!Number.isFinite(kg) || kg <= 0 || kg > 15000) bump('error', 'kg harus 1–15000')
   if (dl == null || dl < 9 || dl > 22) bump('error', 'batas_jam harus 09:00–22:00')
   if (!client) bump('error', 'klien kosong')
-  else if (!(client in CLIENTS)) bump('warn', 'klien baru: penalti SLA memakai nilai default Rp 300.000/jam')
+  else if (!(client in CLIENTS)) bump('warn', `klien belum ada di data klien: penalti telat memakai nilai bawaan Rp ${new Intl.NumberFormat('id-ID').format(K.defaultPenalty)}/jam`)
   if (level !== 'error' && kg > 8000) bump('warn', 'muatan sangat besar, periksa kembali')
   const tf = parseTariff(get('tarif_klien'))
   if (tf.issue) bump('warn', tf.issue)

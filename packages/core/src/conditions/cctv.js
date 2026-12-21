@@ -1,114 +1,15 @@
-// Kamera CCTV publik di sekitar hub (DEMO). Data bukan CCTV gudang: ini kamera jalan/tol umum terdekat.
+// Kamera CCTV publik di sekitar hub. Data bukan CCTV gudang: ini kamera jalan/tol umum terdekat.
 // Sumber: registri CCTV publik BPJT (Badan Pengatur Jalan Tol, Kementerian PU) https://bpjt.pu.go.id/cctv/ ,
 // diambil 2026-12-01; dan portal CCTV Publik DKI Jakarta https://jakcctv.jakarta.go.id/publik .
 // Hormati ketentuan tiap operator: jangan memutar semua stream sekaligus dan jangan polling agresif.
 import { CCTV_CATALOG } from './cctv-catalog.js'
-export const CCTV_BY_HUB = {
-  "cakung": [
-    {
-      "id": "1824",
-      "name": "Gerbang Tol Cakung",
-      "road": "6 Tol Dalam Kota (Kelapa Gading-Pulo Gebang)",
-      "op": "JTD",
-      "lat": -6.18647,
-      "lng": 106.93735,
-      "hls": "https://camera.jtd.co.id/camera/share/tios/2/81/index.m3u8"
-    },
-    {
-      "id": "2619",
-      "name": "On ramp Bekasi KM 28+150",
-      "road": "6 Tol Dalam Kota (Kelapa Gading-Pulo Gebang)",
-      "op": "JTD",
-      "lat": -6.18332,
-      "lng": 106.92863,
-      "hls": "https://camera.jtd.co.id/camera/share/tios/2/20/index.m3u8"
-    },
-    {
-      "id": "1821",
-      "name": "Tol Dalam Kota KM 27+100",
-      "road": "6 Tol Dalam Kota (Kelapa Gading-Pulo Gebang)",
-      "op": "JTD",
-      "lat": -6.18295,
-      "lng": 106.92219,
-      "hls": "https://camera.jtd.co.id/camera/share/tios/2/19/index.m3u8"
-    },
-    {
-      "id": "1133-8-150",
-      "name": "JORR E KM 54+000",
-      "road": "JORR E (Bambu Apus-Rorotan)",
-      "op": "Jasa Marga",
-      "lat": -6.18679,
-      "lng": 106.94304,
-      "hls": "https://jmlive.jasamarga.com/hls/8/e07b418a-eae8-44c8-acb1-f1442dbb2fc0/index.m3u8"
-    }
-  ],
-  "cengkareng": [
-    {
-      "id": "711",
-      "name": "JORR W1 KM 0+500 (B)",
-      "road": "JORR W1",
-      "op": "JLB",
-      "lat": -6.12085,
-      "lng": 106.73195,
-      "hls": "https://cctvjorrw1.com/KM/0+500B.m3u8"
-    },
-    {
-      "id": "2625",
-      "name": "JORR W1 KM 3+415 (A)",
-      "road": "JORR W1",
-      "op": "JLB",
-      "lat": -6.14678,
-      "lng": 106.72834,
-      "hls": "https://cctvjorrw1.com/JLB/KM3+415A.m3u8"
-    },
-    {
-      "id": "681",
-      "name": "JORR W1 KM 3+415 (B)",
-      "road": "JORR W1",
-      "op": "JLB",
-      "lat": -6.14678,
-      "lng": 106.72834,
-      "hls": "https://cctvjorrw1.com/JLB/KM3+415B.m3u8"
-    },
-    {
-      "id": "334-3-54",
-      "name": "Sedyatmo KM 24+000 (A)",
-      "road": "Sedyatmo",
-      "op": "Jasa Marga",
-      "lat": -6.1227,
-      "lng": 106.7461,
-      "hls": "https://jmlive.jasamarga.com/hls/3/e4d90f44-26a3-4ebe-8c48-ab55f33dc30e/index.m3u8"
-    }
-  ],
-  "cikarang": [
-    {
-      "id": "87-5-11",
-      "name": "Jakarta–Cikampek KM 35+000",
-      "road": "Jakarta-Cikampek",
-      "op": "Jasa Marga",
-      "lat": -6.32969,
-      "lng": 107.16695,
-      "hls": "https://jmlive.jasamarga.com/hls/5/8722dfa7-45fc-44de-956f-1df9658ebd0f/index.m3u8"
-    },
-    {
-      "id": "85-5-11",
-      "name": "Jakarta–Cikampek KM 33+000",
-      "road": "Jakarta-Cikampek",
-      "op": "Jasa Marga",
-      "lat": -6.32123,
-      "lng": 107.15084,
-      "hls": "https://jmlive.jasamarga.com/hls/5/dd856eaf-6f91-4fe5-bab8-a9c0b1ec18b0/index.m3u8"
-    },
-    {
-      "id": "1477-29-485",
-      "name": "Layang MBZ KM 35+000 (L)",
-      "road": "Jalan Layang MBZ",
-      "op": "Jasa Marga",
-      "lat": -6.32998,
-      "lng": 107.16776,
-      "hls": "https://jmlive.jasamarga.com/hls/29/a6e730bb-4d34-455b-bf02-e53cbb3b6eee/index.m3u8"
-    }
-  ]
+const distKm = (a, b) => { const dLat = ((b[0] - a[0]) * Math.PI) / 180, dLng = ((b[1] - a[1]) * Math.PI) / 180; const h = Math.sin(dLat / 2) ** 2 + Math.cos((a[0] * Math.PI) / 180) * Math.cos((b[0] * Math.PI) / 180) * Math.sin(dLng / 2) ** 2; return 2 * 6371 * Math.asin(Math.sqrt(h)) }
+
+// kamera publik terdekat dari satu titik (mis. hub yang diunggah), paling jauh maxKm, terurut menurut jarak.
+// Katalog saat ini hanya Jabodetabek; hub di wilayah lain mendapat daftar kosong (tidak ada kamera yang dikarang).
+export function camsNear(pos, maxKm = 12, limit = 8) {
+  return CCTV_CATALOG.map((c) => ({ ...c, dist: distKm(pos, [c.lat, c.lng]) }))
+    .filter((c) => c.dist <= maxKm).sort((a, b) => a.dist - b.dist).slice(0, limit)
 }
 
 // Cadangan: kamera resmi Pemprov DKI (pemutar tersemat dari portal). Letaknya di pusat kota, bukan dekat hub.
