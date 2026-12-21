@@ -297,14 +297,23 @@ npm start                              # backend menyajikan API + apps/web/dist
 ```
 
 - Demo tiga peran: login di tiga tab pada browser yang sama (dispatcher, driver, CS). Akun demo ada di `packages/core/src/data/companies/README.md`.
-- **OSRM sendiri untuk data pelanggan** (contoh dengan Docker dan data OpenStreetMap Jawa dari Geofabrik):
+- **OSRM sendiri untuk data pelanggan** (Docker + peta OpenStreetMap Jawa dari Geofabrik, di folder `deploy/osrm/` yang sudah di-.gitignore).
+  Seluruh Jawa butuh ±8–10 GB RAM saat `osrm-extract`; Docker Desktop di laptop 12 GB hanya punya ±5,6 GB. Karena itu peta dipotong dulu
+  ke Jakarta, Banten, dan Jawa Barat (radius 150 km dari hub), dan hanya data jalannya yang diambil (900 MB → 103 MB, puncak RAM 4,9 GB, ±5 menit):
   ```bash
-  docker run -t -v "${PWD}:/data" ghcr.io/project-osrm/osrm-backend osrm-extract -p /opt/car.lua /data/java-latest.osm.pbf
-  docker run -t -v "${PWD}:/data" ghcr.io/project-osrm/osrm-backend osrm-partition /data/java-latest.osrm
-  docker run -t -v "${PWD}:/data" ghcr.io/project-osrm/osrm-backend osrm-customize /data/java-latest.osrm
-  docker run -t -p 5000:5000 -v "${PWD}:/data" ghcr.io/project-osrm/osrm-backend osrm-routed --algorithm mld --max-table-size 200 /data/java-latest.osrm
+  # 1. potong peta (osmium dari repositori Debian)
+  docker run --rm -v "<folder unduhan>:/src:ro" -v "${PWD}:/data" debian:bookworm-slim bash -c "apt-get update -qq && apt-get install -y -qq osmium-tool && \
+    osmium extract -b 105.0,-7.85,108.85,-5.75 --strategy=complete_ways /src/java-latest.osm.pbf -o /data/jabar-full.osm.pbf && \
+    osmium tags-filter /data/jabar-full.osm.pbf w/highway w/route=ferry r/type=restriction -o /data/jabar.osm.pbf && rm /data/jabar-full.osm.pbf"
+  # 2. siapkan data rute
+  docker run --rm -v "${PWD}:/data" ghcr.io/project-osrm/osrm-backend osrm-extract -p /opt/car.lua /data/jabar.osm.pbf
+  docker run --rm -v "${PWD}:/data" ghcr.io/project-osrm/osrm-backend osrm-partition /data/jabar.osrm
+  docker run --rm -v "${PWD}:/data" ghcr.io/project-osrm/osrm-backend osrm-customize /data/jabar.osrm
+  # 3. jalankan (ikut menyala lagi saat Docker dibuka)
+  docker run -d --name lacakin-osrm --restart unless-stopped -p 127.0.0.1:5000:5000 -v "${PWD}:/data" ghcr.io/project-osrm/osrm-backend osrm-routed --algorithm mld --max-table-size 200 /data/jabar.osrm
   ```
-  lalu `ROUTING_URL=http://127.0.0.1:5000` di `apps/api/.env`.
+  lalu `ROUTING_URL=http://127.0.0.1:5000` di `apps/api/.env` dan restart API (`.env` tidak dipantau `node --watch`).
+  Perbarui peta: unduh PBF baru, ulangi langkah 1–2, lalu `docker restart lacakin-osrm`.
 - Pengujian menstub `localStorage`, `sessionStorage`, `location`, dan `window` di awal berkas tes (data perusahaan aktif). Data antar-peran diuji di `apps/api/test/live.test.mjs` terhadap PostgreSQL.
 
 ## 11. Pertanyaan terbuka untuk tim backend
