@@ -274,7 +274,7 @@ Angka biaya di `K` (`solver.js`) adalah asumsi tim dan harus diganti data perusa
 ## 9. Urutan migrasi yang disarankan
 
 1. ~~**Autentikasi dan tenant**~~ (Tahap 2, dispatcher): `company`, `app_user`, `user_session`, penegakan `company_id` dari sesi.
-2. **Data induk dan order**: order harian, armada, dan vendor sudah di server (Tahap 2). Belum: hub, zona, dan klien masih dari `packages/core/src/data/companies/*.js`; validasi CSV order masih di browser (server hanya memeriksa bentuk).
+2. **Data induk dan order**: order harian, armada, vendor, hub, klien, dan lokasi pelanggan sudah di server, lewat unggahan dispatcher. Belum: validasi CSV order masih di browser (server hanya memeriksa bentuk).
 3. ~~**Ganti `persist` dengan API**~~ (Tahap 2): semua kunci konsol dispatcher.
 4. ~~**Ganti `store.js` dengan klien API + waktu nyata**~~ (Tahap 4): `/api/live` + SSE, login driver dan CS, akun dikelola dispatcher.
 5. ~~**Jalur masuk data nyata vendor**~~ (Tahap 4): CSV kejadian vendor di panel skor (disimpan di kunci `vendorEvents`). Belum: endpoint khusus untuk sistem lain (`POST /vendor-events`).
@@ -296,7 +296,7 @@ npm run build                          # hasil di apps/web/dist/
 npm start                              # backend menyajikan API + apps/web/dist
 ```
 
-- Demo tiga peran: login di tiga tab pada browser yang sama (dispatcher, driver, CS). Akun demo ada di `packages/core/src/data/companies/README.md`.
+- Demo tiga peran: login di tiga tab pada browser yang sama (dispatcher, driver, CS). Akun demo dibuat dengan `npm run admin -- seed-demo`, datanya dari [data-simulasi/](data-simulasi/README.md).
 - **OSRM sendiri untuk data pelanggan** (Docker + peta OpenStreetMap Jawa dari Geofabrik, di folder `deploy/osrm/` yang sudah di-.gitignore).
   Seluruh Jawa butuh ±8–10 GB RAM saat `osrm-extract`; Docker Desktop di laptop 12 GB hanya punya ±5,6 GB. Karena itu peta dipotong dulu
   ke Jakarta, Banten, dan Jawa Barat (radius 150 km dari hub), dan hanya data jalannya yang diambil (900 MB → 103 MB, puncak RAM 4,9 GB, ±5 menit):

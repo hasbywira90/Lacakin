@@ -1,0 +1,16 @@
+# Tambahan untuk VPS yang port 80/443-nya sudah dipegang reverse proxy di container lain (mis. Caddy aplikasi lain).
+# Menyambungkan Lacakin ke network Docker proxy itu; di sana alamatnya lacakin:8787. PostgreSQL tetap di network internal.
+# Aktifkan lewat deploy/.env, lalu semua perintah docker compose tetap sama (docs/deploy.md bagian 4):
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.proxy.yml
+#   PROXY_NETWORK=<nama network container proxy>
+
+services:
+  lacakin:
+    networks:
+      - default
+      - proxy
+
+networks:
+  proxy:
+    external: true
+    name: ${PROXY_NETWORK:?isi PROXY_NETWORK di .env sebelah docker-compose.yml}

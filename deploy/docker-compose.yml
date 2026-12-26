@@ -3,8 +3,9 @@
 #   1. deploy/.env:          POSTGRES_PASSWORD=<acak, huruf dan angka saja>
 #   2. apps/api/.env:        kunci API (LLM_API_KEY, TRAFFIC_API_KEY, ROUTING_URL) dari apps/api/.env.example
 #   3. docker compose up -d --build
-#   4. docker compose exec app node apps/api/scripts/admin.js company add <id> "<nama>"   (lalu: user add ...)
+#   4. docker compose exec lacakin node apps/api/scripts/admin.js company add <id> "<nama>"   (lalu: user add ...)
 # Aplikasi hanya mendengar di 127.0.0.1:8787 pada host; pasang Caddy/nginx dengan HTTPS di depannya.
+# Proxy-nya sudah ada di container lain? Pakai juga docker-compose.proxy.yml.
 
 services:
   db:
@@ -16,13 +17,17 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?isi POSTGRES_PASSWORD di .env sebelah docker-compose.yml}
     volumes:
       - pgdata:/var/lib/postgresql/data
+    networks:
+      default:
+        aliases: [lacakin-db]   # nama khas: "db" bisa bentrok bila Lacakin ikut network aplikasi lain
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U lacakin -d lacakin"]
       interval: 5s
       timeout: 3s
       retries: 20
 
-  app:
+  # Bukan "app": nama service menjadi nama DNS di setiap network, dan "app" bentrok dengan aplikasi lain di network proxy.
+  lacakin:
     build:
       context: ..
       dockerfile: deploy/Dockerfile
@@ -34,14 +39,14 @@ services:
       - path: ../apps/api/.env
         required: false
     environment:
-      DATABASE_URL: postgres://lacakin:${POSTGRES_PASSWORD}@db:5432/lacakin
+      DATABASE_URL: postgres://lacakin:${POSTGRES_PASSWORD}@lacakin-db:5432/lacakin
       HOST: 0.0.0.0
       TRUST_PROXY: "1"        # satu reverse proxy (Caddy/nginx) di depan: IP klien dan https asli dipakai
       COOKIE_SECURE: "1"      # cookie sesi hanya lewat HTTPS
     ports:
       - "127.0.0.1:8787:8787"
     volumes:
-      - ../knowledge:/app/knowledge   # dokumen perusahaan untuk LAKA (tidak masuk image)
+      - knowledge:/app/knowledge   # dokumen perusahaan untuk LAKA (tidak masuk image); volume mewarisi pemilik "node" dari image
 
   # Jarak jalan untuk data pelanggan tanpa mengirim koordinat ke pihak ketiga. Siapkan data di deploy/osrm (docs/deploy.md),
   # jalankan dengan: docker compose --profile osrm up -d, lalu ROUTING_URL=http://osrm:5000 di apps/api/.env
@@ -55,3 +60,4 @@ services:
 
 volumes:
   pgdata:
+  knowledge:

@@ -55,15 +55,15 @@ CCTV AI butuh `ffmpeg`: dari sistem lewat `FFMPEG_PATH`, atau dari paket `ffmpeg
 6. **Laporan & Validasi** — penutup hari, laporan penghematan, jejak keputusan, dan status hipotesis.
 
 Konsol dispatcher punya 10 halaman: Pusat Keputusan, LAKA, Rencana & Skenario, Pelacakan Armada, Pengemudi, Data & Validasi,
-Armada & Vendor, Mode Bayangan, Layanan Pelanggan, dan Laporan & Validasi. Ada dua perusahaan demo dengan data terpisah
-(A: Jabodetabek, B: Bandung Raya); perusahaan ditentukan akun yang dipakai masuk (lihat `packages/core/src/data/companies/README.md`).
+Armada & Vendor, Mode Bayangan, Layanan Pelanggan, dan Laporan & Validasi. Data tiap perusahaan terpisah dan
+ditentukan akun yang dipakai masuk. Konsol mulai kosong sampai data induk diunggah; berkas contoh untuk dua perusahaan fiktif ada di
+[docs/data-simulasi/](docs/data-simulasi/README.md).
 
 Rincian fitur tambahan (buku tarif, skor keandalan vendor, margin per order, laporan penghematan, mode bayangan, jejak keputusan,
 impor armada/vendor) ada di [docs/empat-fitur-baru.md](docs/empat-fitur-baru.md). Alur per peran ada di [docs/user-flow/](docs/user-flow/).
 
 Header halaman dispatcher: tombol **ID/EN** (mengganti navigasi, judul, dan status; isi halaman tetap Bahasa Indonesia),
-chip **Persetujuan manusia: wajib**, dan status solver. Di sidebar ada tombol **Demo: simulasikan kendaraan rusak**
-yang mengeluarkan kendaraan GO-CDD-01 dari armada dan memaksa solver menghitung ulang.
+chip **Persetujuan manusia: wajib**, dan status solver.
 
 ---
 
@@ -393,6 +393,7 @@ packages/
 deploy/
   Dockerfile                     image: build web, lalu API + dist (ffmpeg dari apt, tanpa skrip instal)
   docker-compose.yml             PostgreSQL, aplikasi di 127.0.0.1:8787, OSRM opsional (jalankan dari deploy/)
+  docker-compose.proxy.yml       tambahan bila reverse proxy sudah ada di container lain
 scripts/
   dev.mjs                        npm run dev: API dan web bersamaan
   pg-local.mjs                   PostgreSQL lokal untuk pengembangan (npm run db:start / db:stop)
