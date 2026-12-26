@@ -1,0 +1,83 @@
+# Test dan build untuk setiap push dan pull request; push ke main yang lolos langsung dipasang di VPS.
+# Rancangan, secret yang dibutuhkan, dan rollback: docs/deploy.md bagian 7.
+name: CI/CD
+
+on:
+  push:
+    branches: [main, Develop]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  core-web:
+    name: Core dan build web
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run test:core
+      - run: npm run build
+
+  api:
+    name: API dengan PostgreSQL
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: lacakin
+          POSTGRES_PASSWORD: uji
+          POSTGRES_DB: lacakin_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U lacakin -d lacakin_test"
+          --health-interval 2s --health-timeout 3s --health-retries 30
+    env:
+      TEST_DATABASE_URL: postgres://lacakin:uji@127.0.0.1:5432/lacakin_test
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run test:api
+
+  # Tanpa action pihak ketiga dan tanpa kode repo: hanya memanggil deploy/vps/lacakin-deploy di VPS dengan SHA commit ini.
+  deploy:
+    name: Pasang di VPS
+    needs: [core-web, api]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    concurrency:
+      group: deploy-vps
+      cancel-in-progress: false
+    steps:
+      - env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_PORT: ${{ secrets.VPS_PORT }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          umask 077
+          printf '%s\n' "$VPS_SSH_KEY" > "$RUNNER_TEMP/key"
+          printf '%s\n' "$VPS_KNOWN_HOSTS" > "$RUNNER_TEMP/known_hosts"
+          ssh -i "$RUNNER_TEMP/key" -p "$VPS_PORT" \
+            -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=20 -o ServerAliveInterval=15 \
+            -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$RUNNER_TEMP/known_hosts" \
+            "root@$VPS_HOST" "$GITHUB_SHA"
+      - if: always()
+        run: rm -f "$RUNNER_TEMP/key" "$RUNNER_TEMP/known_hosts"

@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Backup harian Lacakin: database (pg_dump) dan dokumen LAKA. Dijalankan /etc/cron.d/lacakin-backup.
+# Berkas lama dihapus hanya setelah backup baru berhasil diperiksa.
+# Bila remote rclone "gdrive" sudah diatur, semua backup disalin ke Google Drive. --lokal melewati salinan itu (dipakai deploy).
+set -euo pipefail
+APP=${LACAKIN_DIR:-/root/Lacakin/deploy}
+OUT=${BACKUP_DIR:-/var/backups/lacakin}
+KEEP=${KEEP_DAYS:-14}
+DRIVE=gdrive:Lacakin-Backup
+DRIVE_KEEP=60d
+umask 077
+mkdir -p "$OUT"
+exec 9>"$OUT/.lock"; flock -n 9 || { echo "backup lain masih jalan"; exit 1; }
+say() { echo "$(TZ=Asia/Jakarta date '+%F %T') $*" | tee -a "$OUT/backup.log"; logger -t lacakin-backup -- "$*" || true; }
+TMP=$(mktemp -d "$OUT/.tmp.XXXXXX")
+trap 'r=$?; rm -rf "$TMP"; [ $r -eq 0 ] || say "GAGAL (kode $r)"' EXIT
+
+cd "$APP"
+TS=$(TZ=Asia/Jakarta date +%F-%H%M)
+docker compose exec -T db pg_dump -U lacakin -Fc lacakin > "$TMP/db.dump"
+docker compose exec -T db pg_restore --list < "$TMP/db.dump" | grep -q 'TABLE DATA public app_user'
+docker compose exec -T lacakin tar -C /app -czf - knowledge > "$TMP/knowledge.tar.gz"
+tar -tzf "$TMP/knowledge.tar.gz" >/dev/null
+mv "$TMP/db.dump" "$OUT/lacakin-db-$TS.dump"
+mv "$TMP/knowledge.tar.gz" "$OUT/lacakin-knowledge-$TS.tar.gz"
+find "$OUT" -maxdepth 1 -type f \( -name 'lacakin-db-*.dump' -o -name 'lacakin-knowledge-*.tar.gz' \) -mtime "+$KEEP" -delete
+say "OK lacakin-db-$TS.dump ($(du -h "$OUT/lacakin-db-$TS.dump" | cut -f1))"
+
+[ "${1:-}" != --lokal ] || exit 0
+REMOTES=$(rclone listremotes 2>/dev/null || true)
+grep -qx 'gdrive:' <<< "$REMOTES" || { say "Google Drive belum diatur, salinan luar VPS dilewati"; exit 0; }
+OURS=(--include 'lacakin-db-*.dump' --include 'lacakin-knowledge-*.tar.gz')
+rclone copy "$OUT" "$DRIVE" "${OURS[@]}" -q
+rclone check "$OUT" "$DRIVE" "${OURS[@]}" --one-way -q
+rclone delete "$DRIVE" "${OURS[@]}" --min-age "$DRIVE_KEEP" -q
+say "OK salinan Google Drive"

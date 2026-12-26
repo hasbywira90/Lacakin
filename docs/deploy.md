@@ -120,6 +120,19 @@ docker compose exec -T db pg_restore -U lacakin -d lacakin --clean --if-exists <
 docker compose exec -T lacakin tar -C /app -xf - < /backup/lacakin-knowledge-2026-12-01.tar
 ```
 
+### Cadangan otomatis
+
+`deploy/vps/lacakin-backup` membuat dan memeriksa kedua cadangan di atas, menyimpannya ±2 minggu di `/var/backups/lacakin/`, dan
+mencatat hasilnya di `backup.log` di folder itu. Pasang di VPS (repo di `/root/Lacakin`; 16:30 UTC = 23:30 WIB):
+
+```bash
+install -m 700 /root/Lacakin/deploy/vps/lacakin-backup /usr/local/sbin/
+printf 'SHELL=/bin/bash\nPATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin\n30 16 * * * root lacakin-backup >/dev/null 2>&1\n' > /etc/cron.d/lacakin-backup
+```
+
+Dokumennya terkompresi (`.tar.gz`), jadi pemulihannya memakai `tar -C /app -xzf -`. Bila rclone di VPS punya remote bernama `gdrive`,
+cadangan juga disalin ke folder `Lacakin-Backup` di Google Drive dan disimpan 60 hari. Isinya tidak dienkripsi: jangan bagikan folder itu.
+
 Simpan cadangan di luar VPS. Jejak keputusan (`audit_log`) tidak bisa diubah atau dihapus lewat aplikasi maupun SQL biasa
 (dijaga trigger), jadi cadangan adalah salinan bukti pilot.
 
@@ -142,9 +155,28 @@ Lalu `ROUTING_URL=http://osrm:5000` di `apps/api/.env` dan `docker compose up -d
 
 ## 7. Memperbarui
 
+Manual, dari folder `deploy/`:
+
 ```bash
-git pull && docker compose up -d --build      # dari folder deploy/
+git pull && docker compose up -d --build
 ```
+
+### Otomatis dari `main` (CI/CD)
+
+`.github/workflows/ci.yml` menjalankan semua test dan build untuk setiap push dan pull request. Push ke `main` yang lolos dipasang ke VPS:
+GitHub Actions masuk lewat SSH dan memanggil `deploy/vps/lacakin-deploy`, yang membuat cadangan, build, menyalakan versi baru, lalu
+memeriksa kesehatannya. Bila gagal, versi sebelumnya dinyalakan lagi dan job di GitHub merah. Skema database tidak ikut mundur, jadi
+migrasi harus tetap bisa dipakai versi sebelumnya. Rincian ada di `/var/log/lacakin-deploy.log` di VPS, bukan di log Actions.
+
+Penyiapan sekali saja (repo di `/root/Lacakin`, `lacakin-backup` dari bagian 5 sudah terpasang):
+
+1. `install -m 700 /root/Lacakin/deploy/vps/lacakin-deploy /usr/local/sbin/`
+2. Buat SSH key khusus, lalu tambahkan kunci publiknya ke `/root/.ssh/authorized_keys` dengan awalan
+   `command="/usr/local/sbin/lacakin-deploy",restrict`. Key itu hanya bisa memasang commit yang sudah ada di `main`.
+3. Isi secret repo: `VPS_HOST`, `VPS_PORT`, `VPS_SSH_KEY` (kunci privat), dan `VPS_KNOWN_HOSTS` (`ssh-keyscan -p <port> <host>`, cocokkan sidik jarinya).
+
+Siapa pun yang bisa push ke `main` menentukan kode dan berkas Compose yang jalan di VPS, jadi setara akses root ke VPS itu.
+Skrip di `/usr/local/sbin` sengaja tidak ikut diperbarui otomatis; ulangi `install` bila skripnya berubah.
 
 ## Yang belum ada (sengaja)
 

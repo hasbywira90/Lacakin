@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# Pasang satu commit main di VPS. Dipanggil GitHub Actions lewat SSH key yang dikunci ke skrip ini (docs/deploy.md bagian 7),
+# atau manual: lacakin-deploy <sha 40 karakter>.
+# Urutan: periksa commit, backup, build, nyalakan, periksa kesehatan. Gagal setelah backup = kembali ke versi sebelumnya.
+# Keluaran sengaja singkat (log Actions repo publik bisa dibaca siapa saja); rinciannya di LOG.
+set -euo pipefail
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+trap '' HUP PIPE # koneksi SSH putus tidak boleh menghentikan deploy di tengah jalan
+umask 077
+REPO=/root/Lacakin
+LOG=/var/log/lacakin-deploy.log
+IMAGE=deploy-lacakin
+SHA=${SSH_ORIGINAL_COMMAND:-${1:-}}
+
+say() { echo "$(TZ=Asia/Jakarta date '+%F %T') $*" >> "$LOG"; echo "$*" 2>/dev/null || true; }
+[[ $SHA =~ ^[0-9a-f]{40}$ ]] || { say "DITOLAK: perlu SHA commit 40 karakter"; exit 2; }
+exec 9>/run/lacakin-deploy.lock
+flock -w 900 9 || { say "GAGAL: deploy lain masih jalan"; exit 1; }
+
+cd "$REPO"
+git fetch -q origin main >> "$LOG" 2>&1 || { say "GAGAL: tidak bisa mengambil dari GitHub"; exit 1; }
+git merge-base --is-ancestor "$SHA" origin/main 2>> "$LOG" || { say "DITOLAK: commit bukan bagian dari main"; exit 2; }
+PREV=$(git rev-parse HEAD)
+if git merge-base --is-ancestor "$SHA" "$PREV"; then say "OK: ${SHA:0:7} sudah terpasang"; exit 0; fi
+
+healthy() {
+  for _ in $(seq 1 20); do curl -fsS -m 3 http://127.0.0.1:8787/api/health >/dev/null 2>&1 && return 0; sleep 1; done
+  return 1
+}
+rollback() {
+  trap - ERR
+  say "GAGAL saat $STEP; kembali ke ${PREV:0:7}"
+  cd "$REPO"
+  if git reset -q --keep "$PREV" >> "$LOG" 2>&1 && docker tag "$IMAGE:sebelumnya" "$IMAGE:latest" >> "$LOG" 2>&1 \
+    && cd deploy && docker compose up -d --no-build --wait --wait-timeout 120 >> "$LOG" 2>&1 && healthy; then
+    say "Versi ${PREV:0:7} jalan lagi"
+  else
+    say "PERHATIAN: versi sebelumnya juga tidak sehat, periksa VPS"
+  fi
+  exit 1
+}
+
+say "Mulai ${PREV:0:7} -> ${SHA:0:7}"
+lacakin-backup --lokal >> "$LOG" 2>&1 || { say "GAGAL: backup tidak berhasil, deploy dibatalkan"; exit 1; }
+OLD=$(docker image inspect -f '{{.Id}}' "$IMAGE:sebelumnya" 2>/dev/null || true)
+docker tag "$IMAGE:latest" "$IMAGE:sebelumnya"
+
+trap rollback ERR
+STEP="pembaruan kode"; git merge -q --ff-only "$SHA" >> "$LOG" 2>&1
+cd deploy
+STEP=build; docker compose build lacakin >> "$LOG" 2>&1
+STEP=menyalakan; docker compose up -d --wait --wait-timeout 120 >> "$LOG" 2>&1
+STEP="pemeriksaan kesehatan"; healthy
+trap - ERR
+[ -z "$OLD" ] || docker rmi "$OLD" >/dev/null 2>&1 || true # image dua versi ke belakang
+say "OK: ${SHA:0:7} terpasang"
