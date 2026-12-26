@@ -68,3 +68,37 @@ test('geometry: bentuk jalan OSRM dibaca, di-cache, dan dikembalikan sejajar rua
   await assert.rejects(() => R2.geometry({}, []), (e) => e.status === 503)
   await assert.rejects(() => R2.geometry(env, [[[-6.2, 106.8]]]), (e) => e.status === 400)
 })
+
+// ---- titik di luar area peta: OSRM tetap menjawab, dengan titik yang ditempel jauh ----
+const snapped = (calls, isOut) => async (url) => {
+  const r = await osrm(calls)(url), j = await r.json(), q = new URL(url).searchParams
+  const coords = url.split('/table/v1/driving/')[1].split('?')[0].split(';').map((s) => s.split(',').map(Number))
+  const pick = (k) => (q.get(k) ? q.get(k).split(';').map(Number) : coords.map((_, i) => i)).map((i) => ({ distance: isOut(coords[i]) ? 170000 : 40 }))
+  return { ...r, json: async () => ({ ...j, sources: pick('sources'), destinations: pick('destinations') }) }
+}
+test('routing: titik di luar peta -> km null dan disebut di outside, juga dari cache', async () => {
+  _clearCache()
+  const calls = [], E = { ROUTING_URL: 'http://osrm.test' }, f = snapped(calls, ([lng]) => lng > 110)
+  const pts = [[-6.2, 106.8], [-6.97, 110.42], [-6.3, 106.9]]
+  for (const label of ['pertama', 'cache']) {
+    const r = await table(E, pts, f)
+    assert.deepEqual(r.outside, [1], label)
+    assert.deepEqual([r.km[0][1], r.km[1][0], r.km[1][2]], [null, null, null], label)
+    assert.equal(r.km[0][2], 11, label)
+    assert.equal(r.unreachable, 4, label)
+  }
+  assert.equal(calls.length, 1)
+})
+test('routing: titik di luar peta terdeteksi di blok mana pun', async () => {
+  _clearCache()
+  const pts = Array.from({ length: 70 }, (_, i) => [-6.2, 106.5 + i * 0.01]); pts[60] = [-6.97, 110.42]
+  const r = await table({ ROUTING_URL: 'http://osrm.test' }, pts, snapped([], ([lng]) => lng > 110))
+  assert.deepEqual(r.outside, [60])
+  assert.equal(r.km[0][60], null)
+  assert.ok(r.km[0][61] > 0)
+})
+test('geometry: ruas dengan ujung di luar peta -> null (digambar garis lurus)', async () => {
+  const json = { code: 'Ok', routes: [{ geometry: { coordinates: [[106.8, -6.2], [108.8, -6.8]] } }], waypoints: [{ distance: 12 }, { distance: 170000 }] }
+  assert.equal(R2.parseRouteLine(json), null)
+  assert.equal(R2.parseRouteLine({ ...json, waypoints: [{ distance: 12 }, { distance: 900 }] }).length, 2)
+})

@@ -3,7 +3,7 @@ import { routePoints, pointKey, fetchRoadKm, routingStatus } from '@lacakin/core
 
 // Jarak jalan untuk order aktif. Selama mesin rute belum diatur, gagal, atau masih memuat, km = null dan solver memakai
 // garis lurus x 1,3 (label di sidebar menyebutkan sumbernya).
-// state: { mode: 'memeriksa' | 'mati' | 'memuat' | 'jalan' | 'galat', km, host, error, unreachable }
+// state: { mode: 'memeriksa' | 'mati' | 'memuat' | 'jalan' | 'galat', km, host, error, unreachable, outside }
 export function useRoads(orders) {
   const points = useMemo(() => routePoints(orders), [orders])
   const key = points.map(pointKey).join('|')
@@ -20,7 +20,7 @@ export function useRoads(orders) {
     const ac = new AbortController()
     setSt((s) => ({ ...s, mode: 'memuat', host: enabled.host }))
     fetchRoadKm(points, ac.signal)
-      .then((r) => setSt({ mode: 'jalan', km: r.km, host: r.host, unreachable: r.unreachable }))
+      .then((r) => setSt({ mode: 'jalan', km: r.km, host: r.host, unreachable: r.unreachable, outside: r.outside }))
       .catch((e) => { if (!ac.signal.aborted) setSt({ mode: 'galat', km: null, host: enabled.host, error: e.message }) })
     return () => ac.abort()
   }, [enabled, key]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -30,5 +30,7 @@ export function useRoads(orders) {
 export const roadsLabel = (r, lang = 'id') => {
   const id = { memeriksa: 'Memeriksa…', mati: 'Garis lurus × 1,3', memuat: 'Memuat jarak jalan…', jalan: 'Jalan (OSRM)', galat: 'Garis lurus × 1,3 (gagal)' }
   const en = { memeriksa: 'Checking…', mati: 'Straight line × 1.3', memuat: 'Loading road distances…', jalan: 'Road (OSRM)', galat: 'Straight line × 1.3 (failed)' }
+  const n = r.mode === 'jalan' ? r.outside?.length ?? 0 : 0
+  if (n) return lang === 'id' ? `OSRM · ${n} di luar peta` : `OSRM · ${n} off map`
   return (lang === 'id' ? id : en)[r.mode]
 }

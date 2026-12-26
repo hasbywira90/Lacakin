@@ -2,7 +2,8 @@ import { useMemo, useRef, useState } from 'react'
 import { Database, Truck, FileUp, CheckCircle2, TriangleAlert, XCircle, Clock } from 'lucide-react'
 import { useApp, FoldCard, HowTo } from '../../shared/components/ui.jsx'
 import { templateSpecs } from '@lacakin/core/ingest'
-import { HUBS, RATE_STALE_DAYS, fmtN, fmtJam } from '@lacakin/core/data'
+import { HUBS, RATE_STALE_DAYS, fmtN, fmtJam, orderPos } from '@lacakin/core/data'
+import { pointKey } from '@lacakin/core/planning'
 import { TemplateButtons, UploadButton, UploadNote, useTableUpload } from '../../shared/components/TableFile.jsx'
 import { TABLE_ACCEPT } from '../../shared/utils/sheet.js'
 
@@ -41,6 +42,10 @@ export default function DataPage() {
   const v = source.validation
   const specs = useMemo(() => templateSpecs({ vehicles, vendors, orders }), [vehicles, vendors, orders, hubs, clients, locations]) // eslint-disable-line
   const missing = [!hubs.length && 'hub', !vehicles.length && 'armada'].filter(Boolean)
+  // hub dan order yang titiknya di luar peta mesin rute (lihat MAX_SNAP_M di API): jaraknya perkiraan
+  const off = new Set(roads.mode === 'jalan' ? roads.outside : [])
+  const isOff = (p) => !!p && off.has(pointKey(p))
+  const offNames = off.size ? [...hubs.filter((h) => isOff(h.pos)).map((h) => `hub ${h.name}`), ...orders.filter((o) => isOff(orderPos(o))).map((o) => o.id)] : []
   const orderUp = useTableUpload(loadCsv)
   const locUp = useTableUpload((text, name) => setLocSrc({ name, ...importLocations(text, name) }))
   const onFile = orderUp.read
@@ -73,6 +78,7 @@ export default function DataPage() {
             </div>
             {(P.skipped?.orders.length > 0 || P.skipped?.vehicles.length > 0) && <p className="imp-i error">Tidak dihitung solver karena hub atau tujuannya tidak ada di data induk: {[P.skipped.orders.length && `${P.skipped.orders.length} order`, P.skipped.vehicles.length && `${P.skipped.vehicles.length} kendaraan`].filter(Boolean).join(' dan ')}. Periksa data hub dan lokasi, atau unggah ulang.</p>}
             {missing.length > 0 && <p className="imp-i warn">Unggah data {missing.join(' dan ')} dulu (Data induk di bawah): order dicocokkan dengan hub, dan solver butuh armada.</p>}
+            {offNames.length > 0 && <p className="imp-i warn">Di luar area peta jalan: {offNames.slice(0, 8).join(', ')}{offNames.length > 8 ? `, dan ${offNames.length - 8} lainnya` : ''}. Jaraknya memakai perkiraan garis lurus × 1,3, bukan jarak jalan.</p>}
             <UploadNote note={orderUp.note} />
             <HowTo label="Apa yang terjadi setelah unggah">Baris yang tidak layak ditandai dan tidak dioptimasi diam-diam. Hanya baris diterima atau ditandai yang masuk ke solver. Order yang diterima disimpan di server perusahaan Anda (setiap unggahan disimpan, yang terakhir berlaku untuk hari ini){roads.mode === 'jalan' || roads.mode === 'memuat' ? <>; koordinat hub dan tujuan juga dikirim ke mesin rute <b>{roads.host}</b> untuk menghitung jarak jalan</> : ''}.</HowTo>
           </div>

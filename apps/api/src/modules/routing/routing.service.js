@@ -7,6 +7,11 @@
 export const BLOCK = 50         // titik per blok; satu permintaan memuat paling banyak 2 blok (100 koordinat, batas umum OSRM)
 export const MAX_POINTS = 200   // per panggilan
 const TTL = 24 * 60 * 60 * 1000 // jarak jalan jarang berubah
+// OSRM menempelkan titik ke jalan terdekat di petanya, sejauh apa pun. Titik di luar area peta jadi tampak punya jarak jalan
+// yang wajar padahal salah, jadi tempelan lebih jauh dari ini dianggap di luar peta (km null, bentuk rute null).
+export const MAX_SNAP_M = 2000
+const isFar = (w) => Number.isFinite(w?.distance) && w.distance > MAX_SNAP_M
+const farCache = new Map()      // "lat,lng" -> t, titik di luar peta
 const cache = new Map()         // "lat,lng>lat,lng" -> { t, km|null }
 
 const key = (p) => `${p[0].toFixed(5)},${p[1].toFixed(5)}`
@@ -25,7 +30,8 @@ export function parseTable(json, nSrc, nDst) {
   return out.every(Boolean) ? out : null
 }
 
-// points: [[lat, lng], ...] (maks MAX_POINTS). Hasil: matriks km sejajar dengan points; km[i][j] null bila tidak terjangkau.
+// points: [[lat, lng], ...] (maks MAX_POINTS). Hasil: matriks km sejajar dengan points; km[i][j] null bila tidak terjangkau
+// atau salah satu titiknya di luar peta. outside: indeks titik di luar peta.
 export async function table(env, points, fetchFn = fetch) {
   const st = routingStatus(env)
   if (!st.enabled) throw fail(503, 'ROUTING_URL belum diisi di apps/api/.env; jarak memakai perkiraan garis lurus x 1,3')
@@ -55,12 +61,20 @@ export async function table(env, points, fetchFn = fetch) {
     const json = await res.json().catch(() => null)
     const m = res.ok ? parseTable(json, src.length, dst.length) : null
     if (!m) throw fail(502, `Mesin rute menjawab ${res.status}${json?.message ? `: ${json.message}` : ''}`)
-    src.forEach((i, a) => dst.forEach((j, b) => { if (i !== j) { km[i][j] = m[a][b]; cache.set(`${keys[i]}>${keys[j]}`, { t: now, km: m[a][b] }) } }))
+    const far = new Set([...src.filter((_, a) => isFar(json.sources?.[a])), ...dst.filter((_, b) => isFar(json.destinations?.[b]))])
+    for (const i of idx) far.has(i) ? farCache.set(keys[i], now) : farCache.delete(keys[i])
+    src.forEach((i, a) => dst.forEach((j, b) => {
+      if (i === j) return
+      const v = far.has(i) || far.has(j) ? null : m[a][b]
+      km[i][j] = v
+      cache.set(`${keys[i]}>${keys[j]}`, { t: now, km: v })
+    }))
   }
   const unreachable = km.reduce((s, row, i) => s + row.filter((v, j) => i !== j && v == null).length, 0)
-  return { source: 'OSRM', host: st.host, ts: now, km, unreachable }
+  const outside = keys.flatMap((k, i) => (now - (farCache.get(k) ?? -Infinity) < TTL ? [i] : []))
+  return { source: 'OSRM', host: st.host, ts: now, km, unreachable, outside }
 }
-export const _clearCache = () => { cache.clear(); geoCache?.clear() }
+export const _clearCache = () => { cache.clear(); farCache.clear(); geoCache?.clear() }
 
 // ---- bentuk jalan per ruas (Route service), untuk menggambar rute dan menggerakkan kendaraan menyusuri jalan ----
 export const MAX_LEGS = 200
@@ -69,6 +83,7 @@ const GEO_MAX = 5000
 
 // respons Route service -> [[lat, lng], ...]; titik yang berjarak < ±10 m dari titik sebelumnya dibuang agar ringan
 export function parseRouteLine(json) {
+  if (json?.waypoints?.some?.(isFar)) return null // ujung ruas di luar peta
   const c = json?.code === 'Ok' ? json.routes?.[0]?.geometry?.coordinates : null
   if (!Array.isArray(c) || c.length < 2) return null
   const out = []

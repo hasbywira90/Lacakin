@@ -40,12 +40,13 @@ export async function routingStatus(signal) {
   } catch (e) { return { enabled: false, error: e.message } }
 }
 
-// ambil matriks untuk points (dipecah per 200 titik bila perlu) -> { km: fungsi, source, host, unreachable }
+// ambil matriks untuk points (dipecah per 200 titik bila perlu) -> { km: fungsi, source, host, unreachable, outside }
+// outside: pointKey titik di luar peta mesin rute; jaraknya memakai perkiraan garis lurus
 export async function fetchRoadKm(points, signal) {
   const MAX = 200
   if (points.length > MAX) throw new Error(`Terlalu banyak titik unik (${points.length}); maksimal ${MAX} per hari`)
   const r = await fetch('/api/route/table', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal, body: JSON.stringify({ points }) })
   const j = await r.json().catch(() => ({}))
   if (!r.ok) throw Object.assign(new Error(j.error ?? `Mesin rute ${r.status}`), { status: r.status })
-  return { km: roadKmFn(points, j.km), source: j.source, host: j.host, unreachable: j.unreachable ?? 0, ts: j.ts }
+  return { km: roadKmFn(points, j.km), source: j.source, host: j.host, unreachable: j.unreachable ?? 0, outside: (j.outside ?? []).map((i) => pointKey(points[i])), ts: j.ts }
 }

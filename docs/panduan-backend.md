@@ -220,7 +220,7 @@ Rincian jalur `/api/*` yang sudah ada:
 | `POST /api/vision/scan`; `GET /api/vision/list` | `{ids}` | dugaan per kamera | Butuh `ffmpeg` dan LLM visual |
 | `GET /api/wx/alerts` | | `{xml}` BMKG | Proksi karena CORS |
 | `POST /api/traffic/flow` | `{points:[[lat,lng]]}` | `{source, ts, points[]}` | Cache 10 menit; 503 bila kunci kosong |
-| `POST /api/route/table` | `{points:[[lat,lng]]}` (maks 200) | `{source, host, ts, km[][], unreachable}` | Jarak jalan (km); `null` = tidak terjangkau. Dipecah per blok 50 titik; cache 24 jam; 503 bila `ROUTING_URL` kosong |
+| `POST /api/route/table` | `{points:[[lat,lng]]}` (maks 200) | `{source, host, ts, km[][], unreachable, outside[]}` | Jarak jalan (km); `null` = tidak terjangkau atau di luar peta. `outside` = indeks titik yang lebih dari 2 km dari jalan terdekat di peta. Dipecah per blok 50 titik; cache 24 jam; 503 bila `ROUTING_URL` kosong |
 | `GET /api/route/status` | | `{enabled, source, host, profile}` | Dipakai frontend untuk label sumber jarak |
 
 Batas bawaan: badan permintaan maksimal 20 KB (3 MB untuk unggah dokumen).
