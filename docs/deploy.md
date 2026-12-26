@@ -126,12 +126,19 @@ docker compose exec -T lacakin tar -C /app -xf - < /backup/lacakin-knowledge-202
 mencatat hasilnya di `backup.log` di folder itu. Pasang di VPS (repo di `/root/Lacakin`; 16:30 UTC = 23:30 WIB):
 
 ```bash
-install -m 700 /root/Lacakin/deploy/vps/lacakin-backup /usr/local/sbin/
+install -m 700 /root/Lacakin/deploy/vps/lacakin-{backup,drive-login} /usr/local/sbin/
 printf 'SHELL=/bin/bash\nPATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin\n30 16 * * * root lacakin-backup >/dev/null 2>&1\n' > /etc/cron.d/lacakin-backup
 ```
 
 Dokumennya terkompresi (`.tar.gz`), jadi pemulihannya memakai `tar -C /app -xzf -`. Bila rclone di VPS punya remote bernama `gdrive`,
 cadangan juga disalin ke folder `Lacakin-Backup` di Google Drive dan disimpan 60 hari. Isinya tidak dienkripsi: jangan bagikan folder itu.
+
+Menghubungkan Google Drive (sekali saja; pasang rclone dari https://rclone.org/downloads/ dulu):
+
+1. Di Google Cloud Console: buat project, aktifkan *Google Drive API*, isi *Branding* tanpa logo (beranda dan kebijakan privasi wajib;
+   halamannya ada di `https://<domain>/privasi-backup.html`), lalu *Audience* → **Publish app**. Status *Testing* membuat izin hangus tiap 7 hari.
+2. *Clients* → *Create client* → **Desktop app**, simpan Client ID dan secret.
+3. Dari laptop: `ssh -t -p <port> -L 53682:127.0.0.1:53682 root@<host> lacakin-drive-login`, lalu buka link yang muncul di browser laptop.
 
 Simpan cadangan di luar VPS. Jejak keputusan (`audit_log`) tidak bisa diubah atau dihapus lewat aplikasi maupun SQL biasa
 (dijaga trigger), jadi cadangan adalah salinan bukti pilot.
@@ -143,15 +150,25 @@ dari folder `deploy/` (datanya masuk `deploy/osrm/`, diabaikan git). `osrm-extra
 di VPS 8 GB, potong petanya dulu ([panduan-backend.md](panduan-backend.md) bagian 10) atau siapkan di mesin lain lalu salin hasilnya:
 
 ```bash
+OSRM=ghcr.io/project-osrm/osrm-backend@sha256:e1929ae2818226284d7ef007329098a30851c11528ab3712bc9c8d68da78278b   # sama dengan docker-compose.yml
 mkdir -p osrm && cd osrm
 wget https://download.geofabrik.de/asia/indonesia/java-latest.osm.pbf
-docker run --rm -t -v "$PWD:/data" ghcr.io/project-osrm/osrm-backend osrm-extract -p /opt/car.lua /data/java-latest.osm.pbf
-docker run --rm -t -v "$PWD:/data" ghcr.io/project-osrm/osrm-backend osrm-partition /data/java-latest.osrm
-docker run --rm -t -v "$PWD:/data" ghcr.io/project-osrm/osrm-backend osrm-customize /data/java-latest.osrm
-cd .. && docker compose --profile osrm up -d
+docker run --rm -t -v "$PWD:/data" $OSRM osrm-extract -p /opt/car.lua /data/java-latest.osm.pbf
+docker run --rm -t -v "$PWD:/data" $OSRM osrm-partition /data/java-latest.osrm
+docker run --rm -t -v "$PWD:/data" $OSRM osrm-customize /data/java-latest.osrm
 ```
 
-Lalu `ROUTING_URL=http://osrm:5000` di `apps/api/.env` dan `docker compose up -d lacakin`.
+Tambahkan ke `deploy/.env` (untuk peta Jawa bagian barat dari panduan-backend.md: `OSRM_MAP=jabar`, cukup `OSRM_MEM=2g`):
+
+```
+COMPOSE_PROFILES=osrm
+OSRM_MAP=java-latest
+```
+
+Lalu `ROUTING_URL=http://osrm:5000` di `apps/api/.env` dan `docker compose up -d` dari `deploy/`.
+
+Titik yang lebih dari 2 km dari jalan terdekat di peta dianggap di luar area: jaraknya memakai garis lurus x 1,3 dan order-nya disebut di
+*Data & Validasi*. Bila peta disiapkan di mesin lain, salin semua berkas `<nama>.osrm.*` ke `deploy/osrm/`.
 
 ## 7. Memperbarui
 

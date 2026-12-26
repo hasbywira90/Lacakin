@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Hubungkan backup Lacakin ke Google Drive memakai OAuth client milik sendiri. Jalankan lewat SSH dengan -L 53682:127.0.0.1:53682.
+set -euo pipefail
+umask 077
+read -rp "Client ID: " ID
+[[ $ID =~ ^[A-Za-z0-9._-]+\.apps\.googleusercontent\.com$ ]] || { echo "Client ID harus berakhiran .apps.googleusercontent.com"; exit 1; }
+read -rsp "Client secret (tidak ditampilkan): " SECRET; echo
+[ -n "$SECRET" ] || { echo "Client secret kosong"; exit 1; }
+ok=0
+trap '[ $ok = 1 ] || { rclone config delete gdrive >/dev/null 2>&1 || true; echo "Belum terhubung, konfigurasi dibersihkan. Boleh diulang."; }' EXIT
+trap 'exit 130' INT TERM HUP
+rclone config delete gdrive >/dev/null 2>&1 || true
+echo "Buka link 127.0.0.1:53682 di bawah ini lewat browser laptop:"
+rclone config create gdrive drive scope=drive.file client_id="$ID" client_secret="$SECRET" >/dev/null # stdout memuat token
+rclone mkdir gdrive:Lacakin-Backup
+ok=1
+echo "Terhubung. Menjalankan backup dan salinan pertama..."
+lacakin-backup

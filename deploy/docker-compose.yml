@@ -49,14 +49,16 @@ services:
       - knowledge:/app/knowledge   # dokumen perusahaan untuk LAKA (tidak masuk image); volume mewarisi pemilik "node" dari image
 
   # Jarak jalan untuk data pelanggan tanpa mengirim koordinat ke pihak ketiga. Siapkan data di deploy/osrm (docs/deploy.md),
-  # jalankan dengan: docker compose --profile osrm up -d, lalu ROUTING_URL=http://osrm:5000 di apps/api/.env
+  # lalu di deploy/.env: COMPOSE_PROFILES=osrm, OSRM_MAP=<nama peta tanpa .osrm>, OSRM_MEM=<batas RAM, mis. 2g>
+  # dan di apps/api/.env: ROUTING_URL=http://osrm:5000. Versi image dikunci karena format peta harus cocok dengan mesinnya.
   osrm:
     profiles: ["osrm"]
-    image: ghcr.io/project-osrm/osrm-backend
+    image: ghcr.io/project-osrm/osrm-backend@sha256:e1929ae2818226284d7ef007329098a30851c11528ab3712bc9c8d68da78278b
     restart: unless-stopped
-    command: osrm-routed --algorithm mld --max-table-size 200 /data/java-latest.osrm
+    command: osrm-routed --algorithm mld --max-table-size 200 /data/${OSRM_MAP:-java-latest}.osrm
     volumes:
-      - ./osrm:/data
+      - ./osrm:/data:ro
+    mem_limit: ${OSRM_MEM:-0}   # 0 = tanpa batas
 
 volumes:
   pgdata:

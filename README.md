@@ -394,7 +394,8 @@ deploy/
   Dockerfile                     image: build web, lalu API + dist (ffmpeg dari apt, tanpa skrip instal)
   docker-compose.yml             PostgreSQL, aplikasi di 127.0.0.1:8787, OSRM opsional (jalankan dari deploy/)
   docker-compose.proxy.yml       tambahan bila reverse proxy sudah ada di container lain
-  vps/                           skrip di VPS: lacakin-backup (cadangan harian) dan lacakin-deploy (dipanggil CI/CD)
+  vps/                           skrip di VPS: lacakin-backup (cadangan harian), lacakin-drive-login (Google Drive),
+                                 dan lacakin-deploy (dipanggil CI/CD)
 .github/workflows/ci.yml         test dan build setiap push; push ke main yang lolos dipasang di VPS
 scripts/
   dev.mjs                        npm run dev: API dan web bersamaan
