@@ -6,9 +6,10 @@
 set -euo pipefail
 export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 trap '' HUP PIPE # koneksi SSH putus tidak boleh menghentikan deploy di tengah jalan
-umask 077
+umask 022 # berkas hasil git masuk image dan dibaca user "node"; umask ketat membuat aplikasi gagal mulai
 REPO=/root/Lacakin
 LOG=/var/log/lacakin-deploy.log
+touch "$LOG"; chmod 600 "$LOG"
 IMAGE=deploy-lacakin
 SHA=${SSH_ORIGINAL_COMMAND:-${1:-}}
 
@@ -31,9 +32,11 @@ rollback() {
   trap - ERR
   say "GAGAL saat $STEP; kembali ke ${PREV:0:7}"
   cd "$REPO"
+  BAD=$(docker image inspect -f '{{.Id}}' "$IMAGE:latest" 2>/dev/null || true)
   if git reset -q --keep "$PREV" >> "$LOG" 2>&1 && docker tag "$IMAGE:sebelumnya" "$IMAGE:latest" >> "$LOG" 2>&1 \
     && cd deploy && docker compose up -d --no-build --wait --wait-timeout 120 >> "$LOG" 2>&1 && healthy; then
     say "Versi ${PREV:0:7} jalan lagi"
+    [ "$BAD" = "$(docker image inspect -f '{{.Id}}' "$IMAGE:latest")" ] || docker rmi "$BAD" >/dev/null 2>&1 || true
   else
     say "PERHATIAN: versi sebelumnya juga tidak sehat, periksa VPS"
   fi
