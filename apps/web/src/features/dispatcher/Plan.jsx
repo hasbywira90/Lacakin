@@ -16,7 +16,7 @@ const lnglat = (p) => [p[1], p[0]]
 
 export default function Plan() {
   const S = useApp()
-  const { plan, manual, scenario, setScenario, approved, approvePlan, P, planReason, setPlanReason, shadow } = S
+  const { plan, manual, scenario, setScenario, custom, approved, approvePlan, P, planReason, setPlanReason, shadow } = S
   const wrap = useRef(null)
   const markers = useRef([])
   const [open, setOpen] = useState(true)
@@ -81,13 +81,15 @@ export default function Plan() {
     const b = new maplibregl.LngLatBounds()
     HUBS.forEach((h) => b.extend(lnglat(h.pos)))
     S.orders.forEach((o) => { const p = orderPos(o); if (p) b.extend(lnglat(p)) })
+    if (b.isEmpty()) return // belum ada hub dan order: tetap di pusat bawaan (fitBounds gagal pada batas kosong)
     mapRef.current.fitBounds(b, { padding: { top: 60, bottom: 70, left: 410, right: 450 }, duration: 0, maxZoom: 11.5 })
     fitted.current = true
-  }, [ready, mapRef])
+  }, [ready, S.orders, mapRef])
 
   const busy = !P.ready || !manual || !cur
   const t = cur?.totals, m = manual?.totals
   const label = scenario === 'kustom' ? 'Kustom' : PRESETS[scenario].label
+  const wNow = scenario === 'kustom' ? custom : PRESETS[scenario]
   const sameAll = P.ready && new Set(Object.values(P.scen).map((p) => JSON.stringify(p.assign))).size === 1
   const tight = cur ? [...cur.rows].filter((r) => r.status !== 'tidak-layak').sort((a, b) => a.slack - b.slack).slice(0, 2) : []
   const staleUsed = cur ? S.vendors.filter((v) => v.rateAgeDays > 14 && cur.rows.some((r) => r.resId === v.id)) : []
