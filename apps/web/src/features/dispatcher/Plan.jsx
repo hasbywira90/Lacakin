@@ -6,6 +6,7 @@ import { COMPANY, HUBS, orderPos, fmtJt, fmtN, fmtJam } from '@lacakin/core/data
 import { PRESETS } from '@lacakin/core/planning'
 import { fmtPct, pct } from '../../shared/utils/util.js'
 import { useBasemap, maplibregl } from '../../shared/map/useBasemap.js'
+import { roadsNote } from '../../shared/hooks/useRoads.js'
 import { useTrafficLayer } from '../../shared/map/useTrafficLayer.js'
 import CctvPanel from '../cctv/CctvPanel.jsx'
 import PredictRoutes from './PredictRoutes.jsx'
@@ -199,7 +200,7 @@ export default function Plan() {
         <span><i className="dotc" style={{ background: '#B45309', borderRadius: 3 }} />Order vendor</span>
         <span><i className="dotc" style={{ background: '#DC2626' }} />Tidak layak</span>
         {routesOn && <span><i style={{ width: 18, borderTop: '2px dashed #B45309' }} />Perjalanan vendor</span>}
-        <span className="muted">Jarak garis lurus × 1,3 · tanpa lalu lintas real-time · data simulasi</span>
+        <span className="muted">{roadsNote(S.roads)} · waktu tempuh tanpa lalu lintas real-time{S.source.kind === 'contoh' ? ' · data simulasi' : ''}</span>
       </div>
     </div>
   )

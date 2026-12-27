@@ -10,5 +10,6 @@ import './styles/account.css'
 import './styles/features.css'
 import './styles/responsive.css'
 import App from './app/App.jsx'
+import ErrorBoundary from './shared/components/ErrorBoundary.jsx'
 
-createRoot(document.getElementById('root')).render(<App />)
+createRoot(document.getElementById('root')).render(<ErrorBoundary full><App /></ErrorBoundary>)

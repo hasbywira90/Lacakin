@@ -8,6 +8,7 @@ import Tickets from '../features/customer-service/Tickets.jsx'
 import Drivers from '../features/dispatcher/Drivers.jsx'
 import { useWeather } from '../shared/hooks/useWeather.js'
 import { useRoads, roadsLabel } from '../shared/hooks/useRoads.js'
+import ErrorBoundary from '../shared/components/ErrorBoundary.jsx'
 import { useVision } from '../shared/hooks/useVision.js'
 import { useTraffic } from '../shared/hooks/useTraffic.js'
 import { computeReplan, replay, solve, manualPlan, PRESETS, setOperational, cleanOps, plannable } from '@lacakin/core/planning'
@@ -370,6 +371,7 @@ function Console({ onLogout, me }) {
             <div className="lang">{['id', 'en'].map((l) => <button key={l} className={lang === l ? 'on' : ''} onClick={() => setLang(l)}>{l.toUpperCase()}</button>)}</div>
           </header>
           <div className={`page page-in ${tab === 'track' || tab === 'plan' || tab === 'laka' ? 'bleed' : ''}`} key={tab}>
+            <ErrorBoundary>
             {tab === 'command' && <Command />}
             {tab === 'laka' && <Laka />}
             {tab === 'plan' && <Plan />}
@@ -382,6 +384,7 @@ function Console({ onLogout, me }) {
             {tab === 'tickets' && <Tickets staff={{ name: me.name }} go={setTab} />}
             {tab === 'report' && <Report />}
             {tab === 'settings' && <Settings />}
+            </ErrorBoundary>
           </div>
         </div>
       </div>

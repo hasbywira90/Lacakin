@@ -227,3 +227,12 @@
 .howto-b p{margin:0 0 6px}.howto-b p:last-child{margin:0}
 .howto-b ul{margin:0;padding-left:18px}.howto-b li{margin:0 0 4px}
 .card>.howto{margin:0 18px 14px}
+
+/* pesan pengganti saat satu halaman (atau aplikasi) gagal digambar: ErrorBoundary.jsx */
+.card.page-err{width:auto;max-width:520px;margin:32px auto;padding:22px 24px;text-align:left;font-size:14px;color:var(--ink)}
+.page:not(.bleed)>.card.page-err{max-width:520px}
+.page-err>svg{color:var(--critical)}
+.page-err h2{margin:10px 0 6px;font-size:17px}
+.page-err p{margin:0 0 10px;color:var(--muted)}
+.page-err code{display:block;padding:8px 10px;border-radius:var(--r);background:var(--sunken);font-size:12px;overflow-wrap:anywhere}
+@media (max-width:600px){.card.page-err{margin:16px 12px}}

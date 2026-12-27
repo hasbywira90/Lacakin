@@ -27,6 +27,13 @@ export function useRoads(orders) {
   return st
 }
 
+// keterangan sumber jarak untuk legenda peta rencana
+export const roadsNote = (r) => {
+  const n = r.outside?.length ?? 0
+  if (r.mode === 'jalan') return `Jarak jalan (OSRM)${n ? `, ${n} titik di luar peta memakai garis lurus × 1,3` : ''}`
+  return r.mode === 'memuat' || r.mode === 'memeriksa' ? 'Jarak garis lurus × 1,3 selama jarak jalan dimuat' : 'Jarak garis lurus × 1,3'
+}
+
 export const roadsLabel = (r, lang = 'id') => {
   const id = { memeriksa: 'Memeriksa…', mati: 'Garis lurus × 1,3', memuat: 'Memuat jarak jalan…', jalan: 'Jalan (OSRM)', galat: 'Garis lurus × 1,3 (gagal)' }
   const en = { memeriksa: 'Checking…', mati: 'Straight line × 1.3', memuat: 'Loading road distances…', jalan: 'Road (OSRM)', galat: 'Straight line × 1.3 (failed)' }
