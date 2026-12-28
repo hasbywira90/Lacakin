@@ -10,8 +10,9 @@ export const fmtWhen = (ts) => {
 // Percakapan pada satu tiket. viewer = 'driver' atau 'cs' menentukan sisi pesan "milik saya".
 export default function Thread({ messages, viewer, name, onSend, placeholder = 'Tulis balasan…', disabled, readOnly }) {
   const [text, setText] = useState('')
-  const end = useRef(null)
-  useEffect(() => { end.current?.scrollIntoView({ block: 'nearest' }) }, [messages.length])
+  const list = useRef(null)
+  // gulir kotak percakapannya saja; scrollIntoView ikut menggeser seluruh halaman (terasa di ponsel driver)
+  useEffect(() => { list.current.scrollTop = list.current.scrollHeight }, [messages.length])
   const send = (e) => {
     e.preventDefault()
     const v = text.trim()
@@ -21,7 +22,7 @@ export default function Thread({ messages, viewer, name, onSend, placeholder = '
   }
   return (
     <div className="thread">
-      <div className="thread-list">
+      <div className="thread-list" ref={list}>
         {messages.map((m, i) => (
           <div key={i} className={`bub ${m.from === viewer ? 'me' : ''}`}>
             <div className="bub-meta">{m.name} · {fmtWhen(m.ts)}</div>
@@ -29,7 +30,6 @@ export default function Thread({ messages, viewer, name, onSend, placeholder = '
           </div>
         ))}
         {!messages.length && <div className="fine">Belum ada pesan.</div>}
-        <div ref={end} />
       </div>
       {!readOnly && <form className="thread-in" onSubmit={send}>
         <input value={text} onChange={(e) => setText(e.target.value)} placeholder={placeholder} disabled={disabled} />

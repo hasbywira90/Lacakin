@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { Fragment, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { ClipboardCheck, LayoutGrid, SlidersHorizontal, Radar, Database, Truck, FileBarChart, ShieldCheck, Power, TriangleAlert, Loader, FlaskRound, Headset, Smartphone, Menu, MessageCircle, Eye, Route, Cloud, CloudOff, Settings2 } from 'lucide-react'
 import { Ctx, Logo, UserRow } from '../shared/components/ui.jsx'
 import Login from '../features/auth/Login.jsx'
@@ -63,7 +63,7 @@ function useClock() {
   return t.toLocaleTimeString('en-GB', { hour12: false }) + ' WIB'
 }
 
-// Hitung rencana di luar render utama agar UI tidak membeku (solver ~100–300 ms per skenario).
+// Hitung rencana di luar render utama, satu skenario per giliran, agar layar tetap bisa diklik selama solver bekerja.
 // ctx.cost: asumsi biaya dispatcher (sama dengan panel margin); ctx.km: jarak jalan bila mesin rute aktif, selain itu garis lurus x 1,3.
 function usePlans(orders, broken, custom, scenario, vendors, fleet, relFrac, cost, km, rev) {
   const [state, setState] = useState({ ready: false, manual: null, scen: {}, custom: null })
@@ -71,17 +71,20 @@ function usePlans(orders, broken, custom, scenario, vendors, fleet, relFrac, cos
   // Order atau kendaraan yang hub/tujuannya tidak ada di data induk disisihkan (skipped) agar solver tidak gagal.
   const fit = useMemo(() => plannable({ orders, vehicles: fleet.filter((v) => !broken.includes(v.id)) }), [orders, fleet, broken, rev]) // eslint-disable-line
   const ctx = useMemo(() => ({ orders: fit.orders, vehicles: fit.vehicles, vendors, relFrac, cost, km: km ?? undefined, rev }), [fit, vendors, relFrac, cost, km, rev])
-  const alive = useRef(0)
   useEffect(() => {
-    const run = ++alive.current
     setState((s) => ({ ...s, ready: false }))
-    const t = setTimeout(() => {
-      const manual = manualPlan(ctx)
-      const first = Object.fromEntries(Object.entries(PRESETS).map(([k, w]) => [k, solve(ctx, w)]))
-      const seeds = Object.values(first).map((p) => p.assign)
-      const scen = Object.fromEntries(Object.entries(PRESETS).map(([k, w]) => [k, solve(ctx, w, seeds)]))
-      if (run === alive.current) setState({ ready: true, manual, scen, custom: null })
-    }, 30)
+    const presets = Object.entries(PRESETS), seeds = [], scen = {}
+    let manual
+    const steps = [
+      () => { manual = manualPlan(ctx) },
+      ...presets.map(([, w]) => () => { seeds.push(solve(ctx, w).assign) }),
+      ...presets.map(([k, w]) => () => { scen[k] = solve(ctx, w, seeds) }),
+      () => setState({ ready: true, manual, scen, custom: null }),
+    ]
+    // data berubah di tengah jalan: cleanup menghentikan giliran berikutnya, lalu hitungan baru dimulai
+    let t
+    const next = (i, wait) => { if (i < steps.length) t = setTimeout(() => { steps[i](); next(i + 1, 0) }, wait) }
+    next(0, 30)
     return () => clearTimeout(t)
   }, [ctx])
   const [cust, setCust] = useState(null)

@@ -174,6 +174,36 @@ export function evalPlan(ctx, assign, optimizeSeq = true) {
 }
 const Z = (w, t) => w.a * t.cost + w.b * t.hours * K.vot + w.g * t.co2 * K.co2Shadow + w.d * t.pen + (w.r ?? 0) * (t.rel ?? 0)
 
+// Penilai cepat untuk pencarian: (assign) -> skor, sama persis dengan Z(evalPlan) + 1e9 per pelanggaran. Satu langkah
+// pencarian hanya mengubah satu atau dua kendaraan, jadi hasil tiap rute (kendaraan + himpunan ordernya) dan tiap
+// perjalanan vendor disimpan dan dipakai lagi. Hanya berlaku untuk satu ctx: buat penilai baru bila ctx berubah.
+export function makeScorer(ctx, w) {
+  const { vehicles, vendors, orders } = ctx
+  const fac = ctx.speedAt ?? NORMAL, env = envOf(ctx)
+  const slim = (r, viol) => ({ cost: r.cost, pen: r.pen, rel: r.rel ?? 0, co2: r.co2, hours: r.hours, viol: r.feasible ? 0 : viol })
+  const slot = new Map([...vehicles, ...vendors].map((r, i) => [r.id, i])), nV = vehicles.length
+  const routeMemo = vehicles.map(() => new Map()), tripMemo = vendors.map(() => [])
+  const buckets = [...vehicles, ...vendors].map(() => [])
+  return (assign) => {
+    for (const b of buckets) b.length = 0
+    for (let i = 0; i < orders.length; i++) { const s = slot.get(assign[orders[i].id]); if (s !== undefined) buckets[s].push(i) }
+    const t = { cost: 0, pen: 0, rel: 0, co2: 0, hours: 0 }
+    let violations = 0
+    // urutan penjumlahan sama dengan evalPlan, supaya pembulatan angkanya juga sama
+    const add = (r) => { t.cost += r.cost; t.pen += r.pen; t.rel += r.rel; t.co2 += r.co2; t.hours += r.hours; violations += r.viol }
+    for (let v = 0; v < nV; v++) {
+      const b = buckets[v]; if (!b.length) continue
+      const key = String.fromCharCode(...b)
+      let r = routeMemo[v].get(key)
+      if (!r) { r = slim(ownRoute(vehicles[v], b.map((i) => orders[i]), true, fac, env), b.length); routeMemo[v].set(key, r) }
+      add(r)
+    }
+    for (let d = 0; d < vendors.length; d++) for (const i of buckets[nV + d]) add(tripMemo[d][i] ??= slim(vendorTrip(vendors[d], orders[i], fac, ctx.relFrac?.[vendors[d].id] ?? 0, env), 1))
+    for (let d = 0; d < vendors.length; d++) violations += Math.max(0, buckets[nV + d].length - vendors[d].slots)
+    return Z(w, t) + violations * 1e9
+  }
+}
+
 // ---- Solver: greedy + local search, multi-start; `seeds` = rencana awal tambahan ----
 // Langkah perbaikan: pindah satu order, tukar dua order, GABUNG (beberapa order sekaligus ke satu kendaraan) dan
 // TUTUP RUTE (semua order satu kendaraan dipindah). Dua yang terakhir perlu karena biaya tetap harian kendaraan:
@@ -182,7 +212,8 @@ const Z = (w, t) => w.a * t.cost + w.b * t.hours * K.vot + w.g * t.co2 * K.co2Sh
 export const CONSOLIDATE = { near: 6, maxAdd: 12 } // kandidat terdekat yang dicoba per langkah; order tambahan maks per gabung
 export function solve(ctx, w, seeds = []) {
   const resources = [...ctx.vehicles.map((v) => v.id), ...ctx.vendors.map((v) => v.id)]
-  const score = (a) => { const e = evalPlan(ctx, a); return { e, z: Z(w, e.totals) + e.totals.violations * 1e9 } }
+  const rate = makeScorer(ctx, w)
+  const score = (a) => ({ z: rate(a) })
   const env = envOf(ctx)
   // GABUNG: bangun himpunan order untuk kendaraan v satu per satu (pilih kandidat terdekat yang paling menurunkan
   // skor, walau sementara naik), lalu terima awalan terbaik bila lebih baik dari rencana sekarang
